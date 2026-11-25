@@ -1,0 +1,16 @@
+discord.py>=2.6
+wavelink>=3.4
+jishaku
+discord-ext-menus
+psutil==5.9.8
+requests
+aiosqlite
+python-dotenv
+PyYAML
+pillow>=10.2.0
+colorama
+chess
+sympy
+aiohttp
+pytz
+typing-extensions
