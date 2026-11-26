@@ -11,6 +11,7 @@ from discord import ui
 from discord.ext import commands
 from utils.Tools import *
 from utils.logger import logger
+from utils.emojis import E
 
 class StatsLayout(ui.LayoutView):
     def __init__(self, stats_cog, ctx):
@@ -75,12 +76,12 @@ class StatsLayout(ui.LayoutView):
 
         self.container.add_item(ui.TextDisplay("# General Information"))
         self.container.add_item(ui.Separator())
-        self.container.add_item(ui.TextDisplay(f"<:icons_pings:1373173701704683540> **Uptime**\n{self.uptime}"))
-        self.container.add_item(ui.TextDisplay(f"<:icon_teams:1373173654904639540> **User Count**\nHumans: **{self.human_count}** | Bots: **{self.bot_count}**"))
-        self.container.add_item(ui.TextDisplay(f"<:icon_categories:1373173618858659901> **Commands**\nTotal: **{self.commands_count}** | Slash: **{self.slash_commands}**"))
-        self.container.add_item(ui.TextDisplay(f"<:icon_ignore:1373173575078379590> **Libraries Used**\nDiscord Library: **[discord.py](https://discordpy.readthedocs.io/en/stable/)**\nTotal Libraries: **{self.total_libraries}**"))
+        self.container.add_item(ui.TextDisplay(f"{E.UPTIME} **Uptime**\n{self.uptime}"))
+        self.container.add_item(ui.TextDisplay(f"{E.MEMBERS} **User Count**\nHumans: **{self.human_count}** | Bots: **{self.bot_count}**"))
+        self.container.add_item(ui.TextDisplay(f"{E.FILES} **Commands**\nTotal: **{self.commands_count}** | Slash: **{self.slash_commands}**"))
+        self.container.add_item(ui.TextDisplay(f"{E.CODE} **Libraries Used**\nDiscord Library: **[discord.py](https://discordpy.readthedocs.io/en/stable/)**\nTotal Libraries: **{self.total_libraries}**"))
 
-        self.container.add_item(ui.TextDisplay(f"<:heart4:1479810261300023367> **Summary**\n**Servers:** {self.guild_count} | **Users:** {self.total_users}"))
+        self.container.add_item(ui.TextDisplay(f"{E.BOT} **Summary**\n**Servers:** {self.guild_count} | **Users:** {self.total_users}"))
 
         self.container.add_item(ui.Separator())
         self.container.add_item(self.select_menu)
@@ -92,16 +93,16 @@ class StatsLayout(ui.LayoutView):
         self.container.add_item(ui.Separator())
 
         system_info = f"• Discord.py: **{discord.__version__}**\n• Python: **{platform.python_version()}**\n• Architecture: **{platform.machine()}**\n• Platform: **{platform.system()}**"
-        self.container.add_item(ui.TextDisplay(f"<:icon_ignore:1373173575078379590> **System Info**\n{system_info}"))
+        self.container.add_item(ui.TextDisplay(f"{E.SETTINGS} **System Info**\n{system_info}"))
 
         memory_info = f"• Total Memory: **{self.memory_info.total / (1024 ** 2):,.2f} MB**\n• Memory Left: **{self.memory_info.available / (1024 ** 2):,.2f} MB**\n• Heap Total: **{self.memory_info.used / (1024 ** 2):,.2f} MB**"
-        self.container.add_item(ui.TextDisplay(f"<:memory:1373174007473504326> **Memory Info**\n{memory_info}"))
+        self.container.add_item(ui.TextDisplay(f"{E.FILES} **Memory Info**\n{memory_info}"))
 
         cpu_freq = psutil.cpu_freq()
         cpu_max = f"{cpu_freq.max} GHz" if cpu_freq and cpu_freq.max else "N/A"
         cpu_current = f"{self.cpu_info.current:.2f} MHz" if self.cpu_info and self.cpu_info.current else "N/A"
         cpu_info_text = f"• CPU: **{cpu_max}**\n• CPU Usage: **{psutil.cpu_percent()}%**\n• CPU Cores: **{psutil.cpu_count(logical=False)}**\n• CPU Speed: **{cpu_current}**"
-        self.container.add_item(ui.TextDisplay(f"<:icon_settings:1373173980466384967> **CPU Info**\n{cpu_info_text}"))
+        self.container.add_item(ui.TextDisplay(f"{E.SETTINGS} **CPU Info**\n{cpu_info_text}"))
 
         self.container.add_item(ui.Separator())
         self.container.add_item(self.select_menu)
@@ -150,7 +151,7 @@ class Stats(commands.Cog):
     @commands.cooldown(1, 7, commands.BucketType.user)
     async def stats(self, ctx):
         loading_container = ui.Container(
-            ui.TextDisplay("<a:Yuna_loading:1373173756113195081> Loading Yuna's information..."),
+            ui.TextDisplay(f"{E.LOADING} Loading Yuna's information..."),
             accent_color=None
         )
         loading_view = ui.LayoutView()

@@ -23,6 +23,7 @@ import time
 from datetime import datetime ,timezone ,timedelta
 import sqlite3
 from typing import *
+from utils.emojis import E
 from discord .utils import utcnow
 
 time_regex =re .compile (r"(?:(\d{1,5})(h|s|m|d))+?")
@@ -63,7 +64,7 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
 
     spammers =Counter (m .author .display_name for m in deleted )
     deleted =len (deleted )
-    messages =[f'<:icon_tick:1372375089668161597> | {deleted} message{" was" if deleted == 1 else "s were"} removed.']
+    messages =[f'{E.VERIFIED} | {deleted} message{" was" if deleted == 1 else "s were"} removed.']
     if deleted :
         messages .append ("")
         spammers =sorted (spammers .items (),key =lambda t :t [1 ],reverse =True )
@@ -72,7 +73,7 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
     to_send ="\n".join (messages )
 
     if len (to_send )>2000 :
-        await ctx .send (f"<:icon_tick:1372375089668161597> | Successfully removed {deleted} messages.",delete_after =7 )
+        await ctx .send (f"{E.VERIFIED} | Successfully removed {deleted} messages.",delete_after =7 )
     else :
         await ctx .send (to_send ,delete_after =7 )
 
@@ -136,10 +137,10 @@ class Moderation (commands .Cog ):
       if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
           button =Button (label ="Confirm",
           style =discord .ButtonStyle .green ,
-          emoji ="<:icon_tick:1372375089668161597>")
+          emoji =E.VERIFIED)
           button1 =Button (label ="Cancel",
           style =discord .ButtonStyle .red ,
-          emoji ="<:warning:1372989665115901994>")
+          emoji =E.WARN)
           async def button_callback (interaction :discord .Interaction ):
               a =0
               if interaction .user ==ctx .author :
@@ -160,12 +161,12 @@ class Moderation (commands .Cog ):
                           except Exception as e :
                               print (e )
                       await interaction .channel .send (
-                      content =f"<:icon_tick:1372375089668161597> | Successfully Unlocked {a} Channels")
+                      content =f"{E.UNLOCK} | Successfully Unlocked {a} Channels")
                       return
                   else :
                     await interaction .response .edit_message (
                     content =
-                    "<:warning:1372989665115901994> | It seems I'm missing the necessary permissions. Please grant me the `manage roles` permissions and try again.",
+                    f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage roles` permissions and try again.",
                     embed =None ,
                     view =None )
               else :
@@ -198,7 +199,7 @@ class Moderation (commands .Cog ):
           await ctx .reply (embed =embed ,view =view ,mention_author =False ,delete_after =30 )
 
       else :
-          embed5 =discord .Embed (title ="<:warning:1372989665115901994> Access Denied",
+          embed5 =discord .Embed (title =f"{E.WARN} Access Denied",
           description ="Your role should be above my top role.",
           color =0x000000 )
           embed5 .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -218,10 +219,10 @@ class Moderation (commands .Cog ):
       if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
           button =Button (label ="Confirm",
           style =discord .ButtonStyle .green ,
-          emoji ="<:icon_tick:1372375089668161597>")
+          emoji =E.VERIFIED)
           button1 =Button (label ="Cancel",
           style =discord .ButtonStyle .red ,
-          emoji ="<:CrossIcon:1327829124894429235>")
+          emoji =E.ERROR)
           async def button_callback (interaction :discord .Interaction ):
               a =0
               if interaction .user ==ctx .author :
@@ -242,12 +243,12 @@ class Moderation (commands .Cog ):
                           except Exception as e :
                               print (e )
                       await interaction .channel .send (
-                      content =f"<:icon_tick:1372375089668161597>| Successfully locked {a} Channels")
+                      content =f"{E.VERIFIED}| Successfully locked {a} Channels")
                       return
                   else :
                     await interaction .response .edit_message (
                     content =
-                    "<:warning:1372989665115901994> | It seems I'm missing the necessary permissions. Please grant me the `manage roles` permissions and try again.",
+                    f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage roles` permissions and try again.",
                     embed =None ,
                     view =None )
               else :
@@ -280,7 +281,7 @@ class Moderation (commands .Cog ):
           await ctx .reply (embed =embed ,view =view ,mention_author =False ,delete_after =30 )
 
       else :
-          denied =discord .Embed (title ="<:warning:1372989665115901994> Access Denied",
+          denied =discord .Embed (title =f"{E.WARN} Access Denied",
           description ="Your role should be above my top role.",
           color =0x000000 )
           denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -299,7 +300,7 @@ class Moderation (commands .Cog ):
   @ commands .bot_has_permissions (manage_roles =True )
   async def give (self ,ctx ,member :discord .Member ,*,role :discord .Role ):
     if not ctx .guild .me .guild_permissions .manage_roles :
-        return await ctx .send ("<:Denied:1294218790082711553> I don't have permission to manage roles!")
+        return await ctx .send (f"{E.ERROR} I don't have permission to manage roles!")
 
     if role >=ctx .guild .me .top_role :
         error =discord .Embed (
@@ -345,7 +346,7 @@ class Moderation (commands .Cog ):
     except discord .Forbidden :
         error =discord .Embed (
         color =self .color ,
-        description ="<:warning:1372989665115901994> I don't have permission to manage roles for this user!"
+        description =f"{E.WARN} I don't have permission to manage roles for this user!"
         )
         pass
     except Exception as e :
@@ -366,10 +367,10 @@ class Moderation (commands .Cog ):
       if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
           button =Button (label ="Confirm",
           style =discord .ButtonStyle .green ,
-          emoji ="<:icon_tick:1372375089668161597>")
+          emoji =E.VERIFIED)
           button1 =Button (label ="Cancel",
           style =discord .ButtonStyle .red ,
-          emoji ="<:CrossIcon:1327829124894429235>")
+          emoji =E.ERROR)
           async def button_callback (interaction :discord .Interaction ):
               a =0
               if interaction .user ==ctx .author :
@@ -387,12 +388,12 @@ class Moderation (commands .Cog ):
                           except Exception as e :
                               print (e )
                       await interaction .channel .send (
-                      content =f"<:icon_tick:1372375089668161597> | Successfully Hidden {a} Channel(s) .")
+                      content =f"{E.VERIFIED} | Successfully Hidden {a} Channel(s) .")
                       return
                   else :
                     await interaction .response .edit_message (
                     content =
-                    "<:warning:1372989665115901994> | It seems I'm missing the necessary permissions. Please grant me the `manage channels` permissions and try again.",
+                    f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage channels` permissions and try again.",
                     embed =None ,
                     view =None )
               else :
@@ -425,7 +426,7 @@ class Moderation (commands .Cog ):
           await ctx .reply (embed =embed ,view =view ,mention_author =False ,delete_after =30 )
 
       else :
-          denied =discord .Embed (title ="<:warning:1372989665115901994> Access Denied",
+          denied =discord .Embed (title =f"{E.WARN} Access Denied",
           description ="Your role should be above my top role.",
           color =0x000000 )
           denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -444,10 +445,10 @@ class Moderation (commands .Cog ):
       if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
           button =Button (label ="Confirm",
           style =discord .ButtonStyle .green ,
-          emoji ="<:icon_tick:1372375089668161597>")
+          emoji =E.VERIFIED)
           button1 =Button (label ="Cancel",
           style =discord .ButtonStyle .red ,
-          emoji ="<:CrossIcon:1327829124894429235>")
+          emoji =E.ERROR)
           async def button_callback (interaction :discord .Interaction ):
               a =0
               if interaction .user ==ctx .author :
@@ -465,12 +466,12 @@ class Moderation (commands .Cog ):
                           except Exception as e :
                               print (e )
                       await interaction .channel .send (
-                      content =f"<:icon_tick:1372375089668161597> | Successfully Unhidden {a} Channel(s) .")
+                      content =f"{E.VERIFIED} | Successfully Unhidden {a} Channel(s) .")
                       return
                   else :
                     await interaction .response .edit_message (
                     content =
-                    "<:warning:1372989665115901994> | It seems I'm missing the necessary permissions. Please grant me the `manage channels` permissions and try again.",
+                    f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage channels` permissions and try again.",
                     embed =None ,
                     view =None )
               else :
@@ -503,7 +504,7 @@ class Moderation (commands .Cog ):
           await ctx .reply (embed =embed ,view =view ,mention_author =False ,delete_after =30 )
 
       else :
-          denied =discord .Embed (title ="<:warning:1372989665115901994> Access Denied",
+          denied =discord .Embed (title =f"{E.WARN} Access Denied",
           description ="Your role should be above my top role.",
           color =0x000000 )
           denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -531,13 +532,13 @@ class Moderation (commands .Cog ):
       if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
           data ["prefix"]=str (prefix )
           await updateConfig (ctx .guild .id ,data )
-          embed1 =discord .Embed (title ="<:icon_tick:1372375089668161597> Success",
+          embed1 =discord .Embed (title =f"{E.VERIFIED} Success",
           description =f"Changed Prefix For this guild to `{prefix}`\n\nNew Prefix for **{ctx.guild.name}** is : `{prefix}`\nUse `{prefix}help` For More.",
           color =self .color
           )
           await ctx .reply (embed =embed1 )
       else :
-          denied =discord .Embed (title ="<:warning:1372989665115901994> Access Denied",
+          denied =discord .Embed (title =f"{E.WARN} Access Denied",
           description ="Your role should be above my top role.",
           color =0x000000 )
           denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -648,7 +649,7 @@ class Moderation (commands .Cog ):
     except discord .Forbidden :
         error =discord .Embed (
         color =self .color ,
-        description ="<:warning:1372989665115901994> | I don't have permission to manage this user's nickname!"
+        description =f"{E.WARN} | I don't have permission to manage this user's nickname!"
         )
         pass
     except Exception as e :
@@ -677,10 +678,10 @@ class Moderation (commands .Cog ):
 
         yes_button =Button (label ="Yes",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         no_button =Button (label ="No",
         style =discord .ButtonStyle .grey ,
-        emoji ="<:CrossIcon:1327829124894429235>")
+        emoji =E.ERROR)
 
         async def yes_delete_callback (confirm_interaction :discord .Interaction ):
           if confirm_interaction .user ==ctx .author :
@@ -690,7 +691,7 @@ class Moderation (commands .Cog ):
 
             else :
               await confirm_interaction .response .edit_message (
-              content ="<:warning:1372989665115901994> | I don't have permission to manage channels.",
+              content =f"{E.WARN} | I don't have permission to manage channels.",
               embed =None ,view =None )
           else :
             await confirm_interaction .response .send_message (
@@ -725,10 +726,10 @@ class Moderation (commands .Cog ):
 
         yes_button =Button (label ="Yes",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         no_button =Button (label ="No",
         style =discord .ButtonStyle .grey ,
-        emoji ="<:CrossIcon:1327829124894429235>")
+        emoji =E.ERROR)
 
         async def yes_remake_callback (confirm_interaction :discord .Interaction ):
           if confirm_interaction .user ==ctx .author :
@@ -748,7 +749,7 @@ class Moderation (commands .Cog ):
               await newchannel .send (embed =embed )
             else :
               await confirm_interaction .response .edit_message (
-              content ="<:warning:1372989665115901994> | I don't have permission to manage channels.",
+              content =f"{E.WARN} | I don't have permission to manage channels.",
               embed =None ,view =None )
           else :
             await confirm_interaction .response .send_message (
@@ -926,7 +927,7 @@ class Moderation (commands .Cog ):
             for i in msg .stickers :
                 name =i .name
                 await ctx .guild .delete_sticker (i )
-            await ctx .reply (f"<:icon_tick:1372375089668161597> Sucessfully deleted sticker named `{name}`")
+            await ctx .reply (f"{E.VERIFIED} Sucessfully deleted sticker named `{name}`")
         except :
             await ctx .reply ("Failed to delete the sticker")
 
@@ -967,7 +968,7 @@ class Moderation (commands .Cog ):
                 except discord .Forbidden :
                     continue
             await init_message .delete ()
-            return await ctx .reply (f"<:icon_tick:1372375089668161597> | Successfully deleted {delete_count}/{len(found_emojis)} emoji(s).")
+            return await ctx .reply (f"{E.VERIFIED} | Successfully deleted {delete_count}/{len(found_emojis)} emoji(s).")
 
     await init_message .delete ()
     return await ctx .reply ("No valid emoji found to delete.")
@@ -1070,7 +1071,7 @@ class Moderation (commands .Cog ):
                 image_data =await r .read ()
             await role .edit (display_icon =image_data )
             success_embed =discord .Embed (
-            description =f"<:icon_tick:1372375089668161597>| Successfully changed the icon for {role.mention}.",
+            description =f"{E.VERIFIED}| Successfully changed the icon for {role.mention}.",
             color =self .color
             )
             return await ctx .reply (embed =success_embed ,mention_author =False )
@@ -1105,13 +1106,13 @@ class Moderation (commands .Cog ):
         confirm_button = discord.ui.Button(
             label="Confirm",
             style=discord.ButtonStyle.danger,
-            emoji="<:icon_tick:1372375089668161597>"
+            emoji=E.VERIFIED
         )
 
         cancel_button = discord.ui.Button(
             label="Cancel",
             style=discord.ButtonStyle.secondary,
-            emoji="<:CrossIcon:1327829124894429235>"
+            emoji=E.ERROR
         )
 
         async def confirm_callback(interaction: discord.Interaction):
@@ -1189,7 +1190,7 @@ class Moderation (commands .Cog ):
         await ctx.reply(view=view, mention_author=False)
 
     else :
-        denied =discord .Embed (title ="<:warning:1372989665115901994> Access Denied",
+        denied =discord .Embed (title =f"{E.WARN} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",

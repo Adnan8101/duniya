@@ -3,6 +3,7 @@ from discord .ext import commands
 from discord import ui
 from utils .Tools import *
 from datetime import timedelta
+from utils.emojis import E
 
 class MuteUnmuteView (ui .View ):
     def __init__ (self ,user ,author ):
@@ -37,7 +38,7 @@ class MuteUnmuteView (ui .View ):
                 item .disabled =True
         await self .message .edit (view =self )
 
-    @ui .button (style =discord .ButtonStyle .gray ,emoji ="<:delete:1372988987836469450>")
+    @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         await interaction .message .delete ()
 
@@ -68,7 +69,7 @@ class MuteReasonModal (ui .Modal ):
             return
 
         try :
-            await self .user .send (f"<:warning:1372989665115901994> You have been muted in **{interaction.guild.name}** for {time_str}. Reason: {reason}")
+            await self .user .send (f"{E.WARN} You have been muted in **{interaction.guild.name}** for {time_str}. Reason: {reason}")
             dm_status ="Yes"
         except discord .Forbidden :
             dm_status ="No"
@@ -148,7 +149,7 @@ class Unmute (commands .Cog ):
             await user .edit (timed_out_until =None )
 
             try :
-                await user .send (f"<:icon_tick:1372375089668161597> You have been unmuted in **{ctx.guild.name}**.")
+                await user .send (f"{E.VERIFIED} You have been unmuted in **{ctx.guild.name}**.")
                 dm_status ="Yes"
             except discord .Forbidden :
                 dm_status ="No"

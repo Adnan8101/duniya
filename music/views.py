@@ -71,7 +71,7 @@ class NowPlayingView(MusicView):
             ], track.artwork),
             ui.ActionRow(
                 button(self.previous, emoji=E.previous),
-                button(self.resume if paused else self.pause, emoji=E.play if paused else E.pause),
+                button(self.resume if paused else self.pause, emoji=E.resume if paused else E.pause),
                 button(self.skip, emoji=E.skip),
                 button(self.like, emoji=E.like),
                 button(self.stop_player, emoji=E.stop),

@@ -6,6 +6,7 @@ from core import *
 from utils.Tools import *
 from typing import Optional
 import aiosqlite
+from utils.emojis import E
 
 class Ignore(commands.Cog):
   def __init__(self, bot):
@@ -82,7 +83,7 @@ class Ignore(commands.Cog):
           else:
               await db.execute("INSERT INTO ignored_commands (guild_id, command_name) VALUES (?, ?)", (ctx.guild.id, command_name_normalized))
               await db.commit()
-              await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully added `{command_name}` to the ignore commands list.")
+              await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully added `{command_name}` to the ignore commands list.")
 
   @_command.command(name="remove", help="Removes a command from the ignore list.")
   @commands.has_permissions(administrator=True)
@@ -97,7 +98,7 @@ class Ignore(commands.Cog):
           else:
               await db.execute("DELETE FROM ignored_commands WHERE guild_id = ? AND command_name = ?", (ctx.guild.id, command_name_normalized))
               await db.commit()
-              await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully removed `{command_name}` from the ignore commands list.")
+              await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully removed `{command_name}` from the ignore commands list.")
 
   @_command.command(name="show", help="Displays the list of ignored commands.")
   @blacklist_check()
@@ -134,7 +135,7 @@ class Ignore(commands.Cog):
       count = await cursor.fetchone()
 
       if count[0] >= 30:
-        await self.send_message(ctx, title="<:Yuna_notify:1227866804630720565> Access Denied", description="You can only add up to 30 channels to the ignore list.")
+        await self.send_message(ctx, title=f"{E.WARN} Access Denied", description="You can only add up to 30 channels to the ignore list.")
         return
 
       cursor = await db.execute("SELECT channel_id FROM ignored_channels WHERE guild_id = ? AND channel_id = ?", (ctx.guild.id, channel.id))
@@ -145,7 +146,7 @@ class Ignore(commands.Cog):
       else:
         await db.execute("INSERT INTO ignored_channels (guild_id, channel_id) VALUES (?, ?)", (ctx.guild.id, channel.id))
         await db.commit()
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully added {channel.mention} to the ignore channels list.")
+        await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully added {channel.mention} to the ignore channels list.")
 
   @_channel.command(name="remove", help="Removes a channel from the ignore list.")
   @blacklist_check()
@@ -160,7 +161,7 @@ class Ignore(commands.Cog):
       else:
         await db.execute("DELETE FROM ignored_channels WHERE guild_id = ? AND channel_id = ?", (ctx.guild.id, channel.id))
         await db.commit()
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully removed {channel.mention} from the ignore channels list.")
+        await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully removed {channel.mention} from the ignore channels list.")
 
   @_channel.command(name="show", help="Displays the list of ignored channels.")
   @blacklist_check()
@@ -199,7 +200,7 @@ class Ignore(commands.Cog):
       count = await cursor.fetchone()
 
       if count[0] >= 30:
-        await self.send_message(ctx, title="<:Yuna_notify:1227866804630720565> Access Denied", description="You can only add up to 30 users to the ignore list.")
+        await self.send_message(ctx, title=f"{E.WARN} Access Denied", description="You can only add up to 30 users to the ignore list.")
         return
 
       cursor = await db.execute("SELECT user_id FROM ignored_users WHERE guild_id = ? AND user_id = ?", (ctx.guild.id, user.id))
@@ -210,7 +211,7 @@ class Ignore(commands.Cog):
       else:
         await db.execute("INSERT INTO ignored_users (guild_id, user_id) VALUES (?, ?)", (ctx.guild.id, user.id))
         await db.commit()
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully added {user.mention} to the ignore users list.")
+        await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully added {user.mention} to the ignore users list.")
 
   @_user.command(name="remove", help="Removes a user from the ignore list.")
   @blacklist_check()
@@ -225,7 +226,7 @@ class Ignore(commands.Cog):
       else:
         await db.execute("DELETE FROM ignored_users WHERE guild_id = ? AND user_id = ?", (ctx.guild.id, user.id))
         await db.commit()
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully removed {user.mention} from the ignore users list.")
+        await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully removed {user.mention} from the ignore users list.")
 
   @_user.command(name="show", help="Displays the list of ignored users.")
   @blacklist_check()
@@ -274,7 +275,7 @@ class Ignore(commands.Cog):
       else:
         await db.execute("INSERT INTO bypassed_users (guild_id, user_id) VALUES (?, ?)", (ctx.guild.id, user.id))
         await db.commit()
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully added {user.mention} to the bypass users list.")
+        await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully added {user.mention} to the bypass users list.")
 
   @_bypass.command(name="remove", help="Removes a user from the bypass list.")
   @blacklist_check()
@@ -290,7 +291,7 @@ class Ignore(commands.Cog):
       else:
         await db.execute("DELETE FROM bypassed_users WHERE guild_id = ? AND user_id = ?", (ctx.guild.id, user.id))
         await db.commit()
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"Successfully removed {user.mention} from the bypass users list.")
+        await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully removed {user.mention} from the bypass users list.")
 
   @_bypass.command(name="show", aliases=["list"], help="Displays the list of bypassed users.")
   @blacklist_check()

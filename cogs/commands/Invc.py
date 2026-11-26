@@ -2,6 +2,7 @@ import discord
 from discord .ext import commands
 import aiosqlite
 import asyncio
+from utils.emojis import E
 from utils .Tools import *
 
 class Invcrole (commands .Cog ):
@@ -35,26 +36,26 @@ class Invcrole (commands .Cog ):
     @commands .has_permissions (administrator =True )
     async def add (self ,ctx ,role :discord .Role ):
         if role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
-            embed = discord.Embed(title="<:icon_danger:1373170993236803688> Access Denied", description=f"You cannot add a role that is higher or equal to your own top role.", color=0x000000)
+            embed = discord.Embed(title=f"{E.WARN} Access Denied", description=f"You cannot add a role that is higher or equal to your own top role.", color=0x000000)
             return await ctx.reply(embed=embed)
         if role >= ctx.guild.me.top_role:
-            embed = discord.Embed(title="<:icon_danger:1373170993236803688> Access Denied", description=f"I cannot assign {role.mention} because it is higher or equal to my own top role.", color=0x000000)
+            embed = discord.Embed(title=f"{E.WARN} Access Denied", description=f"I cannot assign {role.mention} because it is higher or equal to my own top role.", color=0x000000)
             return await ctx.reply(embed=embed)
         if role.is_bot_managed() or role.is_integration() or role.is_premium_subscriber():
-            embed = discord.Embed(title="<:icon_danger:1373170993236803688> Access Denied", description=f"You cannot use integrated/managed roles as VC roles.", color=0x000000)
+            embed = discord.Embed(title=f"{E.WARN} Access Denied", description=f"You cannot use integrated/managed roles as VC roles.", color=0x000000)
             return await ctx.reply(embed=embed)
 
         async with aiosqlite .connect (self .db_path )as db :
             async with db .execute ('SELECT role_id FROM vcroles WHERE guild_id = ?',(ctx .guild .id ,))as cursor :
                 row =await cursor .fetchone ()
                 if row :
-                    embed =discord .Embed (title ="<:icon_danger:1373170993236803688> Access Denied",
+                    embed =discord .Embed (title =f"{E.WARN} Access Denied",
                     description =f"VC role is already set in this guild with the role {ctx.guild.get_role(row[0]).mention}.\nPlease **remove** it to add another one.",color =0x000000 )
                     await ctx .reply (embed =embed )
                     return
             await db .execute ('INSERT INTO vcroles (guild_id, role_id) VALUES (?, ?)',(ctx .guild .id ,role .id ))
             await db .commit ()
-            embed =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+            embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"VC role {role.mention} added for this guild.",color =0x000000 )
             await ctx .reply (embed =embed )
 
@@ -72,7 +73,7 @@ class Invcrole (commands .Cog ):
                     return
             await db .execute ('DELETE FROM vcroles WHERE guild_id = ? AND role_id = ?',(ctx .guild .id ,role .id ))
             await db .commit ()
-            embed =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+            embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"VC role {role.mention} removed for this guild.",color =0x000000 )
             await ctx .send (embed =embed )
 

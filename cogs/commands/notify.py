@@ -1,6 +1,7 @@
 import discord
 from discord .ext import commands
 import aiosqlite
+from utils.emojis import E
 from utils .Tools import *
 
 class NotifCommands (commands .Cog ):
@@ -20,7 +21,7 @@ class NotifCommands (commands .Cog ):
 
     @commands .group (invoke_without_command =True )
     async def setnotif (self ,ctx ):
-        embed =discord .Embed (title ="Notification Commands",color =0x000000 )
+        embed =discord .Embed (title =f"{E.ANNOUNCEMENT} Notification Commands",color =0x000000 )
         embed .add_field (name ="Subcommands",value ="twitch, youtube, list, reset")
         await ctx .send (embed =embed )
 
@@ -33,12 +34,12 @@ class NotifCommands (commands .Cog ):
             async with db .execute ('SELECT * FROM notifications WHERE type = ?',('twitch',))as existing :
                 row =await existing .fetchone ()
                 if row :
-                    await ctx .reply (embed =discord .Embed (title ="<:icon_danger:1373170993236803688> Access Denied",description ="Twitch notification already set. Remove it first.",color =0x000000 ))
+                    await ctx .reply (embed =discord .Embed (title =f"{E.WARN} Access Denied",description ="Twitch notification already set. Remove it first.",color =0x000000 ))
                     return
 
             await db .execute ('INSERT INTO notifications (type, role_id, channel_id) VALUES (?, ?, ?)',('twitch',role .id ,channel .id ))
             await db .commit ()
-            await ctx .reply (embed =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",description =f"Twitch notifications set for {role.mention} in {channel.mention}.",color =0x000000 ))
+            await ctx .reply (embed =discord .Embed (title =f"{E.VERIFIED}Success",description =f"Twitch notifications set for {role.mention} in {channel.mention}.",color =0x000000 ))
 
     @setnotif .command ()
     @blacklist_check ()
@@ -49,12 +50,12 @@ class NotifCommands (commands .Cog ):
             async with db .execute ('SELECT * FROM notifications WHERE type = ?',('youtube',))as existing :
                 row =await existing .fetchone ()
                 if row :
-                    await ctx .reply (embed =discord .Embed (title ="<:icon_danger:1373170993236803688> Access Denied",description ="YouTube notification already set. Remove it first.",color =0x000000 ))
+                    await ctx .reply (embed =discord .Embed (title =f"{E.WARN} Access Denied",description ="YouTube notification already set. Remove it first.",color =0x000000 ))
                     return
 
             await db .execute ('INSERT INTO notifications (type, role_id, channel_id) VALUES (?, ?, ?)',('youtube',role .id ,channel .id ))
             await db .commit ()
-            await ctx .reply (embed =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",description =f"YouTube notifications set for {role.mention} in {channel.mention}.",color =0x000000 ))
+            await ctx .reply (embed =discord .Embed (title =f"{E.VERIFIED}Success",description =f"YouTube notifications set for {role.mention} in {channel.mention}.",color =0x000000 ))
 
     @setnotif .command ()
     async def list (self ,ctx ):
@@ -82,7 +83,7 @@ class NotifCommands (commands .Cog ):
         async with aiosqlite .connect (self .db_path )as db :
             await db .execute ('DELETE FROM notifications WHERE type IN (?, ?)',('twitch','youtube'))
             await db .commit ()
-            await ctx .send (embed =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",description ="Twitch and YouTube notifications have been reset.",color =0x00FF00 ))
+            await ctx .send (embed =discord .Embed (title =f"{E.VERIFIED}Success",description ="Twitch and YouTube notifications have been reset.",color =0x00FF00 ))
 
     @commands .Cog .listener ()
     async def on_presence_update (self ,before ,after ):

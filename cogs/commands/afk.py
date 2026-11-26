@@ -4,6 +4,7 @@ import aiosqlite
 import os
 import time
 from typing import Optional
+from utils.emojis import E
 from utils .Tools import *
 
 black1 =0
@@ -150,7 +151,7 @@ class afk (commands .Cog ):
             reason ="I am afk :)"
 
         if any (invite in reason .lower ()for invite in ['discord.gg','gg/']):
-            emd =discord .Embed (description ="<:icon_danger:1373170993236803688> | You can't advertise Serve Invite in the AFK reason",color =0x0c0606 )
+            emd =discord .Embed (description =f"{E.WARN} | You can't advertise Serve Invite in the AFK reason",color =0x0c0606 )
             return await ctx .send (embed =emd )
 
         view = discord.ui.LayoutView()
@@ -191,7 +192,7 @@ class afk (commands .Cog ):
             success_view = discord.ui.LayoutView()
             success_container = discord.ui.Container(accent_color=None)
 
-            success_message = f"<:icon_tick:1372375089668161597> **AFK Activated**\n**Reason:** {reason}\n**DM on mentions:** {'Yes' if dm_status == 'True' else 'No'}\n**Time set:** <t:{int(time.time())}:R>"
+            success_message = f"{E.VERIFIED} **AFK Activated**\n**Reason:** {reason}\n**DM on mentions:** {'Yes' if dm_status == 'True' else 'No'}\n**Time set:** <t:{int(time.time())}:R>"
             success_container.add_item(discord.ui.TextDisplay(success_message))
 
             success_view.add_item(success_container)

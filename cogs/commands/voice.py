@@ -7,6 +7,7 @@ from typing import Optional ,Union
 from discord .ext .commands import Context
 from utils import Paginator ,DescriptionEmbedPaginator ,FieldPagePaginator ,TextPaginator
 from utils import *
+from utils.emojis import E
 
 class Voice (commands .Cog ):
 
@@ -42,7 +43,7 @@ class Voice (commands .Cog ):
         ch =member .voice .channel .mention
         await member .edit (voice_channel =None ,
         reason =f"Disconnected by {str(ctx.author)}")
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{str(member)} has been disconnected from {ch}",
         color =self .color )
@@ -76,7 +77,7 @@ class Voice (commands .Cog ):
             voice_channel =None ,
             reason =f"Disconnect All Command Executed By: {str(ctx.author)}")
             count +=1
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"Disconnected {count} members from {ch}",
         color =self .color )
@@ -127,7 +128,7 @@ class Voice (commands .Cog ):
 
         await member .edit (mute =True )
         embed =discord .Embed (
-        title ="<:icon_tick:1372375089668161597>Success",
+        title =f"{E.VERIFIED}Success",
         description =f"{str(member)} has been muted in {member.voice.channel.mention}.",
         color =self .color
         )
@@ -164,7 +165,7 @@ class Voice (commands .Cog ):
             embed2 .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1279464563150032991.png")
             return await ctx .reply (embed =embed2 )
         ch =member .voice .channel .mention
-        embed3 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed3 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{str(member)} has been unmuted in {ch}",
         color =self .color )
@@ -201,7 +202,7 @@ class Voice (commands .Cog ):
                 reason =
                 f"voice muteall Command Executed by {str(ctx.author)}")
                 count +=1
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
         description =f"Muted {count} members in {ch}",
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
@@ -236,7 +237,7 @@ class Voice (commands .Cog ):
                 reason =
                 f"Voice unmuteall Command Executed by: {str(ctx.author)}")
                 count +=1
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
         description =f"Unmuted {count} members in {ch}",
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
@@ -271,9 +272,9 @@ class Voice (commands .Cog ):
             embed2 .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1279464563150032991.png")
             return await ctx .reply (embed =embed2 )
         ch =member .voice .channel .mention
-        embed3 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed3 =discord .Embed (title =f"{E.VERIFIED}Success",
 
-        description =f"{str(member)} has been Deafened in {ch}",
+        description =f"{E.DEAFEN} {str(member)} has been Deafened in {ch}",
         color =self .color )
         embed3 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -308,7 +309,7 @@ class Voice (commands .Cog ):
             embed2 .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1279464563150032991.png")
             return await ctx .reply (embed =embed2 )
         ch =member .voice .channel .mention
-        embed3 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed3 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{str(member)} has been undeafened in {ch}",
         color =self .color )
@@ -346,8 +347,8 @@ class Voice (commands .Cog ):
                 reason =
                 f"voice deafenall Command Executed by {str(ctx.author)}")
                 count +=1
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
-        description =f"Deafened {count} members in {ch}",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
+        description =f"{E.DEAFEN} Deafened {count} members in {ch}",
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -381,7 +382,7 @@ class Voice (commands .Cog ):
                 reason =
                 f"Voice undeafenall Command Executed by: {str(ctx.author)}")
                 count +=1
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"Undeafened {count} members in {ch}",
         color =self .color )
@@ -418,9 +419,9 @@ class Voice (commands .Cog ):
                 reason =
                 f"voice moveall Command Executed by: {str(ctx.author)}")
                 count +=1
-            embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+            embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
-            description =f"{count} Members moved from {ch} to {nch}",
+            description =f"{E.MOVE} {count} Members moved from {ch} to {nch}",
             color =self .color )
             embed2 .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -463,8 +464,8 @@ class Voice (commands .Cog ):
                         count +=1
                     except :
                         pass
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
-        description =f"Moved {count} members to {channel.mention}",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
+        description =f"{E.MOVE} Moved {count} members to {channel.mention}",
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -499,9 +500,9 @@ class Voice (commands .Cog ):
             return await ctx .reply (embed =embed )
         await member .edit (voice_channel =channel ,
         reason =f"Moved by {str(ctx.author)}")
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
-        description =f"{str(member)} has been moved to {channel.mention}",
+        description =f"{E.MOVE} {str(member)} has been moved to {channel.mention}",
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -544,7 +545,7 @@ class Voice (commands .Cog ):
             return await ctx .reply (embed =embed )
         await member .edit (voice_channel =ctx .author .voice .channel ,
         reason =f"Pulled by {str(ctx.author)}")
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{str(member)} has been pulled to your voice channel.",
         color =self .color )
@@ -575,7 +576,7 @@ class Voice (commands .Cog ):
         await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
         connect =False ,
         reason =f"Locked by {str(ctx.author)}")
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been locked.",
         color =self .color )
@@ -606,7 +607,7 @@ class Voice (commands .Cog ):
         await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
         connect =True ,
         reason =f"Unlocked by {str(ctx.author)}")
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been unlocked.",
         color =self .color )
@@ -638,7 +639,7 @@ class Voice (commands .Cog ):
         connect =False ,
         view_channel =False ,
         reason =f"Made private by {str(ctx.author)}")
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been made private.",
         color =self .color )
@@ -670,7 +671,7 @@ class Voice (commands .Cog ):
         connect =True ,
         view_channel =True ,
         reason =f"Made public by {str(ctx.author)}")
-        embed2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been made public.",
         color =self .color )

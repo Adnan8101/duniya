@@ -2,6 +2,7 @@ import discord
 from discord .ext import commands
 import aiosqlite
 import asyncio
+from utils.emojis import E
 
 class TopCheck (commands .Cog ):
     def __init__ (self ,bot ):
@@ -68,11 +69,11 @@ class TopCheck (commands .Cog ):
     @commands .guild_only ()
     async def topcheck_enable (self ,ctx ):
         if ctx .author .id !=ctx .guild .owner_id :
-            return await ctx .reply ("<:icon_cross:1372375094336425986> Only the **Server Owner** can enable topcheck.")
+            return await ctx .reply (f"{E.ERROR} Only the **Server Owner** can enable topcheck.")
         if await self .is_topcheck_enabled (ctx .guild .id ):
-            return await ctx .reply ("<:icon_cross:1372375094336425986> Topcheck is already enabled for this server.")
+            return await ctx .reply (f"{E.ERROR} Topcheck is already enabled for this server.")
         await self .enable_topcheck (ctx .guild .id )
-        await ctx .reply ("<:icon_tick:1372375089668161597> Topcheck has been Successfully enabled for this server.")
+        await ctx .reply (f"{E.VERIFIED} Topcheck has been Successfully enabled for this server.")
 
     @topcheck .command (
     name ="disable",
@@ -82,6 +83,6 @@ class TopCheck (commands .Cog ):
         if ctx .author .id !=ctx .guild .owner_id :
             return await ctx .reply ("Only the **Server Owner** can disable topcheck.")
         if not await self .is_topcheck_enabled (ctx .guild .id ):
-            return await ctx .reply ("<:icon_cross:1372375094336425986> Topcheck is not enabled for this server.")
+            return await ctx .reply (f"{E.ERROR} Topcheck is not enabled for this server.")
         await self .disable_topcheck (ctx .guild .id )
-        await ctx .reply ("<:icon_tick:1372375089668161597> Topcheck has been Successfully disabled for this server.")
+        await ctx .reply (f"{E.VERIFIED} Topcheck has been Successfully disabled for this server.")

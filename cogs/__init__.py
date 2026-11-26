@@ -54,6 +54,7 @@ from .commands .sticky import Sticky
 from .commands .vanityroles import VanityRoles
 from .commands .pfps import ProfilePictures
 from .commands .guildprofile import GuildProfile
+from .commands .modrole import Modrole
 
 from .events .autoblacklist import AutoBlacklist
 from .events .Errors import Errors
@@ -205,6 +206,7 @@ async def setup (bot :Yuna ):
     (VanityRoles ,"VanityRoles"),
     (ProfilePictures ,"ProfilePictures"),
     (GuildProfile ,"GuildProfile"),
+    (Modrole ,"Modrole"),
 
     *YUNA_MODULES,
     (AutoBlacklist ,"AutoBlacklist"),

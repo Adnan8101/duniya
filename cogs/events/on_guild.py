@@ -2,6 +2,7 @@ from discord.ext import commands
 from core import Yuna, Cog
 import discord
 import logging
+from utils.emojis import E
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,7 +25,7 @@ class Guild(Cog):
             name="**__About__**",
             value=(
                 f"**Name : ** {guild.name}\n**ID :** {guild.id}\n"
-                f"**Owner <:owner_icon:1374273398204661800> :** {guild.owner} (<@{guild.owner_id}>)\n"
+                f"**Owner {E.DIAMOND} :** {guild.owner} (<@{guild.owner_id}>)\n"
                 f"**Created At : ** {guild.created_at.month}/{guild.created_at.day}/{guild.created_at.year}\n"
                 f"**Members :** {len(guild.members)}"
             ),

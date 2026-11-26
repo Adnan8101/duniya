@@ -1,6 +1,7 @@
 import discord
 from discord .ext import commands
 import aiosqlite
+from utils.emojis import E
 from utils .Tools import *
 
 class ShowRules (discord .ui .View ):
@@ -147,14 +148,14 @@ class Automod (commands .Cog ):
     async def enable (self ,ctx ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"**<:icon_cross:1372375094336425986> Your Server already has Automoderation Enabled.**\n\nCurrent Status: <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Disable use `{ctx.prefix}automod disable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"**{E.ERROR} Your Server already has Automoderation Enabled.**\n\nCurrent Status: {E.ENABLED}\nTo Disable use `{ctx.prefix}automod disable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -173,7 +174,7 @@ class Automod (commands .Cog ):
 
         embed =discord .Embed (title =f"{ctx.guild.name}'s Automod Setup",color =0x000000 )
         embed .set_thumbnail (url =self .bot .user .avatar .url )
-        embed .description ="\n".join ([f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : {event}"for event in events ])
+        embed .description ="\n".join ([f"{E.ENABLED} : {event}"for event in events ])
 
         select_menu =discord .ui .Select (placeholder ="Select events to enable",min_values =1 ,max_values =len (events ),options =[
         discord .SelectOption (label =event ,value =event )for event in events
@@ -253,8 +254,8 @@ class Automod (commands .Cog ):
                 print (f"Automod rule-create error: {e}")
 
         embed =discord .Embed (title ="Automod Enabled Successfully",color =0x000000 )
-        embed .description ="\n".join ([f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : {event}"for event in selected_events ]+
-        [f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : {event}"for event in ["Anti spam","Anti caps","Anti link","Anti invites","Anti mass mention","Anti emoji spam","Anti NSFW link"]if event not in selected_events ])
+        embed .description ="\n".join ([f"{E.ENABLED} : {event}"for event in selected_events ]+
+        [f"{E.DISABLED} : {event}"for event in ["Anti spam","Anti caps","Anti link","Anti invites","Anti mass mention","Anti emoji spam","Anti NSFW link"]if event not in selected_events ])
 
         enable_logging_button =discord .ui .Button (label ="Enable Automod Logging",style =discord .ButtonStyle .success )
 
@@ -306,14 +307,14 @@ class Automod (commands .Cog ):
     async def punishment (self ,ctx ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -393,7 +394,7 @@ class Automod (commands .Cog ):
     async def ignore_channel (self ,ctx ,channel :discord .TextChannel ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -401,7 +402,7 @@ class Automod (commands .Cog ):
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -411,7 +412,7 @@ class Automod (commands .Cog ):
         async with aiosqlite .connect ("db/automod.db")as db :
             cursor =await db .execute ("SELECT 1 FROM automod_ignored WHERE guild_id = ? AND type = 'channel' AND id = ?",(guild_id ,channel .id ))
             if await cursor .fetchone ()is not None :
-                embed =discord .Embed (title ="__Channel Already Whitelisted!__",description =f"<:icon_cross:1372375094336425986> | The channel {channel.mention} is already in the ignore list.\n\n➜ Use **{ctx.prefix}automod unignore channel {channel.mention}** to remove it.",color =0x000000 )
+                embed =discord .Embed (title ="__Channel Already Whitelisted!__",description =f"{E.ERROR} | The channel {channel.mention} is already in the ignore list.\n\n➜ Use **{ctx.prefix}automod unignore channel {channel.mention}** to remove it.",color =0x000000 )
 
                 embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -443,7 +444,7 @@ class Automod (commands .Cog ):
                 except discord .HTTPException :
                     pass
 
-            success =discord .Embed (title ="<:icon_tick:1372375089668161597>| Channel Whitelisted",description =f"The channel {channel.mention} has been added to the ignore list \n\n➜ Use `{ctx.prefix}automod ignore show` to view the ignore list.",color =0x000000 )
+            success =discord .Embed (title =f"{E.VERIFIED}| Channel Whitelisted",description =f"The channel {channel.mention} has been added to the ignore list \n\n➜ Use `{ctx.prefix}automod ignore show` to view the ignore list.",color =0x000000 )
             success .set_thumbnail (url =self .bot .user .avatar .url )
             success .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -460,14 +461,14 @@ class Automod (commands .Cog ):
     async def ignore_role (self ,ctx ,role :discord .Role ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -478,7 +479,7 @@ class Automod (commands .Cog ):
             cursor =await db .execute ("SELECT 1 FROM automod_ignored WHERE guild_id = ? AND type = 'role' AND id = ?",(guild_id ,role .id ))
 
             if await cursor .fetchone ()is not None :
-                embed =discord .Embed (title ="__Role Already Whitelisted!__",description =f"<:icon_cross:1372375094336425986> | The role {role.mention} is already in the ignore list.\n\n➜ Use **{ctx.prefix}automod unignore role {role.mention}** to remove it.",color =0x000000 )
+                embed =discord .Embed (title ="__Role Already Whitelisted!__",description =f"{E.ERROR} | The role {role.mention} is already in the ignore list.\n\n➜ Use **{ctx.prefix}automod unignore role {role.mention}** to remove it.",color =0x000000 )
                 embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
                 await ctx .send (embed =embed )
@@ -509,7 +510,7 @@ class Automod (commands .Cog ):
                 except discord .HTTPException :
                     pass
 
-            success =discord .Embed (title ="<:icon_tick:1372375089668161597>| Role Whitelisted",description =f"The role {role.mention} has been added to the ignore list \n\n➜ Use `{ctx.prefix}automod ignore show` to view the ignore list.",color =0x000000 )
+            success =discord .Embed (title =f"{E.VERIFIED}| Role Whitelisted",description =f"The role {role.mention} has been added to the ignore list \n\n➜ Use `{ctx.prefix}automod ignore show` to view the ignore list.",color =0x000000 )
             success .set_thumbnail (url =self .bot .user .avatar .url )
             success .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -526,14 +527,14 @@ class Automod (commands .Cog ):
     async def ignore_show (self ,ctx ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -589,14 +590,14 @@ class Automod (commands .Cog ):
     async def ignore_reset (self ,ctx ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -606,7 +607,7 @@ class Automod (commands .Cog ):
         async with aiosqlite .connect ("db/automod.db")as db :
             await db .execute ("DELETE FROM automod_ignored WHERE guild_id = ?",(guild_id ,))
             await db .commit ()
-        embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"** <:icon_tick:1372375089668161597>| All ignored channels and roles have been reset!**\n\nTo view current Automod settings use `{ctx.prefix}automod config`",color =0x000000 )
+        embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"** {E.VERIFIED}| All ignored channels and roles have been reset!**\n\nTo view current Automod settings use `{ctx.prefix}automod config`",color =0x000000 )
         embed .set_thumbnail (url =self .bot .user .avatar .url )
         embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -631,14 +632,14 @@ class Automod (commands .Cog ):
     async def unignore_channel (self ,ctx ,channel :discord .TextChannel ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -665,7 +666,7 @@ class Automod (commands .Cog ):
             await db .commit ()
 
         if result .rowcount >0 :
-            embed =discord .Embed (title ="<:icon_tick:1372375089668161597>| Success",description =f"{channel.mention} has been removed from the automod ignore list.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.VERIFIED}| Success",description =f"{channel.mention} has been removed from the automod ignore list.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
@@ -685,14 +686,14 @@ class Automod (commands .Cog ):
     async def unignore_role (self ,ctx ,role :discord .Role ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -719,7 +720,7 @@ class Automod (commands .Cog ):
             await db .commit ()
 
         if result .rowcount >0 :
-            embed =discord .Embed (title ="<:icon_tick:1372375089668161597>| Success",description =f"{role.mention} has been removed from the automod ignore list.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.VERIFIED}| Success",description =f"{role.mention} has been removed from the automod ignore list.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
@@ -739,14 +740,14 @@ class Automod (commands .Cog ):
     async def disable (self ,ctx ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -792,8 +793,8 @@ class Automod (commands .Cog ):
                     except discord .HTTPException :
                         pass
 
-            embed .title ="<:icon_tick:1372375089668161597>| Automod Disabled"
-            embed .description =f"Automod has been successfully disabled for **{ctx.guild.name}.** \nAll settings, punishments, and logs have been removed.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\n➜ To Re-enable use `{ctx.prefix}automod enable`."
+            embed .title =f"{E.VERIFIED}| Automod Disabled"
+            embed .description =f"Automod has been successfully disabled for **{ctx.guild.name}.** \nAll settings, punishments, and logs have been removed.\n\nCurrent Status:  {E.DISABLED}\n➜ To Re-enable use `{ctx.prefix}automod enable`."
             embed .color =0x000000
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -818,14 +819,14 @@ class Automod (commands .Cog ):
     async def config (self ,ctx ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986> | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
 
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -872,13 +873,13 @@ class Automod (commands .Cog ):
     async def logging (self ,ctx ,channel :discord .TextChannel ):
         guild_id =ctx .guild .id
         if ctx .author !=ctx .guild .owner and ctx .author .top_role .position <ctx .guild .me .top_role .position :
-            embed =discord .Embed (title ="<:icon_cross:1372375094336425986>  | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
+            embed =discord .Embed (title =f"{E.ERROR}  | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             await ctx .send (embed =embed )
             return
         if not await self .is_automod_enabled (guild_id ):
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -888,7 +889,7 @@ class Automod (commands .Cog ):
         async with aiosqlite .connect ("db/automod.db")as db :
             await db .execute ("INSERT OR REPLACE INTO automod_logging (guild_id, log_channel) VALUES (?, ?)",(guild_id ,channel .id ))
             await db .commit ()
-            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"**<:icon_tick:1372375089668161597>| Automoderation Logging channel set to {channel.mention}.**\n\n➜ Use `{ctx.prefix}automod config` to view current Automod settings.",color =0x000000 )
+            embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"**{E.VERIFIED}| Automoderation Logging channel set to {channel.mention}.**\n\n➜ Use `{ctx.prefix}automod config` to view current Automod settings.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         await ctx .send (embed =embed )

@@ -3,6 +3,7 @@ from discord .ext import commands
 from discord import ui
 import aiosqlite
 import os
+from utils.emojis import E
 from utils .Tools import *
 
 db_folder ='db'
@@ -58,8 +59,8 @@ class Nightmode (commands .Cog ):
             "while preserving original settings for seamless restoration.\n\n"
             "**Make sure to keep my ROLE above all roles you want to protect.**\n\n"
             "**Available Commands:**\n"
-            f"<a:Arrowright:1376605813820489820> `{ctx.prefix}nightmode enable` - Enable nightmode\n"
-            f"<a:Arrowright:1376605813820489820> `{ctx.prefix}nightmode disable` - Disable nightmode"
+            f"{E.BULLET} `{ctx.prefix}nightmode enable` - Enable nightmode\n"
+            f"{E.BULLET} `{ctx.prefix}nightmode disable` - Disable nightmode"
         )
 
         if ctx.bot.user.avatar:
@@ -81,7 +82,7 @@ class Nightmode (commands .Cog ):
         if ctx .guild .member_count <50 :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.ERROR} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay('Your Server Doesn\'t Meet My 50 Member Criteria'))
             view.add_item(container)
@@ -92,7 +93,7 @@ class Nightmode (commands .Cog ):
         if not own and not check :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.ERROR} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay('Only Server Owner Or Extraowner Can Run This Command!'))
             view.add_item(container)
@@ -103,7 +104,7 @@ class Nightmode (commands .Cog ):
         ):
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_danger:1373170993236803688> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.WARN} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay('Only Server Owner or Extraowner Having **Higher role than me can run this command**'))
             view.add_item(container)
@@ -155,13 +156,13 @@ class Nightmode (commands .Cog ):
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
-        container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Success"))
+        container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Success"))
         container.add_item(ui.Separator())
 
         success_info = (
             f"Nightmode enabled! Dangerous Permissions Disabled For **{len(manageable_roles)}** Manageable Roles.\n\n"
             "**Protected Roles:**\n" +
-            "\n".join([f"<:enable_yes:1372375008441143417> {role.mention}" for role in manageable_roles[:5]]) +
+            "\n".join([f"{E.ENABLED} {role.mention}" for role in manageable_roles[:5]]) +
             (f"\n...and {len(manageable_roles) - 5} more" if len(manageable_roles) > 5 else "")
         )
 
@@ -180,7 +181,7 @@ class Nightmode (commands .Cog ):
         if ctx .guild .member_count <50 :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_danger:1373170993236803688> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.WARN} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay('Your Server Doesn\'t Meet My 50 Member Criteria'))
             view.add_item(container)
@@ -191,7 +192,7 @@ class Nightmode (commands .Cog ):
         if not own and not check :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_danger:1373170993236803688> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.WARN} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay('Only Server Owner Or Extraowner Can Run This Command!'))
             view.add_item(container)
@@ -202,7 +203,7 @@ class Nightmode (commands .Cog ):
         ):
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_danger:1373170993236803688> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.WARN} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay('Only Server Owner or Extraowner Having **Higher role than me can run this command**'))
             view.add_item(container)
@@ -235,13 +236,13 @@ class Nightmode (commands .Cog ):
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
-        container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Success"))
+        container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Success"))
         container.add_item(ui.Separator())
 
         success_info = (
             f"Nightmode disabled! Restored Permissions For **{len(restored_roles)}** Manageable Roles.\n\n"
             "**Restored Roles:**\n" +
-            "\n".join([f"<:enable_yes:1372375008441143417> {role.mention}" for role in restored_roles[:5]]) +
+            "\n".join([f"{E.ENABLED} {role.mention}" for role in restored_roles[:5]]) +
             (f"\n...and {len(restored_roles) - 5} more" if len(restored_roles) > 5 else "")
         )
 

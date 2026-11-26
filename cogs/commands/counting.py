@@ -13,8 +13,9 @@ import json
 import aiohttp
 from datetime import datetime ,timedelta
 from typing import Optional ,Dict ,Any ,List ,Tuple
-from sympy import symbols ,factorial ,sqrt ,pi ,E ,I ,simplify ,latex ,parse_expr
+from sympy import symbols ,factorial ,sqrt ,pi ,I ,simplify ,latex ,parse_expr
 import sympy as sp
+from utils.emojis import E
 
 logging .basicConfig (level =logging .INFO )
 logger =logging .getLogger (__name__ )
@@ -204,7 +205,7 @@ class CountingConfigModal (Modal ):
                 """,(self .guild_id ,reset_val ,alternating_val ,lang ))
                 await db .commit ()
 
-            await interaction .response .send_message ("<:icon_tick:1372375089668161597> **Configuration Updated**\nSettings updated successfully!",ephemeral =True )
+            await interaction .response .send_message (f"{E.VERIFIED} **Configuration Updated**\nSettings updated successfully!",ephemeral =True )
 
         except Exception as e :
             await interaction .response .send_message (f"Error updating configuration: {e}",ephemeral =True )
@@ -442,22 +443,22 @@ class Counting (commands .Cog ):
 
             if isinstance (result ,complex ):
                 if abs (result .imag )>1e-10 :
-                    await message .add_reaction ("<:icon_cross:1372375094336425986>")
+                    await message .add_reaction (E.ERROR)
                     return
                 result =result .real
 
             if not isinstance (result ,(int ,float )):
-                await message .add_reaction ("<:icon_cross:1372375094336425986>")
+                await message .add_reaction (E.ERROR)
                 return
 
             try :
                 result_int =int (round (float (result )))
                 if abs (result -result_int )>1e-10 or result_int <0 :
-                    await message .add_reaction ("<:icon_cross:1372375094336425986>")
+                    await message .add_reaction (E.ERROR)
                     return
                 result =result_int
             except (ValueError ,OverflowError ):
-                await message .add_reaction ("<:icon_cross:1372375094336425986>")
+                await message .add_reaction (E.ERROR)
                 return
 
             expected_count =counting_data ['current_count']+1
@@ -478,7 +479,7 @@ class Counting (commands .Cog ):
             if settings ['enforce_alternating']and counting_data ['last_user_id']==message .author .id :
                 view =discord .ui .LayoutView ()
                 container =discord .ui .Container (accent_color =None )
-                container .add_item (discord .ui .TextDisplay ("# <:icon_cross:1372375094336425986> Same User"))
+                container .add_item (discord .ui .TextDisplay (f"# {E.ERROR} Same User"))
                 container .add_item (discord .ui .Separator ())
                 container .add_item (discord .ui .TextDisplay (await self .get_text (guild_id ,'cannot_count_twice')))
                 view .add_item (container )
@@ -642,7 +643,7 @@ class Counting (commands .Cog ):
         view =discord .ui .LayoutView ()
         container =discord .ui .Container (accent_color =None )
 
-        container .add_item (discord .ui .TextDisplay (f"# <:icon_cross:1372375094336425986> {await self.get_text(guild_id, 'wrong_count')}"))
+        container .add_item (discord .ui .TextDisplay (f"# {E.ERROR} {await self.get_text(guild_id, 'wrong_count')}"))
         container .add_item (discord .ui .Separator ())
         container .add_item (discord .ui .TextDisplay (await self .get_text (guild_id ,'expected_but_got',expected =expected ,attempted =attempted )))
 
@@ -716,7 +717,7 @@ class Counting (commands .Cog ):
 
                     await self .update_counting_data (ctx .guild .id ,current_count ,None ,channel_id )
 
-                    await interaction .response .send_message (f"<:icon_tick:1372375089668161597> **Channel Updated**\nCounting channel set to <#{channel_id}>",ephemeral =True )
+                    await interaction .response .send_message (f"{E.HASHTAG} **Channel Updated**\nCounting channel set to <#{channel_id}>",ephemeral =True )
                 except Exception as e :
                     await interaction .response .send_message (f"Error updating channel: {e}",ephemeral =True )
 
@@ -939,7 +940,7 @@ class Counting (commands .Cog ):
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
 
-            container .add_item (discord .ui .TextDisplay (f"# <:icon_tick:1372375089668161597> {await self.get_text(ctx.guild.id, 'counting_enabled')}"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} {await self.get_text(ctx.guild.id, 'counting_enabled')}"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay ("Counting has been enabled for this server!"))
 
@@ -992,7 +993,7 @@ class Counting (commands .Cog ):
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
 
-            container .add_item (discord .ui .TextDisplay (f"# <:icon_tick:1372375089668161597> {await self.get_text(ctx.guild.id, 'channel_set')}"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} {await self.get_text(ctx.guild.id, 'channel_set')}"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (f"Counting channel set to {channel.mention}!"))
 
@@ -1054,8 +1055,8 @@ class Counting (commands .Cog ):
                 container .add_item (discord .ui .TextDisplay ("Counting not set up yet! Use `/counting config` to get started."))
 
             container .add_item (discord .ui .Separator ())
-            reset_icon ="<:icon_tick:1372375089668161597>"if settings ['reset_on_fail']else "<:icon_cross:1372375094336425986>"
-            alt_icon ="<:icon_tick:1372375089668161597>"if settings ['enforce_alternating']else "<:icon_cross:1372375094336425986>"
+            reset_icon =E.VERIFIED if settings ['reset_on_fail']else E.ERROR
+            alt_icon =E.VERIFIED if settings ['enforce_alternating']else E.ERROR
             container .add_item (discord .ui .TextDisplay (f"**Reset on Fail:** {reset_icon}"))
             container .add_item (discord .ui .TextDisplay (f"**Alternating Users:** {alt_icon}"))
 

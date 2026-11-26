@@ -2,6 +2,7 @@ import discord
 from discord.ext import commands
 import aiosqlite
 from utils.Tools import *
+from utils.emojis import E
 
 class Unwhitelist(commands.Cog):
     def __init__(self, bot):
@@ -22,7 +23,7 @@ class Unwhitelist(commands.Cog):
         if ctx.guild.member_count < 2:
             embed = discord.Embed(
                 color=0x08FF00,
-                description="<:icon_cross:1372375094336425986> | Your Server Doesn't Meet My 30 Member Criteria",
+                description=f"{E.ERROR} | Your Server Doesn't Meet My 30 Member Criteria",
             )
             return await ctx.send(embed=embed)
 
@@ -41,7 +42,7 @@ class Unwhitelist(commands.Cog):
         is_owner = ctx.author.id == ctx.guild.owner_id
         if not is_owner and not check:
             embed = discord.Embed(
-                title="<:icon_cross:1372375094336425986> Access Denied",
+                title=f"{E.ERROR} Access Denied",
                 color=0x08FF00,
                 description="Only Server Owner or Extra Owner can Run this Command!",
             )
@@ -53,7 +54,7 @@ class Unwhitelist(commands.Cog):
                 description=(
                     f"**{ctx.guild.name} Security Settings <: Automod:1374274713865687120>\n"
                     "Ohh NO! looks like your server doesn't enabled security\n\n"
-                    "Current Status : <a:disabled1:1374274036682457219>\n\n"
+                    f"Current Status : {E.DISABLED}\n\n"
                     f"To enable use `{ctx.prefix}antinuke enable` **"
                 ),
             )
@@ -65,7 +66,7 @@ class Unwhitelist(commands.Cog):
                 title="__**Unwhitelist Commands**__",
                 description="**Removes user from whitelisted users which means that the antinuke module will now take actions on them if they trigger it.**",
             )
-            embed.add_field(name="__**Usage**__", value=f"<:dot:1479361908766281812> `{ctx.prefix}unwhitelist @user/id`\n<:dot:1479361908766281812> `{ctx.prefix}unwl @user`")
+            embed.add_field(name="__**Usage**__", value=f"{E.BULLET} `{ctx.prefix}unwhitelist @user/id`\n{E.BULLET} `{ctx.prefix}unwl @user`")
             return await ctx.send(embed=embed)
 
         async with self.db.execute(
@@ -76,7 +77,7 @@ class Unwhitelist(commands.Cog):
 
         if not data:
             embed = discord.Embed(
-                title="<:icon_cross:1372375094336425986> Error",
+                title=f"{E.ERROR} Error",
                 color=0x000000,
                 description=f"<@{member.id}> is not a whitelisted member.",
             )
@@ -89,7 +90,7 @@ class Unwhitelist(commands.Cog):
         await self.db.commit()
 
         embed = discord.Embed(
-            title="<:icon_tick:1372375089668161597> Success",
+            title=f"{E.VERIFIED} Success",
             color=0x000000,
             description=f"User <@!{member.id}> has been removed from the whitelist.",
         )

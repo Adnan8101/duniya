@@ -6,6 +6,7 @@ import aiosqlite
 import asyncio
 from utils .Tools import *
 from typing import List ,Tuple
+from utils.emojis import E
 
 DATABASE_PATH ='db/customrole.db'
 DATABASE_PATH2 ='db/np.db'
@@ -72,35 +73,35 @@ class Customrole (commands .Cog ):
                     role =context .guild .get_role (role_id )if role_id else None
 
                     if not role_id :
-                        await self.send_message(context, title="<:icon_cross:1372375094336425986> Role Not Configured", description=f"{role_type.capitalize()} role is not configured in {context.guild.name}.\nPlease use `setup {role_type} @role` to configure it first.")
+                        await self.send_message(context, title=f"{E.ERROR} Role Not Configured", description=f"{role_type.capitalize()} role is not configured in {context.guild.name}.\nPlease use `setup {role_type} @role` to configure it first.")
                         return
 
                     if not role :
-                        await self.send_message(context, title="<:icon_cross:1372375094336425986> Role Not Found", description=f"The configured {role_type} role no longer exists in {context.guild.name}.\nPlease reconfigure it using `setup {role_type} @role`.")
+                        await self.send_message(context, title=f"{E.ERROR} Role Not Found", description=f"The configured {role_type} role no longer exists in {context.guild.name}.\nPlease reconfigure it using `setup {role_type} @role`.")
                         return
 
                     if reqrole_id and not reqrole :
-                        await self.send_message(context, title="<:icon_danger:1373170993236803688> Required Role Missing", description=f"The required role for using custom roles no longer exists in {context.guild.name}.\nPlease reconfigure it using `setup reqrole @role`.")
+                        await self.send_message(context, title=f"{E.WARN} Required Role Missing", description=f"The required role for using custom roles no longer exists in {context.guild.name}.\nPlease reconfigure it using `setup reqrole @role`.")
                         return
 
                     if reqrole_id and reqrole :
                         if context .author !=context .guild .owner and reqrole not in context .author .roles :
-                            await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description=f"You need {reqrole.mention} to run this command.")
+                            await self.send_message(context, title=f"{E.WARN} Access Denied", description=f"You need {reqrole.mention} to run this command.")
                             return
 
                     try :
                         if role in member .roles :
                             await self .remove_role2 (role =role_id ,member =member )
-                            await self.send_message(context, title="<:icon_tick:1372375089668161597> Success", description=f"**Removed** {role.mention} from {member.mention}")
+                            await self.send_message(context, title=f"{E.VERIFIED} Success", description=f"**Removed** {role.mention} from {member.mention}")
                         else :
                             await self .add_role2 (role =role_id ,member =member )
-                            await self.send_message(context, title="<:icon_tick:1372375089668161597> Success", description=f"**Given** {role.mention} to {member.mention}")
+                            await self.send_message(context, title=f"{E.VERIFIED} Success", description=f"**Given** {role.mention} to {member.mention}")
                     except discord .Forbidden :
-                        await self.send_message(context, title="<:icon_cross:1372375094336425986> Permission Error", description="I don't have permission to manage this role. Please check my role hierarchy and permissions.")
+                        await self.send_message(context, title=f"{E.ERROR} Permission Error", description="I don't have permission to manage this role. Please check my role hierarchy and permissions.")
                     except Exception as e :
-                        await self.send_message(context, title="<:icon_cross:1372375094336425986> Error", description=f"An error occurred while managing the role: {str(e)}")
+                        await self.send_message(context, title=f"{E.ERROR} Error", description=f"An error occurred while managing the role: {str(e)}")
                 else :
-                    await self.send_message(context, title="<:icon_cross:1372375094336425986> Setup Required", description=f"Role configuration is not set up in {context.guild.name}.\nPlease use `setup {role_type} @role` to configure it first.")
+                    await self.send_message(context, title=f"{E.ERROR} Setup Required", description=f"Role configuration is not set up in {context.guild.name}.\nPlease use `setup {role_type} @role` to configure it first.")
 
     async def create_tables (self ):
         async with aiosqlite .connect (DATABASE_PATH )as db :
@@ -167,9 +168,9 @@ class Customrole (commands .Cog ):
     async def girl (self ,context :Context ,role :discord .Role )->None :
         if context .author ==context .guild .owner or context .author .top_role .position >context .guild .me .top_role .position :
             await self .update_role_data (context .guild .id ,'girl',role .id )
-            await self.send_message(context, title="<:icon_tick:1372375089668161597> Success", description=f"Added {role.mention} to `Girl` Role\n\n__**How to Use?**__\nUse `girl <user>` Command to **Add {role.mention}** role to User & use again to the same user to **Remove role**.")
+            await self.send_message(context, title=f"{E.VERIFIED} Success", description=f"Added {role.mention} to `Girl` Role\n\n__**How to Use?**__\nUse `girl <user>` Command to **Add {role.mention}** role to User & use again to the same user to **Remove role**.")
         else :
-            await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description="Your role should be above my top role.")
+            await self.send_message(context, title=f"{E.WARN} Access Denied", description="Your role should be above my top role.")
 
     @set .command (name ="vip",
     description ="Setups vip role in the Guild",
@@ -184,7 +185,7 @@ class Customrole (commands .Cog ):
             await self .update_role_data (context .guild .id ,'vip',role .id )
             await self.send_message(context, description=f"Added {role.mention} to `VIP` Role\n\n__**How to Use?**__\nUse `vip <user>` Command to **Add {role.mention}** role to User & use again to the same user to **Remove role**.")
         else :
-            await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description="Your role should be above my top role.")
+            await self.send_message(context, title=f"{E.WARN} Access Denied", description="Your role should be above my top role.")
 
     @set .command (name ="guest",
     description ="Setup guest role in the Guild",
@@ -199,7 +200,7 @@ class Customrole (commands .Cog ):
             await self .update_role_data (context .guild .id ,'guest',role .id )
             await self.send_message(context, description=f"Added {role.mention} to `Guest` Role\n\n__**How to Use?**__\nUse `guest <user>` Command to **Add {role.mention}** role to User & use again to the same user to **Remove role**.")
         else :
-            await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description="Your role should be above my top role.")
+            await self.send_message(context, title=f"{E.WARN} Access Denied", description="Your role should be above my top role.")
 
     @set .command (name ="friend",
     description ="Setup friend role in the Guild",
@@ -214,7 +215,7 @@ class Customrole (commands .Cog ):
             await self .update_role_data (context .guild .id ,'frnd',role .id )
             await self.send_message(context, description=f"Added {role.mention} to `Friend` Role\n\n__**How to Use?**__\nUse `friend <user>` Command to **Add {role.mention}** role to User & use again to the same user to **Remove role**.")
         else :
-            await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description="Your role should be above my top role.")
+            await self.send_message(context, title=f"{E.WARN} Access Denied", description="Your role should be above my top role.")
 
     @set .command (name ="reqrole",
     description ="Setup required role for custom role commands",
@@ -227,9 +228,9 @@ class Customrole (commands .Cog ):
     async def req_role (self ,context :Context ,role :discord .Role )->None :
         if context .author ==context .guild .owner or context .author .top_role .position >context .guild .me .top_role .position :
             await self .update_role_data (context .guild .id ,'reqrole',role .id )
-            await self.send_message(context, title="<:icon_tick:1372375089668161597> Success", description=f"Added {role.mention} for Required role to run custom role commands in {context.guild.name}")
+            await self.send_message(context, title=f"{E.VERIFIED} Success", description=f"Added {role.mention} for Required role to run custom role commands in {context.guild.name}")
         else :
-            await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description="Your role should be above my top role.")
+            await self.send_message(context, title=f"{E.WARN} Access Denied", description="Your role should be above my top role.")
 
     @set .command (name ="config",
     description ="Shows the current custom role configuration in the Guild.",
@@ -281,7 +282,7 @@ class Customrole (commands .Cog ):
             async with db .execute ("SELECT COUNT(*) FROM custom_roles WHERE guild_id = ?",(context .guild .id ,))as cursor :
                 count =await cursor .fetchone ()
                 if count [0 ]>=56 :
-                    await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description="You have reached the maximum limit of 56 custom role commands for this guild.")
+                    await self.send_message(context, title=f"{E.WARN} Access Denied", description="You have reached the maximum limit of 56 custom role commands for this guild.")
                     return
 
             async with db .execute ("SELECT name FROM custom_roles WHERE guild_id = ?",(context .guild .id ,))as cursor :
@@ -294,7 +295,7 @@ class Customrole (commands .Cog ):
             (context .guild .id ,name ,role .id ))
             await db .commit ()
 
-        await self.send_message(context, title="<:icon_tick:1372375089668161597> Success", description=f"Custom role command `{name}` created to assign the role {role.mention}.\n\n__**How to Use?**__\nUse `{name} <user>` Command to Assign/Remove {role.mention} role to User.\n> This will work for the users having `Manage Roles` permissions.")
+        await self.send_message(context, title=f"{E.VERIFIED} Success", description=f"Custom role command `{name}` created to assign the role {role.mention}.\n\n__**How to Use?**__\nUse `{name} <user>` Command to Assign/Remove {role.mention} role to User.\n> This will work for the users having `Manage Roles` permissions.")
 
     @set .command (name ="delete",aliases =["remove"],
     description ="Deletes a custom role command.",
@@ -317,7 +318,7 @@ class Customrole (commands .Cog ):
             await db .execute ("DELETE FROM custom_roles WHERE guild_id = ? AND name = ?",(context .guild .id ,name ))
             await db .commit ()
 
-        await self.send_message(context, title="<:icon_tick:1372375089668161597> Success", description=f"Custom role command `{name}` has been deleted.")
+        await self.send_message(context, title=f"{E.VERIFIED} Success", description=f"Custom role command `{name}` has been deleted.")
 
     @set .command (
     name ="list",
@@ -382,12 +383,12 @@ class Customrole (commands .Cog ):
                 async with aiosqlite .connect (DATABASE_PATH )as db :
                     await db .execute ("DELETE FROM custom_roles WHERE guild_id = ?",(context .guild .id ,))
                     await db .commit ()
-                    description_text = f"Deleted All Custom Role commands <:Yuna_tick:1227866641027698792>\n\n**Removed Roles:**\n" + "\n".join(removed_roles) if removed_roles else "No roles were previously set."
+                    description_text = f"Deleted All Custom Role commands {E.VERIFIED}\n\n**Removed Roles:**\n" + "\n".join(removed_roles) if removed_roles else "No roles were previously set."
                     await self.send_message(context, title="Custom Role Configuration Reset", description=description_text)
             else :
                 await self.send_message(context, description="No configuration found for this server.")
         else :
-            await self.send_message(context, title="<:icon_danger:1373170993236803688> Access Denied", description="Your role should be above my top role.")
+            await self.send_message(context, title=f"{E.WARN} Access Denied", description="Your role should be above my top role.")
 
     @commands .Cog .listener ()
     async def on_message (self ,message :discord .Message ):
@@ -431,13 +432,13 @@ class Customrole (commands .Cog ):
             reqrole =message .guild .get_role (reqrole_id )if reqrole_id else None
 
             if reqrole is None :
-                await message .channel .send ("<:icon_danger:1373170993236803688> The required role is not set up in this server. Please set it up using `setup reqrole`.")
+                await message .channel .send (f"{E.WARN} The required role is not set up in this server. Please set it up using `setup reqrole`.")
                 return
 
             if reqrole not in message .author .roles :
                 view = ui.LayoutView(timeout=60.0)
                 container = ui.Container(accent_color=None)
-                container.add_item(ui.TextDisplay(f"<:icon_danger:1373170993236803688> You need the {reqrole.mention} role to use this command."))
+                container.add_item(ui.TextDisplay(f"{E.WARN} You need the {reqrole.mention} role to use this command."))
                 view.add_item(container)
                 await message.channel.send(view=view)
                 return
@@ -459,7 +460,7 @@ class Customrole (commands .Cog ):
                     await self .remove_role (role_id =role_id ,member =member )
                     view = ui.LayoutView(timeout=60.0)
                     container = ui.Container(accent_color=None)
-                    container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Success"))
+                    container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Success"))
                     container.add_item(ui.Separator())
                     container.add_item(ui.TextDisplay(f"**Removed** the role {role.mention} from {member.mention}."))
                     view.add_item(container)
@@ -468,7 +469,7 @@ class Customrole (commands .Cog ):
                     await self .add_role (role_id =role_id ,member =member )
                     view = ui.LayoutView(timeout=60.0)
                     container = ui.Container(accent_color=None)
-                    container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Success"))
+                    container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Success"))
                     container.add_item(ui.Separator())
                     container.add_item(ui.TextDisplay(f"**Added** the role {role.mention} to {member.mention}."))
                     view.add_item(container)

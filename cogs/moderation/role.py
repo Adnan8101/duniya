@@ -13,6 +13,7 @@ import requests
 import aiohttp
 import time
 from datetime import datetime ,timezone ,timedelta
+from utils.emojis import E
 
 time_regex =re .compile (r"(?:(\d{1,5})(h|s|m|d))+?")
 time_dict ={"h":3600 ,"s":1 ,"m":60 ,"d":86400 }
@@ -48,7 +49,7 @@ class Role (commands .Cog ):
   @blacklist_check ()
   async def role (self ,ctx ,member :discord .Member ,*,role :discord .Role ):
     if not ctx .guild .me .guild_permissions .manage_roles :
-        return await ctx .send ("<:warning:1372989665115901994> I don't have permission to manage roles!")
+        return await ctx .send (f"{E.WARN} I don't have permission to manage roles!")
 
     if role >=ctx .guild .me .top_role :
         error =discord .Embed (
@@ -94,7 +95,7 @@ class Role (commands .Cog ):
     except discord .Forbidden :
         error =discord .Embed (
         color =self .color ,
-        description ="<:warning:1372989665115901994> I don't have permission to manage roles for this user!"
+        description =f"{E.WARN} I don't have permission to manage roles for this user!"
         )
         pass
     except Exception as e :
@@ -260,10 +261,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="Cancel",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             count =0
@@ -282,10 +283,10 @@ class Role (commands .Cog ):
                                 print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597> | Successfully assigned {role.mention} to {count} human(s).")
+                    content =f"{E.VERIFIED} | Successfully assigned {role.mention} to {count} human(s).")
                 else :
                     await interaction .response .edit_message (
-                    content ="<:warning:1372989665115901994> I am missing the required permissions. Please grant the necessary permissions and try again.",
+                    content =f"{E.WARN} I am missing the required permissions. Please grant the necessary permissions and try again.",
                     embed =None ,
                     view =None )
             else :
@@ -310,7 +311,7 @@ class Role (commands .Cog ):
 
         members_without_role =[member for member in ctx .guild .members if not member .bot and role not in member .roles ]
         if len (members_without_role )==0 :
-            return await ctx .reply (embed =discord .Embed (description =f"<:warning:1372989665115901994> | All humans already have the {role.mention} role.",color =self .color ))
+            return await ctx .reply (embed =discord .Embed (description =f"{E.WARN} | All humans already have the {role.mention} role.",color =self .color ))
         else :
             embed =discord .Embed (
             color =self .color ,
@@ -323,7 +324,7 @@ class Role (commands .Cog ):
             await ctx .reply (embed =embed ,view =view ,mention_author =False )
 
     else :
-        denied =discord .Embed (title ="<:warning:1372989665115901994> Access Denied",
+        denied =discord .Embed (title =f"{E.WARN} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -341,10 +342,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="Cancel",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             count =0
@@ -363,7 +364,7 @@ class Role (commands .Cog ):
                                 print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597> | Successfully added {role.mention} to {count} bot(s).")
+                    content =f"{E.VERIFIED} | Successfully added {role.mention} to {count} bot(s).")
                 else :
                     await interaction .response .edit_message (
                     content ="I am missing the required permission. Please grant the necessary permissions and try again.",
@@ -391,7 +392,7 @@ class Role (commands .Cog ):
 
         bots_without_role =[member for member in ctx .guild .members if member .bot and role not in member .roles ]
         if len (bots_without_role )==0 :
-            return await ctx .reply (embed =discord .Embed (description =f"<:warning:1372989665115901994> | All bots already have the {role.mention} role.",color =self .color ))
+            return await ctx .reply (embed =discord .Embed (description =f"{E.WARN} | All bots already have the {role.mention} role.",color =self .color ))
         else :
             embed =discord .Embed (
             color =self .color ,
@@ -404,7 +405,7 @@ class Role (commands .Cog ):
             await ctx .reply (embed =embed ,view =view ,mention_author =False )
 
     else :
-        denied =discord .Embed (title ="<:icon_cross:1372375094336425986> Access Denied",
+        denied =discord .Embed (title =f"{E.ERROR} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -422,10 +423,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="Cancel",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             count =0
@@ -444,7 +445,7 @@ class Role (commands .Cog ):
                                 print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597> | Successfully added {role.mention} to {count} unverified member(s).")
+                    content =f"{E.VERIFIED} | Successfully added {role.mention} to {count} unverified member(s).")
                 else :
                     await interaction .response .edit_message (
                     content ="I am missing the required permission. Please grant the necessary permissions and try again.",
@@ -481,7 +482,7 @@ class Role (commands .Cog ):
         await ctx .reply (embed =embed ,view =view ,mention_author =False )
 
     else :
-        denied =discord .Embed (title ="<:icon_cross:1372375094336425986> Access Denied",
+        denied =discord .Embed (title =f"{E.ERROR} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -499,10 +500,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="Cancel",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             count =0
@@ -520,7 +521,7 @@ class Role (commands .Cog ):
                             print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597> | Successfully added {role.mention} to {count} member(s).")
+                    content =f"{E.VERIFIED} | Successfully added {role.mention} to {count} member(s).")
                 else :
                     await interaction .response .edit_message (
                     content ="I am missing the required permission. Please grant the necessary permissions and try again.",
@@ -548,7 +549,7 @@ class Role (commands .Cog ):
 
         members_without_role =[member for member in ctx .guild .members if role not in member .roles ]
         if len (members_without_role )==0 :
-            return await ctx .reply (embed =discord .Embed (description =f"<:warning:1372989665115901994> | {role.mention} is already given to all the members of the server.",color =self .color ))
+            return await ctx .reply (embed =discord .Embed (description =f"{E.WARN} | {role.mention} is already given to all the members of the server.",color =self .color ))
         else :
             embed =discord .Embed (
             color =self .color ,
@@ -560,7 +561,7 @@ class Role (commands .Cog ):
             view .add_item (button1 )
             await ctx .reply (embed =embed ,view =view ,mention_author =False )
     else :
-        denied =discord .Embed (title ="<:icon_cross:1372375094336425986> Access Denied",
+        denied =discord .Embed (title =f"{E.ERROR} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -591,10 +592,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="Cancel",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             count =0
@@ -613,7 +614,7 @@ class Role (commands .Cog ):
                                 print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597>| Successfully removed {role.mention} from {count} human(s).")
+                    content =f"{E.VERIFIED}| Successfully removed {role.mention} from {count} human(s).")
                 else :
                     await interaction .response .edit_message (
                     content ="I am missing the required permission. Please grant the necessary permissions and try again.",
@@ -653,7 +654,7 @@ class Role (commands .Cog ):
             view .add_item (button1 )
             await ctx .reply (embed =embed ,view =view ,mention_author =False )
     else :
-        denied =discord .Embed (title ="<:icon_cross:1372375094336425986> Access Denied",
+        denied =discord .Embed (title =f"{E.ERROR} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -669,10 +670,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="Cancel",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             count =0
@@ -691,7 +692,7 @@ class Role (commands .Cog ):
                                 print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597> | Successfully removed {role.mention} from {count} bot(s).")
+                    content =f"{E.VERIFIED} | Successfully removed {role.mention} from {count} bot(s).")
                 else :
                     await interaction .response .edit_message (
                     content ="I am missing the required permission. Please grant the necessary permissions and try again.",
@@ -731,7 +732,7 @@ class Role (commands .Cog ):
             view .add_item (button1 )
             await ctx .reply (embed =embed ,view =view ,mention_author =False )
     else :
-        denied =discord .Embed (title ="<:icon_cross:1372375094336425986> Access Denied",
+        denied =discord .Embed (title =f"{E.ERROR} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -747,10 +748,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="Cancel",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             removed_count =0
@@ -770,7 +771,7 @@ class Role (commands .Cog ):
                                 print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597>| Successfully removed {role.mention} from {removed_count} member(s).")
+                    content =f"{E.VERIFIED}| Successfully removed {role.mention} from {removed_count} member(s).")
                 else :
                     await interaction .response .edit_message (
                     content ="I am missing the required permission. Please grant the necessary permissions and try again.",
@@ -808,7 +809,7 @@ class Role (commands .Cog ):
             view .add_item (button1 )
             await ctx .reply (embed =embed ,view =view ,mention_author =False )
     else :
-        denied =discord .Embed (title ="<:icon_cross:1372375094336425986> Access Denied",
+        denied =discord .Embed (title =f"{E.ERROR} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
@@ -824,10 +825,10 @@ class Role (commands .Cog ):
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Yes",
         style =discord .ButtonStyle .green ,
-        emoji ="<:icon_tick:1372375089668161597>")
+        emoji =E.VERIFIED)
         button1 =Button (label ="No",
         style =discord .ButtonStyle .red ,
-        emoji ="<:icon_cross:1372375094336425986>")
+        emoji =E.ERROR)
 
         async def button_callback (interaction :discord .Interaction ):
             count =0
@@ -847,7 +848,7 @@ class Role (commands .Cog ):
                                 print (e )
 
                     await interaction .channel .send (
-                    content =f"<:icon_tick:1372375089668161597> | Successfully removed {role.mention} from {count} unverified member(s).")
+                    content =f"{E.VERIFIED} | Successfully removed {role.mention} from {count} unverified member(s).")
                 else :
                     await interaction .response .edit_message (
                     content ="I am missing the required permission. Please grant the necessary permissions and try again.",
@@ -887,7 +888,7 @@ class Role (commands .Cog ):
             view .add_item (button1 )
             await ctx .reply (embed =embed ,view =view ,mention_author =False )
     else :
-        denied =discord .Embed (title ="<:icon_cross:1372375094336425986> Access Denied",
+        denied =discord .Embed (title =f"{E.ERROR} Access Denied",
         description ="Your role should be above my top role.",
         color =0x000000 )
         denied .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",

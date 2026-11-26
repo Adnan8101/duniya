@@ -5,6 +5,7 @@ from discord import ui
 from utils .Tools import blacklist_check ,ignore_check
 from collections import defaultdict
 import time
+from utils.emojis import E
 
 class Media (commands .Cog ):
     def __init__ (self ,client ):
@@ -64,7 +65,7 @@ class Media (commands .Cog ):
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
 
-        container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Media Channel Setup"))
+        container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Media Channel Setup"))
         container.add_item(ui.Separator())
 
         success_msg = f"Successfully set {channel.mention} as the media-only channel."
@@ -104,7 +105,7 @@ class Media (commands .Cog ):
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
 
-        container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Media Channel Removed"))
+        container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Media Channel Removed"))
         container.add_item(ui.Separator())
 
         container.add_item(ui.TextDisplay("Successfully removed the media-only channel."))
@@ -205,7 +206,7 @@ class Media (commands .Cog ):
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
 
-        container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> User Added to Bypass"))
+        container.add_item(ui.TextDisplay(f"# {E.VERIFIED} User Added to Bypass"))
         container.add_item(ui.Separator())
 
         success_msg = f"**User:** {user.mention}\n**Status:** Added to bypass list\n**Can now:** Send messages in media channel"
@@ -248,7 +249,7 @@ class Media (commands .Cog ):
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
 
-        container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> User Removed from Bypass"))
+        container.add_item(ui.TextDisplay(f"# {E.VERIFIED} User Removed from Bypass"))
         container.add_item(ui.Separator())
 
         success_msg = f"**User:** {user.mention}\n**Status:** Removed from bypass list\n**Restriction:** Can no longer send messages in media channel"
@@ -363,7 +364,7 @@ class Media (commands .Cog ):
                     embed =discord .Embed (
                     title ="You Have Been Blacklisted",
                     description =(
-                    "<:icon_danger:1373170993236803688> You are blacklisted from using my commands due to spamming in the media channel. "
+                    f"{E.WARN} You are blacklisted from using my commands due to spamming in the media channel. "
                     "If you believe this is a mistake, please reach out to the support server with proof."
                     ),
                     color =0x000000

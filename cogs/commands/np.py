@@ -8,6 +8,7 @@ from discord.ui import View, Button, Select
 from discord import ui
 from utils.config import OWNER_IDS
 from utils import Paginator, DescriptionEmbedPaginator
+from utils.emojis import E
 
 def load_owner_ids():
     return OWNER_IDS
@@ -81,13 +82,13 @@ class TimeSelect(Select):
         if log_channel:
             embed = discord.Embed(
                 title="User Added to No Prefix",
-                description=f"**User**: [{self.user}](https://discord.com/users/{self.user.id})\n**<:arrow:1373169937576624200> User Mention**: {self.user.mention}\n**<:arrow:1373169937576624200> ID**: {self.user.id}\n\n** Added By**: [{self.author.display_name}](https://discord.com/users/{self.author.id})\n**<:arrow:1373169937576624200> Expiry Time**: {expiry_text}\n**<:arrow:1373169937576624200> Timestamp**: {expiry_timestamp}\n\n**<:arrow:1373169937576624200> Tier**: **{self.values[0].upper()}**",
+                description=f"**User**: [{self.user}](https://discord.com/users/{self.user.id})\n**{E.TAG} User Mention**: {self.user.mention}\n**{E.BULLET} ID**: {self.user.id}\n\n** Added By**: [{self.author.display_name}](https://discord.com/users/{self.author.id})\n**{E.BULLET} Expiry Time**: {expiry_text}\n**{E.BULLET} Timestamp**: {expiry_timestamp}\n\n**{E.BULLET} Tier**: **{self.values[0].upper()}**",
                 color=0x000000
             )
             embed.set_thumbnail(url=self.user.avatar.url if self.user.avatar else self.user.default_avatar.url)
             await log_channel.send("<@1152073459443191859>", embed=embed)
 
-        embed = discord.Embed(description=f"**Added Global No Prefix**:\n<:arrow:1373169937576624200> **User**: **[{self.user}](https://discord.com/users/{self.user.id})**\n<:arrow:1373169937576624200> **User Mention**: {self.user.mention}\n<:arrow:1373169937576624200> **User ID**: {self.user.id}\n\n__**Additional Info**__:\n **Added By**: **[{self.author.display_name}](https://discord.com/users/{self.author.id})**\n<:arrow:1373169937576624200> **Expiry Time:** {expiry_text}\n<:arrow:1373169937576624200> **Timestamp:** {expiry_timestamp}", color=0x000000)
+        embed = discord.Embed(description=f"**Added Global No Prefix**:\n{E.BULLET} **User**: **[{self.user}](https://discord.com/users/{self.user.id})**\n{E.TAG} **User Mention**: {self.user.mention}\n{E.BULLET} **User ID**: {self.user.id}\n\n__**Additional Info**__:\n **Added By**: **[{self.author.display_name}](https://discord.com/users/{self.author.id})**\n{E.BULLET} **Expiry Time:** {expiry_text}\n{E.BULLET} **Timestamp:** {expiry_timestamp}", color=0x000000)
         embed.set_author(name="Added No Prefix", icon_url="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
         embed.set_footer(text="DM will be sent to the user in case No prefix is expired.")
         await interaction.response.edit_message(embed=embed, view=None)
@@ -190,7 +191,7 @@ class NoPrefix(commands.Cog):
                                     await member.remove_roles(role)
 
                         embed = discord.Embed(
-                            description=f"<:icon_danger:1373170993236803688> Your No Prefix status has **Expired**. You will now require the prefix to use commands.",
+                            description=f"{E.WARN} Your No Prefix status has **Expired**. You will now require the prefix to use commands.",
                             color=0x000000
                         )
                         embed.set_author(name="No Prefix Expired", icon_url=user.avatar.url if user.avatar else user.default_avatar.url)
@@ -228,7 +229,7 @@ class NoPrefix(commands.Cog):
                 if not ids:
 
                     empty_container = ui.Container(
-                        ui.TextDisplay("-# <:Yuna:1418256501037858956> No Prefix Users"),
+                        ui.TextDisplay(f"-# {E.BOT} No Prefix Users"),
                         ui.TextDisplay("No users in the no-prefix list."),
                         accent_color=None
                     )
@@ -243,7 +244,7 @@ class NoPrefix(commands.Cog):
                 ])
 
                 list_container = ui.Container(
-                    ui.TextDisplay(f"-# <:Yuna:1418256501037858956> No Prefix Users [{len(ids)}]"),
+                    ui.TextDisplay(f"-# {E.BOT} No Prefix Users [{len(ids)}]"),
                     ui.TextDisplay(user_list),
                     accent_color=None
                 )
@@ -329,15 +330,15 @@ class NoPrefix(commands.Cog):
             if log_channel:
                 embed = discord.Embed(
                     title="User Added to No Prefix",
-                    description=f"**User**: [{user}](https://discord.com/users/{user.id})\n**<:arrow:1373169937576624200> User Mention**: {user.mention}\n**<:arrow:1373169937576624200> ID**: {user.id}\n\n** Added By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n**<:arrow:1373169937576624200> Expiry Time**: {expiry_text}\n**<:arrow:1373169937576624200> Timestamp**: {expiry_timestamp}\n\n**<:arrow:1373169937576624200> Tier**: **{interaction.data['values'][0].upper()}**",
+                    description=f"**User**: [{user}](https://discord.com/users/{user.id})\n**{E.TAG} User Mention**: {user.mention}\n**{E.BULLET} ID**: {user.id}\n\n** Added By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n**{E.BULLET} Expiry Time**: {expiry_text}\n**{E.BULLET} Timestamp**: {expiry_timestamp}\n\n**{E.BULLET} Tier**: **{interaction.data['values'][0].upper()}**",
                     color=0x000000
                 )
                 embed.set_thumbnail(url=user.avatar.url if user.avatar else user.default_avatar.url)
                 await log_channel.send("<@1152073459443191859>", embed=embed)
 
             success_container = ui.Container(
-                ui.TextDisplay("-# <:Yuna:1418256501037858956> Added No Prefix"),
-                ui.TextDisplay(f"**Added Global No Prefix**:\n<:arrow:1373169937576624200> **User**: **[{user}](https://discord.com/users/{user.id})**\n<:arrow:1373169937576624200> **User Mention**: {user.mention}\n<:arrow:1373169937576624200> **User ID**: {user.id}\n\n__**Additional Info**__:\n **Added By**: **[{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})**\n<:arrow:1373169937576624200> **Expiry Time:** {expiry_text}\n<:arrow:1373169937576624200> **Timestamp:** {expiry_timestamp}"),
+                ui.TextDisplay(f"-# {E.BOT} Added No Prefix"),
+                ui.TextDisplay(f"**Added Global No Prefix**:\n{E.BULLET} **User**: **[{user}](https://discord.com/users/{user.id})**\n{E.TAG} **User Mention**: {user.mention}\n{E.BULLET} **User ID**: {user.id}\n\n__**Additional Info**__:\n **Added By**: **[{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})**\n{E.BULLET} **Expiry Time:** {expiry_text}\n{E.BULLET} **Timestamp:** {expiry_timestamp}"),
                 accent_color=None
             )
             success_view = ui.LayoutView()
@@ -360,7 +361,7 @@ class NoPrefix(commands.Cog):
             async with db.execute("SELECT id FROM np WHERE id = ?", (user.id,)) as cursor:
                 result = await cursor.fetchone()
             if not result:
-                embed = discord.Embed(description=f"**{user}** is Not in the No Prefix list\n\n<:U_admin:1327829252120510567 **Requested By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n", color=0x000000)
+                embed = discord.Embed(description=f"**{user}** is Not in the No Prefix list\n\n{E.HAMMER} **Requested By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n", color=0x000000)
                 embed.set_author(name="Error")
                 await ctx.reply(embed=embed)
                 return
@@ -377,8 +378,8 @@ class NoPrefix(commands.Cog):
                     await member.remove_roles(role)
 
         success_container = ui.Container(
-            ui.TextDisplay("-# <:Yuna:1418256501037858956> Removed No Prefix"),
-            ui.TextDisplay(f"**Removed Global No Prefix**:\n<:arrow:1373169937576624200> **User**: **[{user}](https://discord.com/users/{user.id})**\n<:arrow:1373169937576624200> **User Mention**: {user.mention}\n<:arrow:1373169937576624200> **User ID**: {user.id}\n\n__**Additional Info**__:\n **Removed By**: **[{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})**"),
+            ui.TextDisplay(f"-# {E.BOT} Removed No Prefix"),
+            ui.TextDisplay(f"**Removed Global No Prefix**:\n{E.BULLET} **User**: **[{user}](https://discord.com/users/{user.id})**\n{E.TAG} **User Mention**: {user.mention}\n{E.BULLET} **User ID**: {user.id}\n\n__**Additional Info**__:\n **Removed By**: **[{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})**"),
             accent_color=None
         )
         success_view = ui.LayoutView()
@@ -391,9 +392,9 @@ class NoPrefix(commands.Cog):
             embed_log = discord.Embed(
                 title="No Prefix Removed",
                 description=(
-                    f"**<:user:1373171037998682214> User**: [{user}](https://discord.com/users/{user.id})\n"
-                    f"**<a:mention:1373169555849085028> User Mention**: {user.mention}\n"
-                    f"**<:icons_bot:1373170924416925706> ID**: {user.id}\n\n"
+                    f"**{E.MEMBERS} User**: [{user}](https://discord.com/users/{user.id})\n"
+                    f"**{E.TAG} User Mention**: {user.mention}\n"
+                    f"**{E.BOT} ID**: {user.id}\n\n"
                     f"**Removed By**: **[Yuna-bot]**\n"
                 ),
                 color=0x000000
@@ -412,7 +413,7 @@ class NoPrefix(commands.Cog):
             if not result:
 
                 error_container = ui.Container(
-                    ui.TextDisplay("-# <:Yuna:1418256501037858956> No Prefix Status"),
+                    ui.TextDisplay(f"-# {E.BOT} No Prefix Status"),
                     ui.TextDisplay(f"**{user}** is Not in the No Prefix list\n\n**Requested By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})"),
                     accent_color=None
                 )
@@ -431,11 +432,11 @@ class NoPrefix(commands.Cog):
                 expire_timestamp = "Lifetime"
 
             status_container = ui.Container(
-                ui.TextDisplay("-# <:Yuna:1418256501037858956> No Prefix Status"),
+                ui.TextDisplay(f"-# {E.BOT} No Prefix Status"),
                 ui.TextDisplay(
-                    f"**<:user:1373171037998682214> User**: [{user}](https://discord.com/users/{user.id})\n"
-                    f"**<a:mention:1373169555849085028> User ID**: {user.id}\n\n"
-                    f"**<a:timer:1373169732487741550> Expiry**: {expire_time} ({expire_timestamp})"
+                    f"**{E.MEMBERS} User**: [{user}](https://discord.com/users/{user.id})\n"
+                    f"**{E.TAG} User ID**: {user.id}\n\n"
+                    f"**{E.CLOCK} Expiry**: {expire_time} ({expire_timestamp})"
                 ),
                 accent_color=None
             )
@@ -574,7 +575,7 @@ class NoPrefix(commands.Cog):
             await db.execute("DELETE FROM np WHERE id = ?", (user.id,))
             await db.commit()
 
-        embed = discord.Embed(title="<a:Warning:1373169617744433272> Global No Prefix Expired",
+        embed = discord.Embed(title=f"{E.WARN} Global No Prefix Expired",
                               description=f"Hey {user.mention}, your global no prefix has expired!\n\n__**Reason:**__ Unboosting our partnered Server.\nIf you think this is a mistake then please reach out [Support Server](https://discord.strelix.xyz).",
                               color=0x000000)
 

@@ -6,6 +6,7 @@ import aiohttp
 import os
 import random
 from core import Context
+from utils.emojis import E
 from core .Cog import Cog
 from core .Yuna import Yuna
 from utils .Tools import *
@@ -148,7 +149,7 @@ class Roleplay (Cog ,name ="roleplay"):
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
 
-            container.add_item(ui.TextDisplay("# <:icon_danger:1372375135604047902> Invalid Action"))
+            container.add_item(ui.TextDisplay(f"# {E.WARN} Invalid Action"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay("You can't perform this action on yourself! Try targeting someone else."))
             container.add_item(ui.Separator())
@@ -227,7 +228,7 @@ class Roleplay (Cog ,name ="roleplay"):
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
 
-            container.add_item(ui.TextDisplay("# <:icon_danger:1372375135604047902> Invalid Action"))
+            container.add_item(ui.TextDisplay(f"# {E.WARN} Invalid Action"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay("You can't perform this action on yourself! Try targeting someone else."))
             container.add_item(ui.Separator())

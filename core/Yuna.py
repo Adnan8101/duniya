@@ -12,6 +12,7 @@ from .Context import Context
 from colorama import Fore, Style, init
 from utils.Tools import getIgnore
 from db.adminlock_db import adminlock_db
+from utils.modrole import modrole
 
 init(autoreset=True)
 
@@ -37,6 +38,18 @@ class Yuna(commands.AutoShardedBot):
         self.status_rotation_task = None
         self.current_status_index = 0
         self.add_check(self.global_adminlock_check)
+        self.before_invoke(self._modrole_before_invoke)
+
+    def add_command(self, command, /):
+        super().add_command(command)
+        # Centralised Modrole hook: wraps native user-permission checks so configured
+        # Modroles can authorise the command (see utils/modrole.py).
+        modrole.instrument(command)
+
+    async def _modrole_before_invoke(self, ctx):
+        # Consumes one action from the member's Modrole limit when the command was
+        # authorised through a Modrole. Raises ModroleLimitReached if exhausted.
+        await modrole.consume(ctx)
 
     async def global_adminlock_check(self, ctx):
         if ctx.author.id in OWNER_IDS:

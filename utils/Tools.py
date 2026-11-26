@@ -7,6 +7,7 @@ from core import Context
 import aiosqlite
 from utils.config import OWNER_IDS
 from db.adminlock_db import adminlock_db
+from utils.emojis import E
 
 async def setup_db():
     os.makedirs("db", exist_ok=True)
@@ -148,7 +149,7 @@ def top_check():
         if await is_topcheck_enabled(ctx.guild.id):
             if ctx.author.top_role <= ctx.guild.me.top_role:
                 embed = discord.Embed(
-                    title="<:icon_cross:1372375094336425986> Access Denied",
+                    title=f"{E.ERROR} Access Denied",
                     description="Your top role must be **higher** than my top role to use this command.",
                     color=0x000000,
                 )

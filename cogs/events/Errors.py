@@ -9,6 +9,9 @@ from discord .ext import commands
 from utils .Tools import get_ignore_data
 from core import Yuna ,Cog ,Context
 from utils.logger import logger as custom_logger
+from utils.modrole import ModroleLimitReached ,ModroleAccessDenied ,format_duration
+from core.v2 import V2
+from utils.emojis import E
 
 _error_handled =set ()
 
@@ -91,12 +94,12 @@ class Errors (Cog ):
                 container.add_item(discord.ui.TextDisplay(f"# \u274c Error: {error_type}"))
                 container.add_item(discord.ui.Separator())
                 error_details = (
-                    f"<:arrow:1479361920254345391> **Command:** {command_name}\n"
-                    f"<:arrow:1479361920254345391> **Error Type:** {error_type}\n"
-                    f"<:arrow:1479361920254345391> **Error Message:** {error_message}\n"
-                    f"<:arrow:1479361920254345391> **Guild:** {ctx.guild.name} ({ctx.guild.id})\n"
-                    f"<:arrow:1479361920254345391> **Channel:** {ctx.channel.name} ({ctx.channel.id})\n"
-                    f"<:arrow:1479361920254345391> **User:** [{ctx.author}](https://discord.com/users/{ctx.author.id}) ({ctx.author.id})"
+                    f"{E.BULLET} **Command:** {command_name}\n"
+                    f"{E.BULLET} **Error Type:** {error_type}\n"
+                    f"{E.BULLET} **Error Message:** {error_message}\n"
+                    f"{E.BULLET} **Guild:** {ctx.guild.name} ({ctx.guild.id})\n"
+                    f"{E.HASHTAG} **Channel:** {ctx.channel.name} ({ctx.channel.id})\n"
+                    f"{E.BULLET} **User:** [{ctx.author}](https://discord.com/users/{ctx.author.id}) ({ctx.author.id})"
                 )
                 container.add_item(
                     discord.ui.Section(
@@ -153,6 +156,19 @@ class Errors (Cog ):
 
             if isinstance (error ,commands .CommandInvokeError ):
                 error =error .original
+
+            if isinstance (error ,ModroleAccessDenied ):
+                await ctx .reply (view =V2 .simple (f"{E.ERROR} {error}",title ="Access Denied"),
+                allowed_mentions =discord .AllowedMentions .none ())
+                return
+
+            if isinstance (error ,ModroleLimitReached ):
+                await ctx .reply (view =V2 .simple (
+                    f"{E.CLOCK} You've reached your Modrole limit for `{error.command_name}` "
+                    f"(**{error.limit.describe()}**).\nTry again in **{format_duration(max(1, error.retry_after))}**.",
+                    title ="Action Limit Reached",
+                ))
+                return
 
             if isinstance (error ,commands .CheckFailure ):
                 from utils.config import OWNER_IDS

@@ -1,6 +1,7 @@
 import discord
 import functools
 from utils.Tools import *
+from utils.emojis import E
 
 class Dropdown(discord.ui.Select):
     def __init__(self, ctx, options, placeholder="Choose a Category for Help", row=None):
@@ -53,11 +54,11 @@ class View(discord.ui.View):
                 self.add_item(Dropdown(ctx=self.ctx, options=self.options[11:], placeholder="Extra Features", row=2))
 
     def add_buttons(self):
-        self.homeB = Button(label="", style=discord.ButtonStyle.secondary, emoji="<:rewind1:1329360839874056225>", command=self.set_page, args=0, ctx=self.ctx)
-        self.backB = Button(label="", style=discord.ButtonStyle.secondary, emoji="<:next:1327829548426854522>", command=self.to_page, args=-1, ctx=self.ctx)
-        self.quitB = Button(label="", style=discord.ButtonStyle.danger, emoji="<:delete:1327842168693461022>", command=self.quit, ctx=self.ctx)
-        self.nextB = Button(label="", style=discord.ButtonStyle.secondary, emoji="<:icons_next:1327829470027055184>", command=self.to_page, args=1, ctx=self.ctx)
-        self.lastB = Button(label="", style=discord.ButtonStyle.secondary, emoji="<:forward:1329361532999569439>", command=self.set_last_page, args=self.total_pages - 1, ctx=self.ctx)
+        self.homeB = Button(label="", style=discord.ButtonStyle.secondary, emoji=E.FIRST, command=self.set_page, args=0, ctx=self.ctx)
+        self.backB = Button(label="", style=discord.ButtonStyle.secondary, emoji=E.PREV, command=self.to_page, args=-1, ctx=self.ctx)
+        self.quitB = Button(label="", style=discord.ButtonStyle.danger, emoji=E.DELETE, command=self.quit, ctx=self.ctx)
+        self.nextB = Button(label="", style=discord.ButtonStyle.secondary, emoji=E.NEXT, command=self.to_page, args=1, ctx=self.ctx)
+        self.lastB = Button(label="", style=discord.ButtonStyle.secondary, emoji=E.LAST, command=self.set_last_page, args=self.total_pages - 1, ctx=self.ctx)
         buttons = [self.homeB, self.backB, self.quitB, self.nextB, self.lastB]
         for button in buttons:
             self.add_item(button)
@@ -78,7 +79,7 @@ class View(discord.ui.View):
     def gen_embeds(self):
         options, embeds = [], []
         total_pages = 0
-        options.append(discord.SelectOption(label="Home", emoji="<:home:1337319645266579456>", description=""))
+        options.append(discord.SelectOption(label="Home", emoji=E.HOME, description=""))
         embeds.append(self.home)
         total_pages += 1
         for cog in self.get_cogs():

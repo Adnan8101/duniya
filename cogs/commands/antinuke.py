@@ -4,6 +4,7 @@ import aiosqlite
 import asyncio
 from utils .Tools import *
 from discord import ui
+from utils.emojis import E
 
 DEFAULT_LIMITS ={
 'ban':3 ,
@@ -111,7 +112,7 @@ class Antinuke (commands .Cog ):
       view = ui.LayoutView()
       container = ui.Container(accent_color=None)
 
-      container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> | Access Denied"))
+      container.add_item(ui.TextDisplay(f"# {E.ERROR} | Access Denied"))
       container.add_item(ui.Separator())
 
       container.add_item(ui.TextDisplay("Only Server Owner or Extra Owner can Run this Command!"))
@@ -126,7 +127,7 @@ class Antinuke (commands .Cog ):
       view = ui.LayoutView()
       container = ui.Container(accent_color=None)
 
-      container.add_item(ui.TextDisplay("# Antinuke"))
+      container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke"))
       container.add_item(ui.Separator())
 
       main_info = "Boost your server security with Antinuke! It automatically bans any admins involved in suspicious activities, ensuring the safety of your whitelisted members. Strengthen your defenses – activate Antinuke today!"
@@ -158,7 +159,7 @@ class Antinuke (commands .Cog ):
         container.add_item(ui.TextDisplay(f"# Security Settings For {ctx.guild.name}"))
         container.add_item(ui.Separator())
 
-        main_info = f"Your server __**already has Antinuke enabled.**__\n\nCurrent Status: <:enable_yes:1372375008441143417> Enabled\nTo Disable use `antinuke disable`"
+        main_info = f"Your server __**already has Antinuke enabled.**__\n\nCurrent Status: {E.ENABLED} Enabled\nTo Disable use `antinuke disable`"
 
         if self.bot.user.avatar:
           container.add_item(
@@ -177,10 +178,10 @@ class Antinuke (commands .Cog ):
         setup_view = ui.LayoutView()
         setup_container = ui.Container(accent_color=None)
 
-        setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+        setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
 
-        setup_text = ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!")
+        setup_text = ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!")
         setup_container.add_item(setup_text)
 
         setup_view.add_item(setup_container)
@@ -188,24 +189,24 @@ class Antinuke (commands .Cog ):
 
         if not ctx .guild .me .guild_permissions .administrator :
           setup_container.clear_items()
-          setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+          setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<:icon_danger:1373170993236803688> | Setup failed: Missing **Administrator** permission."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.WARN} | Setup failed: Missing **Administrator** permission."))
           await setup_message .edit (view=setup_view)
           return
 
         await asyncio .sleep (1 )
         setup_container.clear_items()
-        setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+        setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration..."))
         await setup_message .edit (view=setup_view)
 
         await asyncio .sleep (1 )
         setup_container.clear_items()
-        setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+        setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role..."))
         await setup_message .edit (view=setup_view)
 
         try :
@@ -220,54 +221,54 @@ class Antinuke (commands .Cog ):
           await ctx .guild .me .add_roles (role )
         except discord .Forbidden :
           setup_container.clear_items()
-          setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+          setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role...\n<:icon_danger:1373170993236803688> | Setup failed: Insufficient permissions to create role."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: Insufficient permissions to create role."))
           await setup_message .edit (view=setup_view)
           return
         except discord .HTTPException as e :
           setup_container.clear_items()
-          setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+          setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay(f"<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role...\n<:icon_danger:1373170993236803688> | Setup failed: HTTPException: {e}\nCheck Guild **Audit Logs**."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: HTTPException: {e}\nCheck Guild **Audit Logs**."))
           await setup_message .edit (view=setup_view)
           return
 
         await asyncio .sleep (1 )
         setup_container.clear_items()
-        setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+        setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role...\n<a:Yuna_loading:1372527554761855038> Ensuring precise placement of the Yuna Unstoppable Power role..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role..."))
         await setup_message .edit (view=setup_view)
         try :
           await ctx .guild .edit_role_positions (positions ={role :1 })
         except discord .Forbidden :
           setup_container.clear_items()
-          setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+          setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role...\n<a:Yuna_loading:1372527554761855038> Ensuring precise placement of the Yuna Unstoppable Power role...\n<:icon_danger:1373170993236803688> | Setup failed: Insufficient permissions to move role."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: Insufficient permissions to move role."))
           await setup_message .edit (view=setup_view)
           return
         except discord .HTTPException as e :
           setup_container.clear_items()
-          setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+          setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay(f"<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role...\n<a:Yuna_loading:1372527554761855038> Ensuring precise placement of the Yuna Unstoppable Power role...\n<:icon_danger:1373170993236803688> | Setup failed: HTTPException: {e}."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: HTTPException: {e}."))
           await setup_message .edit (view=setup_view)
           return
 
         await asyncio .sleep (1 )
         setup_container.clear_items()
-        setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+        setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role...\n<a:Yuna_loading:1372527554761855038> Ensuring precise placement of the Yuna Unstoppable Power role...\n<a:Yuna_loading:1372527554761855038> | Safeguarding your changes..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.LOADING} | Safeguarding your changes..."))
         await setup_message .edit (view=setup_view)
 
         await asyncio .sleep (1 )
         setup_container.clear_items()
-        setup_container.add_item(ui.TextDisplay("# Antinuke Setup <a:gears_icon:1373946244321378447>"))
+        setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay("<a:Yuna_loading:1372527554761855038> | Initializing Quick Setup!\n<a:Yuna_loading:1372527554761855038> Checking Yuna-bot's role position for optimal configuration...\n<a:Yuna_loading:1372527554761855038> | Crafting and configuring the Yuna Unstoppable Power role...\n<a:Yuna_loading:1372527554761855038> Ensuring precise placement of the Yuna Unstoppable Power role...\n<a:Yuna_loading:1372527554761855038> | Safeguarding your changes...\n<a:Yuna_loading:1373173756113195081> | Activating the Antinuke Modules for enhanced security...!!"))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.LOADING} | Safeguarding your changes...\n{E.LOADING} | Activating the Antinuke Modules for enhanced security...!!"))
         await setup_message .edit (view=setup_view)
 
         await self .db .execute ('INSERT OR REPLACE INTO antinuke (guild_id, status) VALUES (?, ?)',(guild_id ,True ))
@@ -295,7 +296,7 @@ class Antinuke (commands .Cog ):
 
         container.add_item(ui.Separator())
 
-        modules_info = f"<:icon_settings:1372375191405199480> **Modules Enabled**\n>>> <:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Ban**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Kick**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Bot**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Channel Create**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Channel Delete**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Channel Update**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Everyone/Here**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Role Create**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Role Delete**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Role Update**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Member Update**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Guild Update**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Integration**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Webhook Create**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Webhook Delete**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Webhook Update**\n<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> **Anti Prune**\n **Auto Recovery**"
+        modules_info = f"{E.SETTINGS} **Modules Enabled**\n>>> {E.ENABLED} **Anti Ban**\n{E.ENABLED} **Anti Kick**\n{E.ENABLED} **Anti Bot**\n{E.ENABLED} **Anti Channel Create**\n{E.ENABLED} **Anti Channel Delete**\n{E.ENABLED} **Anti Channel Update**\n{E.ENABLED} **Anti Everyone/Here**\n{E.ENABLED} **Anti Role Create**\n{E.ENABLED} **Anti Role Delete**\n{E.ENABLED} **Anti Role Update**\n{E.ENABLED} **Anti Member Update**\n{E.ENABLED} **Anti Guild Update**\n{E.ENABLED} **Anti Integration**\n{E.ENABLED} **Anti Webhook Create**\n{E.ENABLED} **Anti Webhook Delete**\n{E.ENABLED} **Anti Webhook Update**\n{E.ENABLED} **Anti Prune**\n **Auto Recovery**"
 
         if self.bot.user.avatar:
           container.add_item(
@@ -332,7 +333,7 @@ class Antinuke (commands .Cog ):
         container.add_item(ui.TextDisplay(f"# Security Settings For {ctx.guild.name}"))
         container.add_item(ui.Separator())
 
-        main_info = f"Uhh, looks like your server hasn't enabled Antinuke.\n\nCurrent Status: <:disable_no:1372374999310274600><:enable_yes:1372375008441143417> Disabled\n\nTo Enable use `antinuke enable`"
+        main_info = f"Uhh, looks like your server hasn't enabled Antinuke.\n\nCurrent Status: {E.DISABLED} Disabled\n\nTo Enable use `antinuke enable`"
 
         if self.bot.user.avatar:
           container.add_item(
@@ -358,7 +359,7 @@ class Antinuke (commands .Cog ):
         container.add_item(ui.TextDisplay(f"# Security Settings For {ctx.guild.name}"))
         container.add_item(ui.Separator())
 
-        main_info = f"Successfully disabled Antinuke for this server.\n\nCurrent Status: <:disable_no:1372374999310274600><:enable_yes:1372375008441143417> Disabled\n\nTo Enable use `antinuke enable`"
+        main_info = f"Successfully disabled Antinuke for this server.\n\nCurrent Status: {E.DISABLED} Disabled\n\nTo Enable use `antinuke enable`"
 
         if self.bot.user.avatar:
           container.add_item(

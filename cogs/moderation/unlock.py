@@ -1,6 +1,7 @@
 import discord
 from discord .ext import commands
 from discord import ui
+from utils.emojis import E
 
 class LockUnlockView (ui .View ):
     def __init__ (self ,channel ,author ,ctx ):
@@ -44,7 +45,7 @@ class LockUnlockView (ui .View ):
                 item .disabled =True
         await self .message .edit (view =self )
 
-    @ui .button (style =discord .ButtonStyle .gray ,emoji ="<:delete:1372988987836469450>")
+    @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         await interaction .message .delete ()
 

@@ -1,6 +1,7 @@
 import discord
 from discord .ext import commands
 from datetime import datetime ,timezone
+from utils.emojis import E
 from utils .Tools import *
 
 class Snipe (commands .Cog ):
@@ -156,7 +157,7 @@ class SnipeView(discord.ui.LayoutView):
         action_row = discord.ui.ActionRow()
 
         left_button = discord.ui.Button(
-            emoji="<:ArrowLeft:1421555578701877303>",
+            emoji=E.PREV,
             style=discord.ButtonStyle.secondary,
             disabled=(self.current_page == 0)
         )
@@ -164,14 +165,14 @@ class SnipeView(discord.ui.LayoutView):
         action_row.add_item(left_button)
 
         delete_button = discord.ui.Button(
-            emoji="<:dustbin:1421555656518930485>",
+            emoji=E.DELETE,
             style=discord.ButtonStyle.danger
         )
         delete_button.callback = self.delete_message
         action_row.add_item(delete_button)
 
         right_button = discord.ui.Button(
-            emoji="<:ArrowRight:1421555573522174004>",
+            emoji=E.NEXT,
             style=discord.ButtonStyle.secondary,
             disabled=(self.current_page == self.total_pages - 1)
         )
@@ -261,7 +262,7 @@ class EditSnipeView(discord.ui.LayoutView):
         action_row = discord.ui.ActionRow()
 
         left_button = discord.ui.Button(
-            emoji="<:ArrowLeft:1421555578701877303>",
+            emoji=E.PREV,
             style=discord.ButtonStyle.secondary,
             disabled=(self.current_page == 0)
         )
@@ -269,14 +270,14 @@ class EditSnipeView(discord.ui.LayoutView):
         action_row.add_item(left_button)
 
         delete_button = discord.ui.Button(
-            emoji="<:dustbin:1421555656518930485>",
+            emoji=E.DELETE,
             style=discord.ButtonStyle.danger
         )
         delete_button.callback = self.delete_message
         action_row.add_item(delete_button)
 
         right_button = discord.ui.Button(
-            emoji="<:ArrowRight:1421555573522174004>",
+            emoji=E.NEXT,
             style=discord.ButtonStyle.secondary,
             disabled=(self.current_page == self.total_pages - 1)
         )

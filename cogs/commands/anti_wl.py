@@ -3,6 +3,7 @@ from discord .ext import commands
 import aiosqlite
 from utils .Tools import *
 from discord import ui
+from utils.emojis import E
 
 class WhitelistLayoutView(ui.LayoutView):
     def __init__(self, cog, ctx, member):
@@ -34,20 +35,20 @@ class WhitelistLayoutView(ui.LayoutView):
         self.container.add_item(ui.Separator())
 
         permissions_text = (
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Ban**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Kick**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Prune**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Bot Add**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Server Update**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Member Update**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Channel Create**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Channel Delete**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417>: **Channel Update**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Role Create**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Role Delete**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Role Update**\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Mention** @everyone\n"
-            f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **Webhook Management**"
+            f"{E.DISABLED} : **Ban**\n"
+            f"{E.DISABLED} : **Kick**\n"
+            f"{E.DISABLED} : **Prune**\n"
+            f"{E.DISABLED} : **Bot Add**\n"
+            f"{E.DISABLED} : **Server Update**\n"
+            f"{E.DISABLED} : **Member Update**\n"
+            f"{E.DISABLED} : **Channel Create**\n"
+            f"{E.DISABLED} : **Channel Delete**\n"
+            f"{E.DISABLED}: **Channel Update**\n"
+            f"{E.DISABLED} : **Role Create**\n"
+            f"{E.DISABLED} : **Role Delete**\n"
+            f"{E.DISABLED} : **Role Update**\n"
+            f"{E.DISABLED} : **Mention** @everyone\n"
+            f"{E.DISABLED} : **Webhook Management**"
         )
 
         if cog.bot.user.avatar:
@@ -96,7 +97,7 @@ class WhitelistLayoutView(ui.LayoutView):
             'mngweb': 'Manage Webhooks'
         }
 
-        embed_description = "\n".join(f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **{name}**" for key, name in fields.items())
+        embed_description = "\n".join(f"{E.DISABLED} : **{name}**" for key, name in fields.items())
 
         values = interaction.data.get('values', [])
 
@@ -113,7 +114,7 @@ class WhitelistLayoutView(ui.LayoutView):
         await self.cog.db.execute_with_retries(update_db)
 
         for value in values:
-            embed_description = embed_description.replace(f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **{fields[value]}**", f"<:disable_no:1372374999310274600><:enable_yes:1372375008441143417> : **{fields[value]}**")
+            embed_description = embed_description.replace(f"{E.DISABLED} : **{fields[value]}**", f"{E.ENABLED} : **{fields[value]}**")
 
         self.container.clear_items()
 
@@ -187,7 +188,7 @@ class Whitelist (commands .Cog ):
             container = ui.Container(accent_color=None)
             container.add_item(ui.TextDisplay("# Error"))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay("<:icon_cross:1372375094336425986> | Your Server Doesn't Meet My 30 Member Criteria"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} | Your Server Doesn't Meet My 30 Member Criteria"))
             view.add_item(container)
             return await ctx.send(view=view)
 
@@ -211,7 +212,7 @@ class Whitelist (commands .Cog ):
         if not is_owner and not check :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.ERROR} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay("Only Server Owner or Extra Owner can Run this Command!"))
             view.add_item(container)
@@ -220,9 +221,9 @@ class Whitelist (commands .Cog ):
         if not antinuke or not antinuke [0 ]:
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay(f"# {ctx.guild.name} Security Settings <:icon_stagemoderator:1337295812102721577>"))
+            container.add_item(ui.TextDisplay(f"# {ctx.guild.name} Security Settings {E.HAMMER}"))
             container.add_item(ui.Separator())
-            main_info = f"Ohh No! looks like your server doesn't enabled Antinuke\n\nCurrent Status : <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\n\nTo enable use `{prefix}antinuke enable`"
+            main_info = f"Ohh No! looks like your server doesn't enabled Antinuke\n\nCurrent Status : {E.DISABLED}\n\nTo enable use `{prefix}antinuke enable`"
             if ctx.bot.user.avatar:
                 container.add_item(ui.Section(ui.TextDisplay(main_info), accessory=ui.Thumbnail(ctx.bot.user.avatar.url)))
             else:
@@ -241,7 +242,7 @@ class Whitelist (commands .Cog ):
             else:
                 container.add_item(ui.TextDisplay(main_info))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay(f"**Usage**\n<a:Arrowright:1376605813820489820> `{prefix}whitelist @user/id`\n<a:Arrowright:1376605813820489820> `{prefix}wl @user`"))
+            container.add_item(ui.TextDisplay(f"**Usage**\n{E.BULLET} `{prefix}whitelist @user/id`\n{E.BULLET} `{prefix}wl @user`"))
             view.add_item(container)
             return await ctx .send (view=view)
 
@@ -286,7 +287,7 @@ class Whitelist (commands .Cog ):
             container = ui.Container(accent_color=None)
             container.add_item(ui.TextDisplay("# Error"))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay("<:icon_cross:1372375094336425986> | Your Server Doesn't Meet My 30 Member Criteria"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} | Your Server Doesn't Meet My 30 Member Criteria"))
             view.add_item(container)
             return await ctx .send (view=view)
 
@@ -310,7 +311,7 @@ class Whitelist (commands .Cog ):
         if not is_owner and not check :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> | Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.ERROR} | Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay("Only Server Owner or Extra Owner can Run this Command!"))
             view.add_item(container)
@@ -319,9 +320,9 @@ class Whitelist (commands .Cog ):
         if not antinuke or not antinuke [0 ]:
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay(f"# {ctx.guild.name} security settings <:icon_stagemoderator:1337295812102721577>"))
+            container.add_item(ui.TextDisplay(f"# {ctx.guild.name} security settings {E.HAMMER}"))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay(f"Ohh NO! looks like your server doesn't enabled security\n\nCurrent Status : <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\n\nTo enable use `{pre}antinuke enable`"))
+            container.add_item(ui.TextDisplay(f"Ohh NO! looks like your server doesn't enabled security\n\nCurrent Status : {E.DISABLED}\n\nTo enable use `{pre}antinuke enable`"))
             view.add_item(container)
             return await ctx .send (view=view)
 
@@ -364,7 +365,7 @@ class Whitelist (commands .Cog ):
             container = ui.Container(accent_color=None)
             container.add_item(ui.TextDisplay("# Error"))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay("<:icon_cross:1372375094336425986> | Your Server Doesn't Meet My 30 Member Criteria"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} | Your Server Doesn't Meet My 30 Member Criteria"))
             view.add_item(container)
             return await ctx .send (view=view)
 
@@ -388,7 +389,7 @@ class Whitelist (commands .Cog ):
         if not is_owner and not check :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> | Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.ERROR} | Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay("Only Server Owner or Extra Owner can Run this Command!"))
             view.add_item(container)
@@ -397,9 +398,9 @@ class Whitelist (commands .Cog ):
         if not antinuke or not antinuke [0 ]:
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay(f"# {ctx.guild.name} Security Settings <:icon_stagemoderator:1337295812102721577>"))
+            container.add_item(ui.TextDisplay(f"# {ctx.guild.name} Security Settings {E.HAMMER}"))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay(f"Ohh NO! looks like your server doesn't enabled security\n\nCurrent Status : <:disable_no:1372374999310274600><:enable_yes:1372375008441143417>\n\nTo enable use `{pre}antinuke enable`"))
+            container.add_item(ui.TextDisplay(f"Ohh NO! looks like your server doesn't enabled security\n\nCurrent Status : {E.DISABLED}\n\nTo enable use `{pre}antinuke enable`"))
             view.add_item(container)
             return await ctx .send (view=view)
 
@@ -426,7 +427,7 @@ class Whitelist (commands .Cog ):
         await self.db.execute_with_retries(delete_all)
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
-        container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> | Success"))
+        container.add_item(ui.TextDisplay(f"# {E.VERIFIED} | Success"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(f"Removed all whitelisted members from {ctx.guild.name}"))
         view.add_item(container)

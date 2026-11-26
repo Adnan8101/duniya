@@ -6,6 +6,7 @@ import json
 import asyncio
 from utils.logger import logger
 from utils.Tools import *
+from utils.emojis import E
 
 class ProfilePictures(commands.Cog):
     def __init__(self, bot):
@@ -56,10 +57,10 @@ class ProfilePictures(commands.Cog):
             container.add_item(ui.Separator())
             container.add_item(
                 ui.ActionRow(
-                    ui.Button(label="", emoji="<:SageDoubleArrowLeft:1385846432535412758>", custom_id="pfp_first", style=discord.ButtonStyle.secondary),
-                    ui.Button(label="", emoji="<:arrow_left:1385846548625363117>", custom_id="pfp_prev", style=discord.ButtonStyle.secondary),
-                    ui.Button(label="", emoji="<:arrow_right:1385846525204103252>", custom_id="pfp_next", style=discord.ButtonStyle.secondary),
-                    ui.Button(label="", emoji="<:SageDoubleArrowRight:1385846409902948362>", custom_id="pfp_last", style=discord.ButtonStyle.secondary),
+                    ui.Button(label="", emoji=E.FIRST, custom_id="pfp_first", style=discord.ButtonStyle.secondary),
+                    ui.Button(label="", emoji=E.PREV, custom_id="pfp_prev", style=discord.ButtonStyle.secondary),
+                    ui.Button(label="", emoji=E.NEXT, custom_id="pfp_next", style=discord.ButtonStyle.secondary),
+                    ui.Button(label="", emoji=E.LAST, custom_id="pfp_last", style=discord.ButtonStyle.secondary),
                 )
             )
             layout_view.add_item(container)

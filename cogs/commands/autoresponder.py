@@ -3,6 +3,7 @@ from discord import ui
 from discord .ext import commands
 import aiosqlite
 import os
+from utils.emojis import E
 from utils .Tools import *
 
 DB_PATH ="db/autoresponder.db"
@@ -68,7 +69,7 @@ class AutoResponder (commands .Cog ):
 
             await db .execute ("INSERT INTO autoresponses (guild_id, name, message) VALUES (?, ?, ?)",(ctx .guild .id ,name_lower ,message ))
             await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597>| Success", description=f"Created autoresponder `{name}` in {ctx.guild.name}")
+            await self.send_message(ctx, title=f"{E.VERIFIED}| Success", description=f"Created autoresponder `{name}` in {ctx.guild.name}")
 
     @_ar .command (name ="delete",help ="Delete an existing autoresponder.")
     @blacklist_check ()
@@ -84,7 +85,7 @@ class AutoResponder (commands .Cog ):
 
             await db .execute ("DELETE FROM autoresponses WHERE guild_id = ? AND LOWER(name) = ?",(ctx .guild .id ,name_lower ))
             await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597>| Success", description=f"Deleted autoresponder `{name}` in {ctx.guild.name}")
+            await self.send_message(ctx, title=f"{E.VERIFIED}| Success", description=f"Deleted autoresponder `{name}` in {ctx.guild.name}")
 
     @_ar .command (name ="edit",help ="Edit an existing autoresponder.")
     @blacklist_check ()
@@ -100,7 +101,7 @@ class AutoResponder (commands .Cog ):
 
             await db .execute ("UPDATE autoresponses SET message = ? WHERE guild_id = ? AND LOWER(name) = ?",(message ,ctx .guild .id ,name_lower ))
             await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597>| Success", description=f"Edited autoresponder `{name}` in {ctx.guild.name}")
+            await self.send_message(ctx, title=f"{E.VERIFIED}| Success", description=f"Edited autoresponder `{name}` in {ctx.guild.name}")
 
     @_ar .command (name ="config",help ="List all autoresponders in the server.")
     @blacklist_check ()

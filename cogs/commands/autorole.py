@@ -5,6 +5,7 @@ import aiosqlite
 import logging
 from discord .ext import commands
 from typing import List ,Dict
+from utils.emojis import E
 from utils .Tools import *
 
 logging .basicConfig (
@@ -146,7 +147,7 @@ class AutoRole (commands .Cog ):
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("UPDATE autorole SET humans = ? WHERE guild_id = ?",('[]',ctx .guild .id ))
                 await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description="Cleared all human autoroles in this Guild.")
+            await self.send_message(ctx, title=f"{E.VERIFIED} Success", description="Cleared all human autoroles in this Guild.")
         else :
             await self.send_message(ctx, description="No Autoroles set for humans in this Guild.")
 
@@ -166,7 +167,7 @@ class AutoRole (commands .Cog ):
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("UPDATE autorole SET bots = ? WHERE guild_id = ?",('[]',ctx .guild .id ))
                 await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description="Cleared all bot autoroles in this Guild.")
+            await self.send_message(ctx, title=f"{E.VERIFIED} Success", description="Cleared all bot autoroles in this Guild.")
         else :
             await self.send_message(ctx, description="No Autoroles set for Bots in this Guild.")
 
@@ -186,7 +187,7 @@ class AutoRole (commands .Cog ):
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("UPDATE autorole SET humans = ?, bots = ? WHERE guild_id = ?",('[]','[]',ctx .guild .id ))
                 await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description="Cleared all autoroles in this Guild.")
+            await self.send_message(ctx, title=f"{E.VERIFIED} Success", description="Cleared all autoroles in this Guild.")
         else :
             await self.send_message(ctx, description="No Autoroles set in this Guild.")
 
@@ -216,21 +217,21 @@ class AutoRole (commands .Cog ):
         if data :
             humans =eval (data [0 ])
             if role .id in humans :
-                await self.send_message(ctx, title="<:icon_danger:1373170993236803688> Access Denied", description=f"{role.mention} is already in human autoroles.")
+                await self.send_message(ctx, title=f"{E.WARN} Access Denied", description=f"{role.mention} is already in human autoroles.")
             elif len (humans )>=10 :
-                await self.send_message(ctx, title="<:icon_danger:1373170993236803688> Access Denied", description="You can only add upto 10 human autoroles.")
+                await self.send_message(ctx, title=f"{E.WARN} Access Denied", description="You can only add upto 10 human autoroles.")
             else :
                 humans .append (role .id )
                 async with aiosqlite .connect (DATABASE_PATH )as db :
                     await db .execute ("UPDATE autorole SET humans = ? WHERE guild_id = ?",(str (humans ),ctx .guild .id ))
                     await db .commit ()
-                await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"{role.mention} has been added to human autoroles.")
+                await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"{role.mention} has been added to human autoroles.")
         else :
             humans =[role .id ]
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("INSERT INTO autorole (guild_id, humans, bots) VALUES (?, ?, ?)",(ctx .guild .id ,str (humans ),'[]'))
                 await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"{role.mention} has been added to human autoroles.")
+            await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"{role.mention} has been added to human autoroles.")
 
     @_autorole_humans .command (name ="remove",help ="Remove a role from human Autoroles.")
     @blacklist_check ()
@@ -253,7 +254,7 @@ class AutoRole (commands .Cog ):
                 async with aiosqlite .connect (DATABASE_PATH )as db :
                     await db .execute ("UPDATE autorole SET humans = ? WHERE guild_id = ?",(str (humans ),ctx .guild .id ))
                     await db .commit ()
-                await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"{role.mention} has been removed from human autoroles.")
+                await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"{role.mention} has been removed from human autoroles.")
         else :
             await self.send_message(ctx, description=f"No Autoroles set in this guild for humans.")
 
@@ -283,21 +284,21 @@ class AutoRole (commands .Cog ):
         if data :
             bots =eval (data [0 ])
             if role .id in bots :
-                await self.send_message(ctx, title="<:icon_danger:1373170993236803688> Access Denied", description=f"{role.mention} is already in bot autoroles.")
+                await self.send_message(ctx, title=f"{E.WARN} Access Denied", description=f"{role.mention} is already in bot autoroles.")
             elif len (bots )>=10 :
-                await self.send_message(ctx, title="<:icon_danger:1373170993236803688> Access Denied", description="You can only add upto 10 bot autoroles")
+                await self.send_message(ctx, title=f"{E.WARN} Access Denied", description="You can only add upto 10 bot autoroles")
             else :
                 bots .append (role .id )
                 async with aiosqlite .connect (DATABASE_PATH )as db :
                     await db .execute ("UPDATE autorole SET bots = ? WHERE guild_id = ?",(str (bots ),ctx .guild .id ))
                     await db .commit ()
-                await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"{role.mention} has been added to bot autoroles.")
+                await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"{role.mention} has been added to bot autoroles.")
         else :
             bots =[role .id ]
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("INSERT INTO autorole (guild_id, humans, bots) VALUES (?, ?, ?)",(ctx .guild .id ,'[]',str (bots )))
                 await db .commit ()
-            await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"{role.mention} has been added to bot autoroles.")
+            await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"{role.mention} has been added to bot autoroles.")
 
     @_autorole_bots .command (name ="remove",help ="Remove a role from bot Autoroles.")
     @blacklist_check ()
@@ -320,6 +321,6 @@ class AutoRole (commands .Cog ):
                 async with aiosqlite .connect (DATABASE_PATH )as db :
                     await db .execute ("UPDATE autorole SET bots = ? WHERE guild_id = ?",(str (bots ),ctx .guild .id ))
                     await db .commit ()
-                await self.send_message(ctx, title="<:icon_tick:1372375089668161597> Success", description=f"{role.mention} has been removed from bot autoroles.")
+                await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"{role.mention} has been removed from bot autoroles.")
         else :
             await self.send_message(ctx, description=f"No Autoroles set in this guild for bots.")

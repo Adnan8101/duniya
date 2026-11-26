@@ -8,6 +8,7 @@ from discord .ext import commands
 import chess
 
 from .utils import DiscordColor ,DEFAULT_COLOR
+from utils.emojis import E
 
 class Chess :
     BASE_URL :ClassVar [str ]="http://www.fen-to-image.com/image/64/double/coords/"
@@ -122,7 +123,7 @@ class Chess :
             view =await self .make_view ()
 
             if add_reaction_after_move :
-                await message .add_reaction ("<:icon_tick:1372375089668161597>")
+                await message .add_reaction (E.VERIFIED)
 
             if self .board .is_game_over ():
                 break

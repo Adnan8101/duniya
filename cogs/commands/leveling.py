@@ -9,6 +9,7 @@ import random
 import math
 from datetime import datetime ,timezone ,timedelta
 from typing import Optional ,Dict ,List ,Tuple
+from utils.emojis import E
 try :
     from PIL import Image ,ImageDraw ,ImageFont ,ImageFilter ,ImageEnhance
     PIL_AVAILABLE =True
@@ -158,7 +159,7 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
                     raise ValueError ("XP per message must be between 1 and 999")
             except ValueError as ve :
                 logger .error (f"XP validation error: {ve}")
-                await interaction .followup .send ("<:icon_cross:1372375094336425986> Invalid XP per message value! Must be between 1 and 999.",ephemeral =True )
+                await interaction .followup .send (f"{E.ERROR} Invalid XP per message value! Must be between 1 and 999.",ephemeral =True )
                 return
 
             color_value =self .embed_color .value .strip ()
@@ -166,7 +167,7 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
                 color_value ='#'+color_value
 
             if not validate_hex_color (color_value ):
-                await interaction .followup .send ("<:icon_cross:1372375094336425986> Invalid hex color format! Use format like #FF0000",ephemeral =True )
+                await interaction .followup .send (f"{E.ERROR} Invalid hex color format! Use format like #FF0000",ephemeral =True )
                 return
 
             thumbnail_bool =self .thumbnail_enabled .value .lower ()in ['true','yes','1','on']
@@ -232,7 +233,7 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
                 return
 
             embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Leveling Configuration Updated",
+            title =f"{E.VERIFIED} Leveling Configuration Updated",
             description =f"**XP per Message:** {xp_value}\n"
             f"**Level Up Message:** {self.level_up_message.value[:50]}{'...' if len(self.level_up_message.value) > 50 else ''}\n"
             f"**Embed Color:** {color_value}\n"
@@ -248,7 +249,7 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
         except Exception as e :
             logger .error (f"Critical error in LevelConfigModal: {e}")
             await interaction .followup .send (
-            f"<:icon_cross:1372375094336425986> An unexpected error occurred: {str(e)}",
+            f"{E.ERROR} An unexpected error occurred: {str(e)}",
             ephemeral =True
             )
 
@@ -1480,10 +1481,10 @@ class Leveling (commands .Cog ):
 
             embed .add_field (
             name ="Current Configuration",
-            value =f"🔧 Status: {'<:icon_tick:1372375089668161597> Enabled' if current_settings.get('enabled', False) else '<:icon_cross:1372375094336425986> Disabled'}\n"
+            value =f"🔧 Status: {E.ENABLED + ' Enabled' if current_settings.get('enabled', False) else E.DISABLED + ' Disabled'}\n"
             f"💎 XP per Message: {current_settings.get('xp_per_message', 20)}\n"
             f"🎨 Embed Color: {current_settings.get('embed_color', '#000000')}\n"
-            f"🖼️ Thumbnail: {'<:icon_tick:1372375089668161597> Yes' if current_settings.get('thumbnail_enabled', True) else '<:icon_cross:1372375094336425986> No'}\n"
+            f"🖼️ Thumbnail: {E.ENABLED + ' Yes' if current_settings.get('thumbnail_enabled', True) else E.DISABLED + ' No'}\n"
             f"📢 Level Channel: {'Set' if current_settings.get('channel_id') else 'Not set'}",
             inline =False
             )
@@ -1499,7 +1500,7 @@ class Leveling (commands .Cog ):
             try :
                 xp_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if xp_msg .content .lower ()=='cancel':
-                    await ctx .send ("<:icon_cross:1372375094336425986> Setup cancelled.")
+                    await ctx .send (f"{E.ERROR} Setup cancelled.")
                     return
 
                 if xp_msg .content .lower ()=='skip':
@@ -1507,7 +1508,7 @@ class Leveling (commands .Cog ):
                 else :
                     xp_per_message =int (xp_msg .content )
                     if xp_per_message <1 or xp_per_message >999 :
-                        await ctx .send ("<:icon_cross:1372375094336425986> XP must be between 1 and 999. Using current value.")
+                        await ctx .send (f"{E.ERROR} XP must be between 1 and 999. Using current value.")
                         xp_per_message =current_settings .get ('xp_per_message',20 )
             except (ValueError ,asyncio .TimeoutError ):
                 await ctx .send ("⏰ Timeout or invalid input. Using current value.")
@@ -1521,7 +1522,7 @@ class Leveling (commands .Cog ):
             try :
                 msg_response =await self .bot .wait_for ('message',check =check ,timeout =120 )
                 if msg_response .content .lower ()=='cancel':
-                    await ctx .send ("<:icon_cross:1372375094336425986> Setup cancelled.")
+                    await ctx .send (f"{E.ERROR} Setup cancelled.")
                     return
 
                 if msg_response .content .lower ()=='skip':
@@ -1529,7 +1530,7 @@ class Leveling (commands .Cog ):
                 else :
                     level_message =msg_response .content
                     if len (level_message )>2000 :
-                        await ctx .send ("<:icon_cross:1372375094336425986> Message too long (max 2000 chars). Using current value.")
+                        await ctx .send (f"{E.ERROR} Message too long (max 2000 chars). Using current value.")
                         level_message =current_msg
             except asyncio .TimeoutError :
                 await ctx .send ("⏰ Timeout. Using current value.")
@@ -1542,7 +1543,7 @@ class Leveling (commands .Cog ):
             try :
                 color_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if color_msg .content .lower ()=='cancel':
-                    await ctx .send ("<:icon_cross:1372375094336425986> Setup cancelled.")
+                    await ctx .send (f"{E.ERROR} Setup cancelled.")
                     return
 
                 if color_msg .content .lower ()=='skip':
@@ -1555,7 +1556,7 @@ class Leveling (commands .Cog ):
                     if validate_hex_color (color_input ):
                         embed_color =color_input
                     else :
-                        await ctx .send ("<:icon_cross:1372375094336425986> Invalid hex color. Using current value.")
+                        await ctx .send (f"{E.ERROR} Invalid hex color. Using current value.")
                         embed_color =current_color
             except asyncio .TimeoutError :
                 await ctx .send ("⏰ Timeout. Using current value.")
@@ -1568,7 +1569,7 @@ class Leveling (commands .Cog ):
             try :
                 image_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if image_msg .content .lower ()=='cancel':
-                    await ctx .send ("<:icon_cross:1372375094336425986> Setup cancelled.")
+                    await ctx .send (f"{E.ERROR} Setup cancelled.")
                     return
 
                 if image_msg .content .lower ()=='skip':
@@ -1576,7 +1577,7 @@ class Leveling (commands .Cog ):
                 else :
                     level_image =image_msg .content .strip ()if image_msg .content .strip ()!='none'else None
                     if level_image and len (level_image )>500 :
-                        await ctx .send ("<:icon_cross:1372375094336425986> URL too long. Using current value.")
+                        await ctx .send (f"{E.ERROR} URL too long. Using current value.")
                         level_image =current_image
             except asyncio .TimeoutError :
                 await ctx .send ("⏰ Timeout. Using current value.")
@@ -1589,7 +1590,7 @@ class Leveling (commands .Cog ):
             try :
                 thumb_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if thumb_msg .content .lower ()=='cancel':
-                    await ctx .send ("<:icon_cross:1372375094336425986> Setup cancelled.")
+                    await ctx .send (f"{E.ERROR} Setup cancelled.")
                     return
 
                 if thumb_msg .content .lower ()=='skip':
@@ -1648,7 +1649,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             final_embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Leveling System Configured!",
+            title =f"{E.VERIFIED} Leveling System Configured!",
             description ="Your leveling system has been successfully set up with these settings:",
             color =embed_color_int ,
             timestamp =datetime .now (timezone .utc )
@@ -1686,7 +1687,7 @@ class Leveling (commands .Cog ):
     async def setxp (self ,ctx ,amount :int ):
         try :
             if amount <1 or amount >999 :
-                await ctx .send ("<:icon_cross:1372375094336425986> XP per message must be between 1 and 999!")
+                await ctx .send (f"{E.ERROR} XP per message must be between 1 and 999!")
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
@@ -1701,7 +1702,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> XP Amount Updated",
+            title =f"{E.VERIFIED} XP Amount Updated",
             description =f"XP per message has been set to **{amount} XP**",
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
@@ -1717,7 +1718,7 @@ class Leveling (commands .Cog ):
     async def setmessage (self ,ctx ,*,message :str ):
         try :
             if len (message )>2000 :
-                await ctx .send ("<:icon_cross:1372375094336425986> Level-up message must be less than 2000 characters!")
+                await ctx .send (f"{E.ERROR} Level-up message must be less than 2000 characters!")
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
@@ -1732,7 +1733,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Level-Up Message Updated",
+            title =f"{E.VERIFIED} Level-Up Message Updated",
             description =f"Level-up message has been set to:\n```{message}```",
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
@@ -1752,7 +1753,7 @@ class Leveling (commands .Cog ):
                 color ='#'+color
 
             if not validate_hex_color (color ):
-                await ctx .send ("<:icon_cross:1372375094336425986> Invalid hex color format! Use format like #FF0000")
+                await ctx .send (f"{E.ERROR} Invalid hex color format! Use format like #FF0000")
                 return
 
             color_int =hex_to_int (color )
@@ -1769,7 +1770,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Embed Color Updated",
+            title =f"{E.VERIFIED} Embed Color Updated",
             description =f"Embed color has been set to **{color}**",
             color =color_int ,
             timestamp =datetime .now (timezone .utc )
@@ -1786,7 +1787,7 @@ class Leveling (commands .Cog ):
         try :
             setting =setting .lower ()
             if setting not in ['on','off','true','false','yes','no','enable','disable']:
-                await ctx .send ("<:icon_cross:1372375094336425986> Use: `on/off`, `true/false`, `yes/no`, or `enable/disable`")
+                await ctx .send (f"{E.ERROR} Use: `on/off`, `true/false`, `yes/no`, or `enable/disable`")
                 return
 
             enabled =setting in ['on','true','yes','enable']
@@ -1803,7 +1804,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Thumbnail Setting Updated",
+            title =f"{E.VERIFIED} Thumbnail Setting Updated",
             description =f"User thumbnails in level-up messages: **{'Enabled' if enabled else 'Disabled'}**",
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
@@ -1819,7 +1820,7 @@ class Leveling (commands .Cog ):
     async def cooldown (self ,ctx ,seconds :int ):
         try :
             if seconds <0 or seconds >3600 :
-                await ctx .send ("<:icon_cross:1372375094336425986> Cooldown must be between 0 and 3600 seconds (1 hour)!")
+                await ctx .send (f"{E.ERROR} Cooldown must be between 0 and 3600 seconds (1 hour)!")
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
@@ -1834,7 +1835,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Cooldown Updated",
+            title =f"{E.VERIFIED} Cooldown Updated",
             description =f"Message cooldown has been set to **{seconds} seconds**",
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
@@ -2270,7 +2271,7 @@ class Leveling (commands .Cog ):
 
                 if result :
                     if result [0 ]==1 :
-                        await ctx .send ("<:icon_danger:1372375135604047902> Leveling system is already enabled!")
+                        await ctx .send (f"{E.WARN} Leveling system is already enabled!")
                         return
 
                     await db .execute ("UPDATE leveling_settings SET enabled = 1 WHERE guild_id = ?",(ctx .guild .id ,))
@@ -2281,7 +2282,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Leveling System Enabled",
+            title =f"{E.VERIFIED} Leveling System Enabled",
             description ="The leveling system has been successfully enabled for this server!\n\n"
             "**Next Steps:**\n"
             "• Use `/level settings` to configure XP rates and messages\n"
@@ -2306,18 +2307,18 @@ class Leveling (commands .Cog ):
                     result =await cursor .fetchone ()
 
                 if not result :
-                    await ctx .send ("<:icon_danger:1372375135604047902> Leveling system is not configured for this server!")
+                    await ctx .send (f"{E.WARN} Leveling system is not configured for this server!")
                     return
 
                 if result [0 ]==0 :
-                    await ctx .send ("<:icon_danger:1372375135604047902> Leveling system is already disabled!")
+                    await ctx .send (f"{E.WARN} Leveling system is already disabled!")
                     return
 
                 await db .execute ("UPDATE leveling_settings SET enabled = 0 WHERE guild_id = ?",(ctx .guild .id ,))
                 await db .commit ()
 
             embed =discord .Embed (
-            title ="<:icon_cross:1372375094336425986> Leveling System Disabled",
+            title =f"{E.ERROR} Leveling System Disabled",
             description ="The leveling system has been disabled for this server.\n\n"
             "**What this means:**\n"
             "• Users will no longer gain XP from messages\n"

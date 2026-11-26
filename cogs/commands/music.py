@@ -378,7 +378,7 @@ class Music(commands.Cog, name="Music"):
         if not player.paused:
             return await self.reply(ctx, f"**{E.warn} The player is already resumed.**")
         await self.manager.set_paused(player, False)
-        await self.reply(ctx, f"**{E.check} Resumed [{song.title}]({song.uri})**")
+        await self.reply(ctx, f"**{E.resume} Resumed [{song.title}]({song.uri})**")
 
     async def skip_flow(self, ctx: commands.Context, args: list) -> None:
         player = self.manager.player(ctx.guild)
@@ -430,7 +430,7 @@ class Music(commands.Cog, name="Music"):
             return await self.send(ctx, f"**{E.cross} Play a song first!**")
         await self.manager.stop(player)
         await asyncio.sleep(0.5)
-        await self.reply(ctx, f"**{E.check} Stopped the music**")
+        await self.reply(ctx, f"**{E.stopped} Stopped the music**")
 
     async def replay_flow(self, ctx: commands.Context, args: list) -> None:
         player = self.manager.player(ctx.guild)
@@ -634,7 +634,7 @@ class Music(commands.Cog, name="Music"):
     async def autoplay_flow(self, ctx: commands.Context, args: list) -> None:
         player = self.manager.player(ctx.guild)
         player.data.autoplay = not player.data.autoplay
-        await self.reply(ctx, f"**{E.check} Autoplay has been `{'Enabled' if player.data.autoplay else 'Disabled'}`.**")
+        await self.reply(ctx, f"**{E.autoplay} Autoplay has been `{'Enabled' if player.data.autoplay else 'Disabled'}`.**")
 
     async def filter_flow(self, ctx: commands.Context, args: list) -> None:
         player = self.manager.player(ctx.guild)
@@ -673,7 +673,7 @@ class Music(commands.Cog, name="Music"):
         if player is None or player.current is None:
             return await self.reply(ctx, f"**{E.cross} No song is currently playing.**")
         track = player.current
-        message = await self.reply(ctx, f"**{E.info} Searching for lyrics...**")
+        message = await self.reply(ctx, f"**{E.lyrics} Searching for lyrics...**")
         result = await self.manager.lyrics.fetch(track.title, track.author)
         if message is None:
             return

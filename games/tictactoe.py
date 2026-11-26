@@ -7,12 +7,13 @@ import discord
 from discord .ext import commands
 
 from .utils import DiscordColor ,DEFAULT_COLOR
+from utils.emojis import E
 
 class Tictactoe :
 
     BLANK :ClassVar [str ]="⬛"
     CIRCLE :ClassVar [str ]="⭕"
-    CROSS :ClassVar [str ]="<:icon_cross:1372375094336425986>"
+    CROSS :ClassVar [str ]=E.ERROR
     _conversion :ClassVar [dict [str ,tuple [int ,int ]]]={
     "1️⃣":(0 ,0 ),
     "2️⃣":(0 ,1 ),

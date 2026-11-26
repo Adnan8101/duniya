@@ -2,6 +2,7 @@ import discord
 from discord .ext import commands
 from discord import ui
 import aiosqlite
+from utils.emojis import E
 from utils .Tools import *
 
 class ConfirmView(ui.LayoutView):
@@ -16,10 +17,10 @@ class ConfirmView(ui.LayoutView):
 
         if action_type == "set":
             title = "# Confirm Extra Owner Assignment"
-            description = f"Are you sure you want to set {user.mention} as the Extra Owner?\n\n**This will grant them access to:**\n<:enable_yes:1372375008441143417> Antinuke settings management\n<:enable_yes:1372375008441143417> Whitelist event configuration\n<:enable_yes:1372375008441143417> Security controls"
+            description = f"Are you sure you want to set {user.mention} as the Extra Owner?\n\n**This will grant them access to:**\n{E.ENABLED} Antinuke settings management\n{E.ENABLED} Whitelist event configuration\n{E.ENABLED} Security controls"
         else:
             title = "# Confirm Extra Owner Removal"
-            description = "Are you sure you want to remove the current Extra Owner?\n\n**This will revoke their access to:**\n<:disable_no:1372374999310274600> Antinuke settings management\n<:disable_no:1372374999310274600> Whitelist event configuration\n<:disable_no:1372374999310274600> Security controls"
+            description = f"Are you sure you want to remove the current Extra Owner?\n\n**This will revoke their access to:**\n{E.DISABLED} Antinuke settings management\n{E.DISABLED} Whitelist event configuration\n{E.DISABLED} Security controls"
 
         self.container.add_item(ui.TextDisplay(title))
         self.container.add_item(ui.Separator())
@@ -94,14 +95,14 @@ class Extraowner (commands .Cog ):
             container = ui.Container(accent_color=None)
             container.add_item(ui.TextDisplay("# Error"))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay("<:icon_cross:1372375094336425986> | Your Server Doesn't Meet My 30 Member Criteria"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} | Your Server Doesn't Meet My 30 Member Criteria"))
             view.add_item(container)
             return await ctx .send (view=view)
 
         if ctx .author .id !=ctx .guild .owner_id :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> Access Denied"))
+            container.add_item(ui.TextDisplay(f"# {E.ERROR} Access Denied"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay("Only Server Owner Can Run This Command"))
             view.add_item(container)
@@ -119,9 +120,9 @@ class Extraowner (commands .Cog ):
                 "Extraowners can adjust server antinuke settings & manage whitelist events, "
                 "so careful consideration is essential before assigning it to someone.\n\n"
                 f"**Available Commands:**\n"
-                f"<a:Arrowright:1376605813820489820> `{pre}extraowner set @user` - Set Extra Owner\n"
-                f"<a:Arrowright:1376605813820489820> `{pre}extraowner reset` - Remove Extra Owner\n"
-                f"<a:Arrowright:1376605813820489820> `{pre}extraowner view` - View Current Extra Owner"
+                f"{E.BULLET} `{pre}extraowner set @user` - Set Extra Owner\n"
+                f"{E.BULLET} `{pre}extraowner reset` - Remove Extra Owner\n"
+                f"{E.BULLET} `{pre}extraowner view` - View Current Extra Owner"
             )
 
             if ctx.bot.user.avatar:
@@ -170,7 +171,7 @@ class Extraowner (commands .Cog ):
 
                 success_view = ui.LayoutView()
                 container = ui.Container(accent_color=None)
-                container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Success"))
+                container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Success"))
                 container.add_item(ui.Separator())
                 container.add_item(ui.TextDisplay(f"Successfully added {user.mention} as Extra Owner!"))
                 container.add_item(ui.Separator())
@@ -180,7 +181,7 @@ class Extraowner (commands .Cog ):
             else:
                 cancel_view = ui.LayoutView()
                 container = ui.Container(accent_color=None)
-                container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> Cancelled"))
+                container.add_item(ui.TextDisplay(f"# {E.ERROR} Cancelled"))
                 container.add_item(ui.Separator())
                 container.add_item(ui.TextDisplay("Action cancelled."))
                 cancel_view.add_item(container)
@@ -228,7 +229,7 @@ class Extraowner (commands .Cog ):
 
                     success_view = ui.LayoutView()
                     container = ui.Container(accent_color=None)
-                    container.add_item(ui.TextDisplay("# <:icon_tick:1372375089668161597> Success"))
+                    container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Success"))
                     container.add_item(ui.Separator())
                     container.add_item(ui.TextDisplay("Successfully disabled Extra Owner configuration!"))
                     container.add_item(ui.Separator())
@@ -238,7 +239,7 @@ class Extraowner (commands .Cog ):
                 else:
                     cancel_view = ui.LayoutView()
                     container = ui.Container(accent_color=None)
-                    container.add_item(ui.TextDisplay("# <:icon_cross:1372375094336425986> Cancelled"))
+                    container.add_item(ui.TextDisplay(f"# {E.ERROR} Cancelled"))
                     container.add_item(ui.Separator())
                     container.add_item(ui.TextDisplay("Action cancelled."))
                     cancel_view.add_item(container)

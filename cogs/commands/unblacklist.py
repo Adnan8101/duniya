@@ -3,6 +3,7 @@ import discord
 from discord .ext import commands
 
 import aiosqlite
+from utils.emojis import E
 
 class Unblacklist (commands .Cog ):
 
@@ -39,11 +40,11 @@ class Unblacklist (commands .Cog ):
 
         if changes :
 
-            await ctx .send (f"<:icon_tick:1372375089668161597> Unblacklisted guild with ID: `{guild_id}`")
+            await ctx .send (f"{E.VERIFIED} Unblacklisted guild with ID: `{guild_id}`")
 
         else :
 
-            await ctx .send (f"<:icon_cross:1372375094336425986> No blacklisted guild found with ID: `{guild_id}`")
+            await ctx .send (f"{E.ERROR} No blacklisted guild found with ID: `{guild_id}`")
 
 async def setup (bot ):
 

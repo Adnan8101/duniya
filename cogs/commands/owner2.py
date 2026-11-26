@@ -4,6 +4,7 @@ from discord import Member, ui
 from utils import Paginator, DescriptionEmbedPaginator
 from datetime import timedelta
 import asyncio
+from utils.emojis import E
 
 class Global(commands.Cog):
     def __init__(self, client):
@@ -318,9 +319,9 @@ class Global(commands.Cog):
         if not hasattr(self.client, "frozen_nicknames"):
             self.client.frozen_nicknames = {}
         if user.id not in self.client.frozen_nicknames:
-            return await ctx.send(f"<:icon_cross:1372375094336425986> | {user.name}'s nickname is not being frozen.")
+            return await ctx.send(f"{E.ERROR} | {user.name}'s nickname is not being frozen.")
         del self.client.frozen_nicknames[user.id]
-        await ctx.send(f"<:icon_tick:1372375089668161597> | Nickname freezing stopped for {user.name}.")
+        await ctx.send(f"{E.VERIFIED} | Nickname freezing stopped for {user.name}.")
 
     @commands.command(name="freezenick", help="Freezes a member's nickname in the current server.")
     @commands.has_permissions(manage_nicknames=True)
@@ -360,9 +361,9 @@ class Global(commands.Cog):
             self.local_frozen_nicks[guild_id].pop(member.id, None)
             if not self.local_frozen_nicks[guild_id]:
                 del self.local_frozen_nicks[guild_id]
-            await ctx.send(f"<:icon_tick:1372375089668161597> | Stopped freezing {member.mention}'s nickname.")
+            await ctx.send(f"{E.VERIFIED} | Stopped freezing {member.mention}'s nickname.")
         else:
-            await ctx.send(f"<:icon_cross:1372375094336425986> | {member.mention}'s nickname is not currently being frozen.")
+            await ctx.send(f"{E.ERROR} | {member.mention}'s nickname is not currently being frozen.")
 
 async def setup(client):
     await client.add_cog(Global(client))

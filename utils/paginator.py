@@ -6,6 +6,7 @@ from discord.ext import commands
 from discord.ext import menus
 from discord.ext.commands import Context
 from discord import Interaction, ButtonStyle
+from utils.emojis import E
 
 if TYPE_CHECKING:
     from core import Yuna
@@ -108,11 +109,11 @@ class Paginator(discord.ui.View):
             await interaction.response.send_message("An unknown error occurred, sorry", ephemeral=True)
 
     def update_styles(self, **kwargs):
-        first_button_emoji = kwargs.get("first_button_emoji") or "<:rewind1:1329360839874056225>"
-        previous_button_emoji = kwargs.get("previous_button_emoji") or "<:next:1327829548426854522>"
-        next_button_emoji = kwargs.get("next_button_emoji") or "<:icons_next:1327829470027055184>"
-        last_button_emoji = kwargs.get("last_button_emoji") or "<:forward:1329361532999569439>"
-        stop_button_emoji = kwargs.get("stop_button_emoji") or "<:delete:1327842168693461022>"
+        first_button_emoji = kwargs.get("first_button_emoji") or E.FIRST
+        previous_button_emoji = kwargs.get("previous_button_emoji") or E.PREV
+        next_button_emoji = kwargs.get("next_button_emoji") or E.NEXT
+        last_button_emoji = kwargs.get("last_button_emoji") or E.LAST
+        stop_button_emoji = kwargs.get("stop_button_emoji") or E.DELETE
 
         first_button_style = kwargs.get("first_button_style") or ButtonStyle.secondary
         previous_button_style = kwargs.get("previous_button_style") or ButtonStyle.secondary

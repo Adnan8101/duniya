@@ -8,6 +8,7 @@ import logging
 from typing import Optional ,List ,Dict ,Any
 import json
 import io
+from utils.emojis import E
 from utils .tickets import (
 get_ticket_channel ,get_ticket_role ,is_ticket_channel ,
 user_has_support_role ,validate_ticket_data ,get_all_support_roles
@@ -279,11 +280,11 @@ class AdvancedTicketSystem (commands .Cog ):
                     )
                 """)
 
-                await db .execute ("""
+                await db .execute (f"""
                     CREATE TABLE IF NOT EXISTS ticket_categories (
                         guild_id INTEGER,
                         category_name TEXT,
-                        category_emoji TEXT DEFAULT '<:icon_tick:1372375089668161597>',
+                        category_emoji TEXT DEFAULT '{E.VERIFIED}',
                         discord_category_id INTEGER,
                         PRIMARY KEY (guild_id, category_name)
                     )
@@ -648,7 +649,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
             if existing :
                 embed =discord .Embed (
-                title ="<:icon_danger:1373170993236803688> Ticket System Already Configured",
+                title =f"{E.WARN} Ticket System Already Configured",
                 description =f"A ticket system is already set up for {ctx.guild.name}. Use `ticket reset` to reset it or other commands to modify it.",
                 color =0x000000
                 )
@@ -683,7 +684,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
             if not existing :
                 embed =self .create_branded_embed (
-                "<:icon_danger:1373170993236803688> No Ticket System Found",
+                f"{E.WARN} No Ticket System Found",
                 f"No ticket system is configured for {ctx.guild.name}. Use `ticket setup` to create one."
                 )
                 await ctx .send (embed =embed )
@@ -691,7 +692,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
             view =TicketResetConfirmView (ctx .author ,self ,ctx .guild )
             embed =self .create_branded_embed (
-            "<:icon_danger:1373170993236803688> Confirm Ticket System Reset",
+            f"{E.WARN} Confirm Ticket System Reset",
             f"**This will completely reset the ticket system for {ctx.guild.name}!**\n\n"
             f"**What will be deleted:**\n"
             f"• All ticket configuration\n"
@@ -699,7 +700,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"• All active ticket channels\n"
             f"• All ticket history and ratings\n"
             f"• All support role configurations\n\n"
-            f"**<:icon_danger:1372375135604047902> This action cannot be undone!**\n\n"
+            f"**{E.WARN} This action cannot be undone!**\n\n"
             f"Click **Confirm Reset** to proceed or **Cancel** to abort."
             )
             embed .color =0x000000
@@ -713,15 +714,15 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="close",description ="❌ Close the current ticket")
     async def close (self ,ctx :commands .Context ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send ("<:icon_cross:1372375094336425986> This command can only be used in ticket channels.")
+            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send ("<:icon_cross:1372375094336425986> You don't have permission to close this ticket.")
+            await ctx .send (f"{E.ERROR} You don't have permission to close this ticket.")
             return
 
         embed =self .create_branded_embed (
-        "<:icon_danger:1372375135604047902> Confirm Ticket Closure",
+        f"{E.WARN} Confirm Ticket Closure",
         f"Are you sure you want to close this ticket?\n\n"
         f"**Channel:** {ctx.channel.mention}\n"
         f"**Requested by:** {ctx.author.mention}\n\n"
@@ -735,11 +736,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="transcript",description ="📄 Get ticket transcript")
     async def transcript (self ,ctx :commands .Context ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send ("<:icon_cross:1372375094336425986> This command can only be used in ticket channels.")
+            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send ("<:icon_cross:1372375094336425986> You don't have permission to view this ticket's transcript.")
+            await ctx .send (f"{E.ERROR} You don't have permission to view this ticket's transcript.")
             return
 
         try :
@@ -862,7 +863,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     result =await cursor .fetchone ()
 
                 if not result :
-                    await ctx .send ("<:icon_cross:1372375094336425986> Could not find ticket information.")
+                    await ctx .send (f"{E.ERROR} Could not find ticket information.")
                     return
 
                 is_claimed ,claimer_id ,creator_id =result
@@ -870,7 +871,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 if is_claimed and claimer_id :
                     claimer =ctx .guild .get_member (claimer_id )
                     claimer_name =claimer .mention if claimer else f"<@{claimer_id}>"
-                    await ctx .send (f"<:icon_cross:1372375094336425986> This ticket is already claimed by {claimer_name}.")
+                    await ctx .send (f"{E.ERROR} This ticket is already claimed by {claimer_name}.")
                     return
 
                 await db .execute ("""
@@ -950,7 +951,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 await db .commit ()
 
             embed =self .create_branded_embed (
-            "<:icon_tick:1372375089668161597> Category Added",
+            f"{E.VERIFIED} Category Added",
             f"{emoji} **{name}** has been added to ticket categories\n"
             f"Discord category created: {category_channel.mention}"
             )
@@ -975,7 +976,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     result =await cursor .fetchone ()
 
                 if not result :
-                    await ctx .send (f"<:icon_danger:1372375135604047902> Category **{name}** not found.")
+                    await ctx .send (f"{E.WARN} Category **{name}** not found.")
                     return
 
                 if result [0 ]:
@@ -990,7 +991,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 await db .commit ()
 
             embed =self .create_branded_embed (
-            "<:icon_tick:1372375089668161597> Category Removed",
+            f"{E.VERIFIED} Category Removed",
             f"**{name}** has been removed from ticket categories and its Discord category has been deleted"
             )
             await ctx .send (embed =embed )
@@ -1017,13 +1018,13 @@ class AdvancedTicketSystem (commands .Cog ):
                 category_list =[]
                 for name ,emoji ,discord_id in categories :
                     category_channel =ctx .guild .get_channel (discord_id )if discord_id else None
-                    status ="<:icon_tick:1372375089668161597>"if category_channel else "<:icon_cross:1372375094336425986>"
+                    status =E.VERIFIED if category_channel else E.ERROR
                     category_list .append (f"{emoji} **{name}** {status}")
 
                 embed .description ="\n".join (category_list )
                 embed .add_field (
                 name ="Legend",
-                value ="<:icon_tick:1372375089668161597> = Discord category exists\n<:icon_cross:1372375094336425986> = Discord category missing",
+                value =f"{E.VERIFIED} = Discord category exists\n{E.ERROR} = Discord category missing",
                 inline =False
                 )
             else :
@@ -1039,12 +1040,12 @@ class AdvancedTicketSystem (commands .Cog ):
     @commands .has_permissions (manage_guild =True )
     async def category_default (self ,ctx :commands .Context ):
         default_categories =[
-        ("<:reason:1388729552385212576>","Technical Support"),
-        ("<a:open:1388729422689079297>","Billing & Payments"),
+        (E.TEXT,"Technical Support"),
+        (E.TICKET,"Billing & Payments"),
         ("🎫","General Questions"),
-        ("<:icon_danger:1373170993236803688>","Report Issue"),
-        ("<a:star:1376600544847593482>","Feature Request"),
-        ("<a:crown:1376599839290429512>","Partnership Inquiry")
+        (E.WARN,"Report Issue"),
+        (E.STAR,"Feature Request"),
+        (E.DIAMOND,"Partnership Inquiry")
         ]
 
         try :
@@ -1081,7 +1082,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     continue
 
             embed =self .create_branded_embed (
-            "<:icon_tick:1372375089668161597> Default Categories Added",
+            f"{E.VERIFIED} Default Categories Added",
             "The following default categories have been added:\n\n"+
             "\n".join (added_categories )
             )
@@ -1109,7 +1110,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     config =await cursor .fetchone ()
 
                 if not config :
-                    await ctx .send ("<:icon_cross:1372375094336425986> Ticket system not setup. Use `ticket setup` first.")
+                    await ctx .send (f"{E.ERROR} Ticket system not setup. Use `ticket setup` first.")
                     return
 
             await self .remove_existing_panel (ctx .channel .id )
@@ -1118,7 +1119,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
             if panel_message :
                 embed =self .create_branded_embed (
-                "<:icon_tick:1372375089668161597> Panel Sent",
+                f"{E.VERIFIED} Panel Sent",
                 f"Ticket panel ({panel_type}) has been sent successfully!"
                 )
                 await ctx .send (embed =embed )
@@ -1270,7 +1271,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
             if await self .has_open_ticket (interaction .user .id ,interaction .guild .id ):
                 await interaction .response .send_message (
-                "<:icon_cross:1372375094336425986> You already have an open ticket! Please close it before creating a new one.",
+                f"{E.ERROR} You already have an open ticket! Please close it before creating a new one.",
                 ephemeral =True
                 )
                 return
@@ -1284,7 +1285,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     config =await cursor .fetchone ()
 
                 if not config :
-                    await interaction .followup .send ("<:icon_cross:1372375094336425986> Ticket system not configured.",ephemeral =True )
+                    await interaction .followup .send (f"{E.ERROR} Ticket system not configured.",ephemeral =True )
                     return
 
                 async with db .execute ("""
@@ -1296,7 +1297,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 category_id =category_result [0 ]if category_result and category_result [0 ]else config [2 ]
 
                 if not category_id :
-                    await interaction .followup .send ("<:icon_cross:1372375094336425986> No category channel configured.",ephemeral =True )
+                    await interaction .followup .send (f"{E.ERROR} No category channel configured.",ephemeral =True )
                     return
 
                 async with db .execute ("""
@@ -1309,7 +1310,7 @@ class AdvancedTicketSystem (commands .Cog ):
             ping_role =interaction .guild .get_role (config [1 ])if config [1 ]else None
 
             if not category_channel or not support_role :
-                await interaction .followup .send ("<:icon_cross:1372375094336425986> Ticket system configuration is invalid.",ephemeral =True )
+                await interaction .followup .send (f"{E.ERROR} Ticket system configuration is invalid.",ephemeral =True )
                 return
 
             all_support_roles =await get_all_support_roles (self .bot ,interaction .guild .id )
@@ -1387,10 +1388,10 @@ class AdvancedTicketSystem (commands .Cog ):
 
             created_time =datetime .datetime .utcnow ()
             welcome_embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Your Ticket Has Been Created!",
-            description =f"Hey {interaction.user.mention}! Thanks for opening a ticket <a:_rose:1367348649381859490>\n"
-            f"Our team will be with you as soon as possible — hang tight! <:heart_em:1274781856406962250>\n"
-            f"In the meantime, feel free to describe your issue in more detail <:Heeriye:1274769360560328846>",
+            title =f"{E.VERIFIED} Your Ticket Has Been Created!",
+            description =f"Hey {interaction.user.mention}! Thanks for opening a ticket\n"
+            f"Our team will be with you as soon as possible — hang tight! {E.LIKES}\n"
+            f"In the meantime, feel free to describe your issue in more detail",
             color =0xFFB6C1
             )
 
@@ -1401,14 +1402,14 @@ class AdvancedTicketSystem (commands .Cog ):
             welcome_embed .set_thumbnail (url =interaction .user .display_avatar .url )
 
             welcome_embed .add_field (name ="🎮 Category",value =category ,inline =True )
-            welcome_embed .add_field (name ="<:reason:1388729552385212576> Reason",value =reason ,inline =True )
-            welcome_embed .add_field (name ="<a:open:1388729422689079297> Opened",value =f"<t:{int(created_time.timestamp())}:f>",inline =True )
-            welcome_embed .add_field (name ="<a:crown:1376599839290429512> Opened By",value =f"{interaction.user} ({interaction.user.id})",inline =False )
+            welcome_embed .add_field (name =f"{E.TEXT} Reason",value =reason ,inline =True )
+            welcome_embed .add_field (name =f"{E.TICKET} Opened",value =f"<t:{int(created_time.timestamp())}:f>",inline =True )
+            welcome_embed .add_field (name =f"{E.DIAMOND} Opened By",value =f"{interaction.user} ({interaction.user.id})",inline =False )
 
             welcome_embed .add_field (
             name ="—",
-            value ="<a:star:1376600544847593482> Use the buttons below to manage your ticket.\n"
-            "<:help:1388729258263969903> Need help fast? Mention a support staff politely.",
+            value =f"{E.STAR} Use the buttons below to manage your ticket.\n"
+            f"{E.BOOK} Need help fast? Mention a support staff politely.",
             inline =False
             )
 
@@ -1436,7 +1437,7 @@ class AdvancedTicketSystem (commands .Cog ):
             })
 
             embed =self .create_branded_embed (
-            "<:icon_tick:1372375089668161597> Ticket Created",
+            f"{E.VERIFIED} Ticket Created",
             f"Your ticket has been created: {ticket_channel.mention}"
             )
             await interaction .followup .send (embed =embed ,ephemeral =True )
@@ -1633,7 +1634,7 @@ class TicketSetupView (discord .ui .View ):
         finish_button =discord .ui .Button (
         label ="Finish Setup",
         style =discord .ButtonStyle .success ,
-        emoji ="<:icon_tick:1372375089668161597>"
+        emoji =E.VERIFIED
         )
         finish_button .callback =self .finish_setup
         self .add_item (finish_button )
@@ -1663,7 +1664,7 @@ class TicketSetupView (discord .ui .View ):
                 missing .append ("support role")
 
             await interaction .response .send_message (
-            f"<:icon_cross:1372375094336425986> Please select the missing items: {', '.join(missing)}",
+            f"{E.ERROR} Please select the missing items: {', '.join(missing)}",
             ephemeral =True
             )
             return
@@ -1718,7 +1719,7 @@ class TicketSetupView (discord .ui .View ):
                 await db .commit ()
 
             embed =self .cog .create_branded_embed (
-            "<:icon_tick:1372375089668161597> Ticket System Setup Complete!",
+            f"{E.VERIFIED} Ticket System Setup Complete!",
             f"**📍 Panel Channel:** {panel_channel.mention}\n"
             f"**👥 Support Role:** {support_role.mention}\n"
             f"**📊 Log Channel:** {log_channel.mention if log_channel else 'None'}\n"
@@ -1732,7 +1733,7 @@ class TicketSetupView (discord .ui .View ):
 
         except Exception as e :
             logger .error (f"Error finishing setup: {e}")
-            await interaction .followup .send (f"<:icon_cross:1372375094336425986> Setup error: {str(e)}",ephemeral =True )
+            await interaction .followup .send (f"{E.ERROR} Setup error: {str(e)}",ephemeral =True )
 
 class ChannelSelect (discord .ui .ChannelSelect ):
     def __init__ (self ,author :discord .Member ,guild :discord .Guild ,channel_type :str ):
@@ -1763,7 +1764,7 @@ class ChannelSelect (discord .ui .ChannelSelect ):
             view .setup_data ['log_channel']=selected_channel
             channel_name ="Log"
 
-        await interaction .response .send_message (f"<:icon_tick:1372375089668161597> {channel_name} channel set to {selected_channel.mention}",ephemeral =True )
+        await interaction .response .send_message (f"{E.VERIFIED} {channel_name} channel set to {selected_channel.mention}",ephemeral =True )
 
 class RoleSelect (discord .ui .RoleSelect ):
     def __init__ (self ,author :discord .Member ,guild :discord .Guild ):
@@ -1783,7 +1784,7 @@ class RoleSelect (discord .ui .RoleSelect ):
         selected_role =self .values [0 ]
         self .view .setup_data ['support_role']=selected_role
 
-        await interaction .response .send_message (f"<:icon_tick:1372375089668161597> Support role set to {selected_role.mention}",ephemeral =True )
+        await interaction .response .send_message (f"{E.VERIFIED} Support role set to {selected_role.mention}",ephemeral =True )
 
 class PanelCustomizationModal (discord .ui .Modal ):
     def __init__ (self ):
@@ -1837,7 +1838,7 @@ class PanelCustomizationModal (discord .ui .Modal ):
             try :
                 color_int =int (color_hex ,16 )if color_hex else 0
             except ValueError :
-                await interaction .response .send_message ("<:icon_cross:1372375094336425986> Invalid color code. Please use a valid hex color (e.g., #FF0000 or FF0000).",ephemeral =True )
+                await interaction .response .send_message (f"{E.ERROR} Invalid color code. Please use a valid hex color (e.g., #FF0000 or FF0000).",ephemeral =True )
                 return
 
             async with aiosqlite .connect ("db/tickets.db")as db :
@@ -1856,7 +1857,7 @@ class PanelCustomizationModal (discord .ui .Modal ):
                 ))
                 await db .commit ()
 
-            await interaction .response .send_message ("<:icon_tick:1372375089668161597> Panel customization saved successfully!",ephemeral =True )
+            await interaction .response .send_message (f"{E.VERIFIED} Panel customization saved successfully!",ephemeral =True )
 
         except Exception as e :
             pass
@@ -2028,23 +2029,23 @@ class TicketControlView (discord .ui .View ):
     def __init__ (self ):
         super ().__init__ (timeout =None )
 
-    @discord .ui .button (label ="Close",emoji ="<:close:1388408726716682281>",style =discord .ButtonStyle .red ,custom_id ="ticket_control_close")
+    @discord .ui .button (label ="Close",style =discord .ButtonStyle .red ,custom_id ="ticket_control_close")
     async def close_ticket (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         cog =interaction .client .get_cog ("AdvancedTicketSystem")
         if not cog :
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> Ticket system not available.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
             return
 
         if not await is_ticket_channel (cog .bot ,interaction .channel ):
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> This can only be used in ticket channels.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} This can only be used in ticket channels.",ephemeral =True )
             return
 
         if not await cog .can_manage_ticket (interaction .user ,interaction .channel ):
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> You don't have permission to close this ticket.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} You don't have permission to close this ticket.",ephemeral =True )
             return
 
         embed =cog .create_branded_embed (
-        "<:icon_danger:1372375135604047902> Confirm Ticket Closure",
+        f"{E.WARN} Confirm Ticket Closure",
         f"Are you sure you want to close this ticket?\n\n"
         f"**Channel:** {interaction.channel.mention}\n"
         f"**Requested by:** {interaction.user.mention}\n\n"
@@ -2059,15 +2060,15 @@ class TicketControlView (discord .ui .View ):
     async def staff_panel (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         cog =interaction .client .get_cog ("AdvancedTicketSystem")
         if not cog :
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> Ticket system not available.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
             return
 
         if not await is_ticket_channel (cog .bot ,interaction .channel ):
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> This can only be used in ticket channels.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} This can only be used in ticket channels.",ephemeral =True )
             return
 
         if not await user_has_support_role (cog .bot ,interaction .user ):
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> Only staff can access this panel.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} Only staff can access this panel.",ephemeral =True )
             return
 
         view =StaffPanelView ()
@@ -2086,11 +2087,11 @@ class StaffPanelView (discord .ui .View ):
         modal =RenameTicketModal ()
         await interaction .response .send_modal (modal )
 
-    @discord .ui .button (label ="Claim Ticket",emoji ="🤝",style =discord .ButtonStyle .success ,custom_id ="staff_panel_claim_ticket")
+    @discord .ui .button (label ="Claim Ticket",emoji =E.CLAIM,style =discord .ButtonStyle .success ,custom_id ="staff_panel_claim_ticket")
     async def claim_ticket (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         cog =interaction .client .get_cog ("AdvancedTicketSystem")
         if not cog :
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> Ticket system not available.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
             return
 
         try :
@@ -2103,7 +2104,7 @@ class StaffPanelView (discord .ui .View ):
                     result =await cursor .fetchone ()
 
                 if not result :
-                    await interaction .response .send_message ("<:icon_cross:1372375094336425986> Could not find ticket information.",ephemeral =True )
+                    await interaction .response .send_message (f"{E.ERROR} Could not find ticket information.",ephemeral =True )
                     return
 
                 is_claimed ,claimer_id =result
@@ -2112,7 +2113,7 @@ class StaffPanelView (discord .ui .View ):
                     claimer =interaction .guild .get_member (claimer_id )
                     claimer_name =claimer .mention if claimer else f"<@{claimer_id}>"
                     await interaction .response .send_message (
-                    f"<:icon_cross:1372375094336425986> This ticket is already claimed by {claimer_name}.",
+                    f"{E.ERROR} This ticket is already claimed by {claimer_name}.",
                     ephemeral =True
                     )
                     return
@@ -2144,7 +2145,7 @@ class StaffPanelView (discord .ui .View ):
     async def transfer_ticket (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         cog =interaction .client .get_cog ("AdvancedTicketSystem")
         if not cog :
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> Ticket system not available.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
             return
 
         try :
@@ -2157,11 +2158,11 @@ class StaffPanelView (discord .ui .View ):
                     result =await cursor .fetchone ()
 
                 if not result or not result [0 ]:
-                    await interaction .response .send_message ("<:icon_cross:1372375094336425986> This ticket is not claimed.",ephemeral =True )
+                    await interaction .response .send_message (f"{E.ERROR} This ticket is not claimed.",ephemeral =True )
                     return
 
                 if result [0 ]!=interaction .user .id :
-                    await interaction .response .send_message ("<:icon_cross:1372375094336425986> You can only transfer tickets you have claimed.",ephemeral =True )
+                    await interaction .response .send_message (f"{E.ERROR} You can only transfer tickets you have claimed.",ephemeral =True )
                     return
 
             view =TransferTicketView ()
@@ -2216,13 +2217,13 @@ class TransferUserSelect (discord .ui .UserSelect ):
     async def callback (self ,interaction :discord .Interaction ):
         cog =interaction .client .get_cog ("AdvancedTicketSystem")
         if not cog :
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> Ticket system not available.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
             return
 
         selected_user =self .values [0 ]
 
         if not await user_has_support_role (cog .bot ,selected_user ):
-            await interaction .response .send_message ("<:icon_cross:1372375094336425986> Selected user is not a staff member.",ephemeral =True )
+            await interaction .response .send_message (f"{E.ERROR} Selected user is not a staff member.",ephemeral =True )
             return
 
         try :
@@ -2300,14 +2301,14 @@ class RatingSelect (discord .ui .Select ):
                 except Exception as e :
                     logger .error (f"Error getting ticket info for rating: {e}")
                     await interaction .response .send_message (
-                    "<:icon_cross:1372375094336425986> Could not find your ticket information. Please try again later.",
+                    f"{E.ERROR} Could not find your ticket information. Please try again later.",
                     ephemeral =True
                     )
                     return
 
             if not self .ticket_info :
                 await interaction .response .send_message (
-                "<:icon_cross:1372375094336425986> No ticket information found. This rating may have expired.",
+                f"{E.ERROR} No ticket information found. This rating may have expired.",
                 ephemeral =True
                 )
                 return
@@ -2319,7 +2320,7 @@ class RatingSelect (discord .ui .Select ):
             logger .error (f"Error handling rating selection: {e}")
             try :
                 await interaction .response .send_message (
-                "<:icon_cross:1372375094336425986> An error occurred while processing your rating. Please try again.",
+                f"{E.ERROR} An error occurred while processing your rating. Please try again.",
                 ephemeral =True
                 )
             except :
@@ -2357,14 +2358,14 @@ class FeedbackModal (discord .ui .Modal ):
                 return
 
             if not self .ticket_info or not isinstance (self .ticket_info ,dict ):
-                await interaction .response .send_message ("<:icon_cross:1372375094336425986> Invalid ticket information.",ephemeral =True )
+                await interaction .response .send_message (f"{E.ERROR} Invalid ticket information.",ephemeral =True )
                 return
 
             ticket_number =self .ticket_info .get ('ticket_number',0 )
             guild_id =self .ticket_info .get ('guild_id',0 )
 
             if not ticket_number or not guild_id :
-                await interaction .response .send_message ("<:icon_cross:1372375094336425986> Missing ticket information.",ephemeral =True )
+                await interaction .response .send_message (f"{E.ERROR} Missing ticket information.",ephemeral =True )
                 return
 
             try :
@@ -2400,7 +2401,7 @@ class FeedbackModal (discord .ui .Modal ):
             stars ="⭐"*self .rating
 
             thank_you_embed =discord .Embed (
-            title ="<:icon_tick:1372375089668161597> Thanks for Rating!",
+            title =f"{E.VERIFIED} Thanks for Rating!",
             description =f"**Rating:** {stars} ({self.rating}/5)\n\nYour feedback has been recorded and will help us improve our support quality. Thank you for taking the time to share your experience!",
             color =0x00FF00
             )
@@ -2421,13 +2422,13 @@ class FeedbackModal (discord .ui .Modal ):
 
             try :
                 await interaction .response .send_message (
-                "<:icon_cross:1372375094336425986> An error occurred while submitting your rating. Please try again.",
+                f"{E.ERROR} An error occurred while submitting your rating. Please try again.",
                 ephemeral =True
                 )
             except discord .InteractionResponded :
                 try :
                     await interaction .followup .send (
-                    "<:icon_cross:1372375094336425986> An error occurred while submitting your rating. Please try again.",
+                    f"{E.ERROR} An error occurred while submitting your rating. Please try again.",
                     ephemeral =True
                     )
                 except :
@@ -2440,7 +2441,7 @@ class TicketResetConfirmView (discord .ui .View ):
         self .cog =cog
         self .guild =guild
 
-    @discord .ui .button (label ="Confirm Reset",style =discord .ButtonStyle .danger ,emoji ="<:icon_danger:1373170993236803688>",custom_id ="ticket_reset_confirm")
+    @discord .ui .button (label ="Confirm Reset",style =discord .ButtonStyle .danger ,emoji =E.WARN,custom_id ="ticket_reset_confirm")
     async def confirm_reset (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
             await interaction .response .send_message ("Only the command author can confirm this action.",ephemeral =True )
@@ -2513,7 +2514,7 @@ class TicketResetConfirmView (discord .ui .View ):
 
             if errors :
                 embed =self .cog .create_branded_embed (
-                "<:icon_danger:1372375135604047902> Ticket System Reset Completed with Warnings",
+                f"{E.WARN} Ticket System Reset Completed with Warnings",
                 f"The ticket system for **{self.guild.name}** has been reset with some warnings.\n\n"
                 f"**Statistics:**\n"
                 f"• Deleted {deleted_channels} ticket channels\n"
@@ -2527,7 +2528,7 @@ class TicketResetConfirmView (discord .ui .View ):
                 embed .color =0xFFA500
             else :
                 embed =self .cog .create_branded_embed (
-                "<:icon_tick:1372375089668161597> Ticket System Reset Complete",
+                f"{E.VERIFIED} Ticket System Reset Complete",
                 f"The ticket system for **{self.guild.name}** has been completely reset!\n\n"
                 f"**Statistics:**\n"
                 f"• Deleted {deleted_channels} ticket channels\n"
@@ -2545,7 +2546,7 @@ class TicketResetConfirmView (discord .ui .View ):
             logger .error (f"Critical error during ticket system reset: {e}")
 
             error_embed =self .cog .create_branded_embed (
-            "<:icon_cross:1372375094336425986> Reset Failed",
+            f"{E.ERROR} Reset Failed",
             f"A critical error occurred during the reset process:\n\n"
             f"**Error:** {str(e)}\n\n"
             f"The ticket system may be partially reset."
@@ -2560,14 +2561,14 @@ class TicketResetConfirmView (discord .ui .View ):
             except :
                 pass
 
-    @discord .ui .button (label ="Cancel",style =discord .ButtonStyle .secondary ,emoji ="<:close:1388408726716682281>",custom_id ="ticket_reset_cancel")
+    @discord .ui .button (label ="Cancel",style =discord .ButtonStyle .secondary ,custom_id ="ticket_reset_cancel")
     async def cancel_reset (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
             await interaction .response .send_message ("Only the command author can cancel this action.",ephemeral =True )
             return
 
         embed =self .cog .create_branded_embed (
-        "<:icon_cross:1372375094336425986> Reset Cancelled",
+        f"{E.ERROR} Reset Cancelled",
         "The ticket system reset has been cancelled. No changes were made."
         )
 
@@ -2582,7 +2583,7 @@ class TicketCloseConfirmView (discord .ui .View ):
         self .author =author
         self .cog =cog
 
-    @discord .ui .button (label ="Confirm",emoji ="<:icon_tick:1372375089668161597>",style =discord .ButtonStyle .danger ,custom_id ="ticket_close_confirm")
+    @discord .ui .button (label ="Confirm",emoji =E.VERIFIED,style =discord .ButtonStyle .danger ,custom_id ="ticket_close_confirm")
     async def confirm_close (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
             await interaction .response .send_message ("Only the person who requested the closure can confirm.",ephemeral =True )
@@ -2594,7 +2595,7 @@ class TicketCloseConfirmView (discord .ui .View ):
 
             ticket_info =await self .cog .get_ticket_info (interaction .channel .id )
             if not ticket_info :
-                await interaction .followup .send ("<:icon_cross:1372375094336425986> Could not retrieve ticket information.",ephemeral =True )
+                await interaction .followup .send (f"{E.ERROR} Could not retrieve ticket information.",ephemeral =True )
                 return
 
             transcript =await self .cog .generate_transcript (interaction .channel )
@@ -2645,14 +2646,14 @@ class TicketCloseConfirmView (discord .ui .View ):
             logger .error (f"Error closing ticket: {e}")
             pass
 
-    @discord .ui .button (label ="Cancel",emoji ="<:close:1388408726716682281>",style =discord .ButtonStyle .secondary ,custom_id ="ticket_close_cancel")
+    @discord .ui .button (label ="Cancel",style =discord .ButtonStyle .secondary ,custom_id ="ticket_close_cancel")
     async def cancel_close (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
             await interaction .response .send_message ("Only the person who requested the closure can cancel.",ephemeral =True )
             return
 
         embed =self .cog .create_branded_embed (
-        "<:icon_cross:1372375094336425986> Ticket Closure Cancelled",
+        f"{E.ERROR} Ticket Closure Cancelled",
         "The ticket closure has been cancelled. The ticket remains open."
         )
         embed .color =0x00FF00
@@ -2667,7 +2668,7 @@ class TicketAuthorInfoView (discord .ui .View ):
         super ().__init__ (timeout =None )
         self .author_id =author_id
 
-    @discord .ui .button (label ="Ticket Author Info",emoji ="<:icon_tick:1372375089668161597>",style =discord .ButtonStyle .primary ,custom_id ="ticket_author_info")
+    @discord .ui .button (label ="Ticket Author Info",emoji =E.VERIFIED,style =discord .ButtonStyle .primary ,custom_id ="ticket_author_info")
     async def show_author_info (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         try :
 
@@ -2680,7 +2681,7 @@ class TicketAuthorInfoView (discord .ui .View ):
 
             if not user :
                 await interaction .response .send_message (
-                "<:icon_cross:1372375094336425986> Could not find user information.",
+                f"{E.ERROR} Could not find user information.",
                 ephemeral =True
                 )
                 return
@@ -2767,7 +2768,7 @@ class TicketAuthorInfoView (discord .ui .View ):
                     )
             else :
                 embed .add_field (
-                name ="<:icon_danger:1372375135604047902> Server Status",
+                name =f"{E.WARN} Server Status",
                 value ="User is not in this server",
                 inline =False
                 )
@@ -2782,7 +2783,7 @@ class TicketAuthorInfoView (discord .ui .View ):
         except Exception as e :
             logger .error (f"Error showing author info: {e}")
             await interaction .response .send_message (
-            "<:icon_cross:1372375094336425986> An error occurred while fetching author information.",
+            f"{E.ERROR} An error occurred while fetching author information.",
             ephemeral =True
             )
 

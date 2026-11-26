@@ -36,6 +36,7 @@ import datetime
 from discord import ButtonStyle
 from discord import ui
 from discord.ext import commands
+from utils.emojis import E
 from utils.Tools import*
 
 lawda =[
@@ -185,7 +186,7 @@ class General(commands.Cog):
 
         container.add_item(discord.ui.Separator())
 
-        presence_stats = f"<:dot:1479361908766281812>  **Online:** {online}\n<:dot:1479361908766281812>  **Do Not Disturb:** {dnd}\n<:dot:1479361908766281812>  **Idle:** {idle}\n<:dot:1479361908766281812>  **Offline:** {offline}"
+        presence_stats = f"{E.BULLET}  **Online:** {online}\n{E.BULLET}  **Do Not Disturb:** {dnd}\n{E.BULLET}  **Idle:** {idle}\n{E.BULLET}  **Offline:** {offline}"
 
         if ctx.guild.icon:
             container.add_item(
@@ -230,13 +231,13 @@ class General(commands.Cog):
 
         container.add_item(discord.ui.Separator())
 
-        instructions = f"<:icon_tick:1372375089668161597> **Yes/Agree**\n<:icon_cross:1372375094336425986> **No/Disagree**\n\n⏰ **Created:** <t:{int(time.time())}:R>"
+        instructions = f"{E.VERIFIED} **Yes/Agree**\n{E.ERROR} **No/Disagree**\n\n⏰ **Created:** <t:{int(time.time())}:R>"
         container.add_item(discord.ui.TextDisplay(f"**Voting Instructions:**\n{instructions}"))
 
         view.add_item(container)
         msg = await ctx .send (view=view)
-        await msg .add_reaction ("<:icon_tick:1372375089668161597>")
-        await msg .add_reaction ("<:icon_cross:1372375094336425986>")
+        await msg .add_reaction (E.VERIFIED)
+        await msg .add_reaction (E.ERROR)
 
     @commands .command (name ="hack",
     help ="hack someone's discord account",
@@ -247,7 +248,7 @@ class General(commands.Cog):
     async def hack (self ,ctx : commands .Context ,member : discord .Member ):
         loading_view = discord.ui.LayoutView()
         loading_container = discord.ui.Container(
-            discord.ui.TextDisplay(f"🔓 **Hacking in progress...**\n\nTarget: {member.mention}\n\n<a:Yuna_loading:1373173756113195081> Processing hack attempt..."),
+            discord.ui.TextDisplay(f"🔓 **Hacking in progress...**\n\nTarget: {member.mention}\n\n{E.LOADING} Processing hack attempt..."),
             accent_color=None
         )
         loading_view.add_item(loading_container)
@@ -363,7 +364,7 @@ class General(commands.Cog):
     async def wizz (self ,ctx : commands .Context ):
         loading_view = discord.ui.LayoutView()
         loading_container = discord.ui.Container(
-            discord.ui.TextDisplay(f"⚡ **Wizzing {ctx.guild.name}**\n\n<a:Yuna_loading:1373173756113195081> Will take 22 seconds to complete..."),
+            discord.ui.TextDisplay(f"⚡ **Wizzing {ctx.guild.name}**\n\n{E.LOADING} Will take 22 seconds to complete..."),
             accent_color=None
         )
         loading_view.add_item(loading_container)
@@ -382,7 +383,7 @@ class General(commands.Cog):
         for step in steps:
             await asyncio.sleep(1)
             step_container = discord.ui.Container(
-                discord.ui.TextDisplay(f"⚡ **Wizzing {ctx.guild.name}**\n\n<a:Yuna_loading:1373173756113195081> {step}"),
+                discord.ui.TextDisplay(f"⚡ **Wizzing {ctx.guild.name}**\n\n{E.LOADING} {step}"),
                 accent_color=None
             )
             step_view = discord.ui.LayoutView()
@@ -397,7 +398,7 @@ class General(commands.Cog):
         container.add_item(discord.ui.TextDisplay(f"# ⚡ {self.bot.user.name} Wizz Complete"))
         container.add_item(discord.ui.Separator())
 
-        success_msg = f"<:icon_danger:1373170993236803688> **Successfully Wizzed {ctx.guild.name}**\n\n🔥 Server has been completely wizzed!"
+        success_msg = f"{E.WARN} **Successfully Wizzed {ctx.guild.name}**\n\n🔥 Server has been completely wizzed!"
 
         if ctx.guild.icon:
             container.add_item(
@@ -436,7 +437,7 @@ class General(commands.Cog):
 
         loading_view = discord.ui.LayoutView()
         loading_container = discord.ui.Container(
-            discord.ui.TextDisplay(f"🔍 **Rickroll Detection**\n\nAnalyzing URL...\n\n<a:Yuna_loading:1373173756113195081> Checking for rickroll patterns..."),
+            discord.ui.TextDisplay(f"🔍 **Rickroll Detection**\n\nAnalyzing URL...\n\n{E.LOADING} Checking for rickroll patterns..."),
             accent_color=None
         )
         loading_view.add_item(loading_container)

@@ -15,6 +15,7 @@ import aiohttp
 import time
 from datetime import datetime ,timezone ,timedelta
 from collections import Counter
+from utils.emojis import E
 
 time_regex =re .compile (r"(?:(\d{1,5})(h|s|m|d))+?")
 time_dict ={"h":3600 ,"s":1 ,"m":60 ,"d":86400 }
@@ -58,7 +59,7 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   temp_container = ui.Container(accent_color=None)
 
   temp_container.add_item(
-      ui.TextDisplay(f"<:icon_tick:1372375089668161597> | {deleted_count} message{' was' if deleted_count == 1 else 's were'} removed.")
+      ui.TextDisplay(f"{E.VERIFIED} | {deleted_count} message{' was' if deleted_count == 1 else 's were'} removed.")
   )
 
   if deleted_count > 0:
@@ -128,13 +129,13 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
             amount = int(self.amount_input.value)
             if amount < 1 or amount > 2000:
                 await interaction.response.send_message(
-                    "<:dot:1479361908766281812>  Amount must be between 1 and 2000.",
+                    f"{E.BULLET}  Amount must be between 1 and 2000.",
                     ephemeral=True
                 )
                 return
         except ValueError:
             await interaction.response.send_message(
-                "<:dot:1479361908766281812>  Please enter a valid number.",
+                f"{E.BULLET}  Please enter a valid number.",
                 ephemeral=True
             )
             return
@@ -143,7 +144,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
             user_input = self.user_input.value.strip()
             if not user_input:
                 await interaction.response.send_message(
-                    "<:dot:1479361908766281812>  Please enter a user ID or mention.",
+                    f"{E.BULLET}  Please enter a user ID or mention.",
                     ephemeral=True
                 )
                 return
@@ -163,7 +164,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
 
             if not user:
                 await interaction.response.send_message(
-                    "<:dot:1479361908766281812>  User not found. Please enter a valid user ID or mention.",
+                    f"{E.BULLET}  User not found. Please enter a valid user ID or mention.",
                     ephemeral=True
                 )
                 return
@@ -172,7 +173,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
             search_text = self.text_input.value.strip()
             if len(search_text) < 3:
                 await interaction.response.send_message(
-                    "<:dot:1479361908766281812>  Search text must be at least 3 characters long.",
+                    f"{E.BULLET}  Search text must be at least 3 characters long.",
                     ephemeral=True
                 )
                 return
@@ -211,7 +212,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
                     total_reactions += sum(r.count for r in message.reactions)
                     await message.clear_reactions()
 
-            await self.view.ctx.send(f"<:icon_tick:1372375089668161597> | Successfully removed {total_reactions} reactions.", delete_after=7)
+            await self.view.ctx.send(f"{E.VERIFIED} | Successfully removed {total_reactions} reactions.", delete_after=7)
 
         self.view.setup_completion_content()
         await interaction.edit_original_response(view=self.view)
@@ -283,19 +284,19 @@ class PurgeView(ui.LayoutView):
     def setup_main_content(self):
         self.container.clear_items()
 
-        self.container.add_item(ui.TextDisplay("# Message Purge System"))
+        self.container.add_item(ui.TextDisplay(f"# {E.CLEAR} Message Purge System"))
         self.container.add_item(ui.Separator())
 
         if self.bot.user.avatar:
             self.container.add_item(
                 ui.Section(
-                    ui.TextDisplay("<:dot:1479361908766281812>  **Advanced message management system**\n<:dot:1479361908766281812>  **Supports up to 2000 messages per operation**\n<:dot:1479361908766281812>  **Multiple filtering options available**\n<:dot:1479361908766281812>  **Safe and logged operations**"),
+                    ui.TextDisplay(f"{E.BULLET}  **Advanced message management system**\n{E.BULLET}  **Supports up to 2000 messages per operation**\n{E.BULLET}  **Multiple filtering options available**\n{E.BULLET}  **Safe and logged operations**"),
                     accessory=ui.Thumbnail(self.bot.user.avatar.url)
                 )
             )
         else:
             self.container.add_item(
-                ui.TextDisplay("<:dot:1479361908766281812>  **Advanced message management system**\n<:dot:1479361908766281812>  **Supports up to 2000 messages per operation**\n<:dot:1479361908766281812>  **Multiple filtering options available**\n<:dot:1479361908766281812>  **Safe and logged operations**")
+                ui.TextDisplay(f"{E.BULLET}  **Advanced message management system**\n{E.BULLET}  **Supports up to 2000 messages per operation**\n{E.BULLET}  **Multiple filtering options available**\n{E.BULLET}  **Safe and logged operations**")
             )
 
         self.container.add_item(ui.Separator())
@@ -311,10 +312,10 @@ class PurgeView(ui.LayoutView):
     def setup_completion_content(self):
         self.container.clear_items()
 
-        self.container.add_item(ui.TextDisplay("# Purge Operation Completed"))
+        self.container.add_item(ui.TextDisplay(f"# {E.CLEAR} Purge Operation Completed"))
         self.container.add_item(ui.Separator())
 
-        operation_details = f"<:dot:1479361908766281812>  **Operation Type:** {self.purged_operation}\n<:dot:1479361908766281812>  **Messages Processed:** {self.purged_amount}\n<:dot:1479361908766281812>  **Channel:** {self.ctx.channel.mention}\n<:dot:1479361908766281812>  **Executed:** <t:{int(time.time())}:R>"
+        operation_details = f"{E.BULLET}  **Operation Type:** {self.purged_operation}\n{E.BULLET}  **Messages Processed:** {self.purged_amount}\n{E.BULLET}  **Channel:** {self.ctx.channel.mention}\n{E.BULLET}  **Executed:** <t:{int(time.time())}:R>"
 
         if self.bot.user.avatar:
             self.container.add_item(
@@ -394,7 +395,7 @@ class Message (commands .Cog ):
   async def clear (self ,ctx ,choice :Union [discord .Member ,int ]=None ,amount :int =None ):
         if choice is None:
             loading_container = ui.Container(
-                ui.TextDisplay("<a:Yuna_loading:1373173756113195081> Loading purge interface..."),
+                ui.TextDisplay(f"{E.LOADING} Loading purge interface..."),
                 accent_color=None
             )
             loading_view = ui.LayoutView()
@@ -541,7 +542,7 @@ class Message (commands .Cog ):
                 total_reactions +=sum (r .count for r in message .reactions )
                 await message .clear_reactions ()
 
-        await ctx .send (f"<:icon_tick:1372375089668161597> | Successfully removed {total_reactions} reactions.")
+        await ctx .send (f"{E.VERIFIED} | Successfully removed {total_reactions} reactions.")
 
   @commands .command (name ="purgebots",
   aliases =["cleanup","pb","clearbot","clearbots"],

@@ -3,6 +3,7 @@ from discord import ui
 from discord .ext import commands
 import aiosqlite
 import re
+from utils.emojis import E
 from utils .Tools import *
 
 class AutoReaction (commands .Cog ):
@@ -67,21 +68,21 @@ class AutoReaction (commands .Cog ):
     @commands .has_permissions (administrator =True )
     async def add (self ,ctx ,trigger :str ,*,emojis :str ):
         if len (trigger .split ())>1 :
-            await self.send_message(ctx, title="<:icon_cross:1372375094336425986> | Invalid Trigger", description="Triggers can only be one word.")
+            await self.send_message(ctx, title=f"{E.ERROR} | Invalid Trigger", description="Triggers can only be one word.")
             return
 
         emoji_list =re .findall (r"<a?:\w+:\d+>|[\u263a-\U0001f645]",emojis )
         if len (emoji_list )>10 :
-            await self.send_message(ctx, title="<:icon_cross:1372375094336425986> | Too Many Emojis", description="You can only set up to **10** emojis per trigger.")
+            await self.send_message(ctx, title=f"{E.ERROR} | Too Many Emojis", description="You can only set up to **10** emojis per trigger.")
             return
 
         triggers =await self .get_triggers (ctx .guild .id )
         if len (triggers )>=10 :
-            await self.send_message(ctx, title="<:icon_danger:1373170993236803688> | Trigger Limit Reached", description="You can only set up to 10 triggers for auto-reactions in this guild.")
+            await self.send_message(ctx, title=f"{E.WARN} | Trigger Limit Reached", description="You can only set up to 10 triggers for auto-reactions in this guild.")
             return
 
         if await self .trigger_exists (ctx .guild .id ,trigger ):
-            await self.send_message(ctx, title="<:icon_danger:1373170993236803688> | Trigger Exists", description=f"The trigger '{trigger}' already exists. Remove it before adding it again.")
+            await self.send_message(ctx, title=f"{E.WARN} | Trigger Exists", description=f"The trigger '{trigger}' already exists. Remove it before adding it again.")
             return
 
         async with aiosqlite .connect (self .db_path )as db :
@@ -89,7 +90,7 @@ class AutoReaction (commands .Cog ):
             (ctx .guild .id ,trigger ," ".join (emoji_list )))
             await db .commit ()
 
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597>| Trigger Added", description=f"Successfully added trigger '{trigger}' with emojis {', '.join(emoji_list)}.")
+        await self.send_message(ctx, title=f"{E.VERIFIED}| Trigger Added", description=f"Successfully added trigger '{trigger}' with emojis {', '.join(emoji_list)}.")
 
     @react .command (name ="remove",aliases =["clear","delete"],help ="Removes a trigger and its emojis from the autoreact.")
     @blacklist_check ()
@@ -100,14 +101,14 @@ class AutoReaction (commands .Cog ):
     @commands .has_permissions (administrator =True )
     async def remove (self ,ctx ,trigger :str ):
         if not await self .trigger_exists (ctx .guild .id ,trigger ):
-            await self.send_message(ctx, title="<:icon_cross:1372375094336425986> | Trigger Not Found", description=f"The trigger '{trigger}' does not exist.")
+            await self.send_message(ctx, title=f"{E.ERROR} | Trigger Not Found", description=f"The trigger '{trigger}' does not exist.")
             return
 
         async with aiosqlite .connect (self .db_path )as db :
             await db .execute ("DELETE FROM autoreact WHERE guild_id = ? AND trigger = ?",(ctx .guild .id ,trigger ))
             await db .commit ()
 
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597>| Trigger Removed", description=f"Successfully removed trigger '{trigger}'.")
+        await self.send_message(ctx, title=f"{E.VERIFIED}| Trigger Removed", description=f"Successfully removed trigger '{trigger}'.")
 
     @react .command (name ="list",aliases =["show","config"],help ="Lists all the triggers and their emojis in the autoreact module.")
     @blacklist_check ()
@@ -135,14 +136,14 @@ class AutoReaction (commands .Cog ):
     async def reset (self ,ctx ):
         triggers =await self .get_triggers (ctx .guild .id )
         if not triggers :
-            await self.send_message(ctx, title="<:icon_cross:1372375094336425986> | No Triggers Set", description="There are no auto-reaction triggers set to reset.")
+            await self.send_message(ctx, title=f"{E.ERROR} | No Triggers Set", description="There are no auto-reaction triggers set to reset.")
             return
 
         async with aiosqlite .connect (self .db_path )as db :
             await db .execute ("DELETE FROM autoreact WHERE guild_id = ?",(ctx .guild .id ,))
             await db .commit ()
 
-        await self.send_message(ctx, title="<:icon_tick:1372375089668161597>| All Triggers Reseted", description="Successfully removed all auto-reaction triggers.")
+        await self.send_message(ctx, title=f"{E.VERIFIED}| All Triggers Reseted", description="Successfully removed all auto-reaction triggers.")
 
 async def setup (bot ):
     await bot .add_cog (AutoReaction (bot ))

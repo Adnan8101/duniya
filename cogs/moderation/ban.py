@@ -1,6 +1,7 @@
 import discord
 from discord .ext import commands
 from discord import ui
+from utils.emojis import E
 from utils .Tools import *
 
 class BanSuccessContainer(ui.Container):
@@ -20,7 +21,7 @@ class BanSuccessContainer(ui.Container):
 
         self.action_row = ui.ActionRow()
         self.action_row.add_item(ui.Button(label="Unban", style=discord.ButtonStyle.success, custom_id="unban_user"))
-        self.action_row.add_item(ui.Button(emoji="<:delete:1372988987836469450>", style=discord.ButtonStyle.gray, custom_id="delete_message"))
+        self.action_row.add_item(ui.Button(emoji=E.DELETE, style=discord.ButtonStyle.gray, custom_id="delete_message"))
         self.add_item(self.action_row)
 
 class AlreadyBannedContainer(ui.Container):
@@ -33,7 +34,7 @@ class AlreadyBannedContainer(ui.Container):
 
         self.action_row = ui.ActionRow()
         self.action_row.add_item(ui.Button(label="Unban", style=discord.ButtonStyle.success, custom_id="unban_user"))
-        self.action_row.add_item(ui.Button(emoji="<:delete:1372988987836469450>", style=discord.ButtonStyle.gray, custom_id="delete_message"))
+        self.action_row.add_item(ui.Button(emoji=E.DELETE, style=discord.ButtonStyle.gray, custom_id="delete_message"))
         self.add_item(self.action_row)
 
 class UnbanModal(ui.Modal):
@@ -55,7 +56,7 @@ class UnbanModal(ui.Modal):
         reason = self.reason_input.value or "No reason provided"
 
         try:
-            await self.user.send(f"<:icon_tick:1372375089668161597> You have been Unbanned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}")
+            await self.user.send(f"{E.VERIFIED} You have been Unbanned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}")
             dm_status = "Yes"
         except (discord.Forbidden, discord.HTTPException):
             dm_status = "No"
@@ -186,7 +187,7 @@ class Ban (commands .Cog ):
                     return
 
         try :
-            await user .send (f"<:icon_danger:1373170993236803688> You have been banned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}")
+            await user .send (f"{E.WARN} You have been banned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}")
             dm_status ="Yes"
         except discord .Forbidden :
             dm_status ="No"

@@ -20,6 +20,7 @@ from typing import Optional
 import aiosqlite
 import asyncio
 import aiohttp
+from utils.emojis import E
 
 start_time =time .time ()
 
@@ -29,8 +30,8 @@ def datetime_to_seconds (thing :datetime .datetime ):
   round (time .time ())+
   (current_time -thing .replace (tzinfo =None )).total_seconds ())
 
-tick ="<:icon_tick:1372375089668161597>"
-cross ="<:icon_cross:1372375094336425986>"
+tick =E.VERIFIED
+cross =E.ERROR
 
 class UserinfoLayout(ui.LayoutView):
     def __init__(self, ctx, member):
@@ -316,7 +317,7 @@ class ServerinfoLayout(ui.LayoutView):
         self.container.add_item(ui.TextDisplay(f"**Emojis**\n{emoji_info}"))
 
         if self.guild.features:
-            features = "\n".join([f"<:icon_tick:1372375089668161597> {feature[:1].upper() + feature[1:].lower().replace('_', ' ')}" for feature in self.guild.features[:10]])
+            features = "\n".join([f"{E.VERIFIED} {feature[:1].upper() + feature[1:].lower().replace('_', ' ')}" for feature in self.guild.features[:10]])
             if len(self.guild.features) > 10:
                 features += f"\n...and {len(self.guild.features) - 10} more"
             self.container.add_item(ui.TextDisplay(f"**Server Features**\n{features}"))
@@ -498,7 +499,7 @@ class Extra (commands .Cog ):
       container.add_item(ui.TextDisplay("# ⏰ Yuna-bot Uptime"))
       container.add_item(ui.Separator())
 
-      uptime_info = f"<:icon_danger:1373170993236803688> **UTC:** {uptime_string}\n\n<:icon_ping:1373948868114513972> **Online Duration:** {uptime_duration_string}"
+      uptime_info = f"{E.CLOCK} **UTC:** {uptime_string}\n\n{E.UPTIME} **Online Duration:** {uptime_duration_string}"
 
       if ctx.author.display_avatar:
           container.add_item(
@@ -575,7 +576,7 @@ class Extra (commands .Cog ):
     perms_row = ui.ActionRow()
     perms_btn = ui.Button(
         label="Show Permissions",
-        emoji="<:admin:1373949463814738002>",
+        emoji=E.HAMMER,
         style=discord.ButtonStyle.secondary,
         custom_id="show_perms"
     )
@@ -617,7 +618,7 @@ class Extra (commands .Cog ):
     view = ui.LayoutView()
     container = ui.Container(accent_color=None)
 
-    container.add_item(ui.TextDisplay(f"# <:booste:1373949048758997034> Boosts Count Of {ctx.guild.name}"))
+    container.add_item(ui.TextDisplay(f"# {E.BOOST} Boosts Count Of {ctx.guild.name}"))
     container.add_item(ui.Separator())
     container.add_item(ui.TextDisplay(f"**Total `{ctx.guild.premium_subscription_count}` boosts**"))
 
@@ -1793,7 +1794,7 @@ class Extra (commands .Cog ):
             }
 
             overwrites.append(f"**For {target.name}**\n" +
-                "\n".join(f"  * **{perm}:** {'<:icon_tick:1372375089668161597>' if value else '<:icon_cross:1372375094336425986>' if value is False else '⛔'}"
+                "\n".join(f"  * **{perm}:** {E.VERIFIED if value else E.ERROR if value is False else '⛔'}"
                          for perm, value in permissions.items()))
 
         overwrites_view = ui.LayoutView()
@@ -1802,7 +1803,7 @@ class Extra (commands .Cog ):
             ui.Separator(),
             ui.TextDisplay("\n".join(overwrites) if overwrites else "No overwrites for this channel."),
             ui.Separator(),
-            ui.TextDisplay("<:icon_tick:1372375089668161597>= Allowed, <:icon_cross:1372375094336425986> = Denied, ⛔ = None"),
+            ui.TextDisplay(f"{E.VERIFIED}= Allowed, {E.ERROR} = Denied, ⛔ = None"),
             accent_color=None
         )
         overwrites_view.add_item(overwrites_container)
@@ -1832,7 +1833,7 @@ class Extra (commands .Cog ):
     view = discord.ui.LayoutView()
 
     ping_container = discord.ui.Container(
-        discord.ui.TextDisplay("**Pong!**"),
+        discord.ui.TextDisplay(f"{E.PING if websocket_ping < 250 else E.PING_BAD} **Pong!**"),
         discord.ui.Separator(),
         accent_color=None
     )
@@ -1840,13 +1841,13 @@ class Extra (commands .Cog ):
     if self.bot.user.avatar:
         ping_container.add_item(
             discord.ui.Section(
-                discord.ui.TextDisplay(f"**Latency Information:**\n<:dot:1479361908766281812>  **WebSocket Ping:** {websocket_ping}ms\n<:dot:1479361908766281812>  **Message Latency:** {message_latency}ms\n<:dot:1479361908766281812>  **Total Response:** {total_response}ms"),
+                discord.ui.TextDisplay(f"**Latency Information:**\n{E.BULLET}  **WebSocket Ping:** {websocket_ping}ms\n{E.BULLET}  **Message Latency:** {message_latency}ms\n{E.BULLET}  **Total Response:** {total_response}ms"),
                 accessory=discord.ui.Thumbnail(self.bot.user.avatar.url)
             )
         )
     else:
         ping_container.add_item(
-            discord.ui.TextDisplay(f"**Latency Information:**\n<:dot:1479361908766281812>  **WebSocket Ping:** {websocket_ping}ms\n<:dot:1479361908766281812>  **Message Latency:** {message_latency}ms\n<:dot:1479361908766281812>  **Total Response:** {total_response}ms")
+            discord.ui.TextDisplay(f"**Latency Information:**\n{E.BULLET}  **WebSocket Ping:** {websocket_ping}ms\n{E.BULLET}  **Message Latency:** {message_latency}ms\n{E.BULLET}  **Total Response:** {total_response}ms")
         )
 
     view.add_item(ping_container)
@@ -1858,7 +1859,7 @@ class Extra (commands .Cog ):
 
     updated_view = discord.ui.LayoutView()
     updated_ping_container = discord.ui.Container(
-        discord.ui.TextDisplay("**Pong!**"),
+        discord.ui.TextDisplay(f"{E.PING if websocket_ping < 250 else E.PING_BAD} **Pong!**"),
         discord.ui.Separator(),
         accent_color=None
     )
@@ -1866,13 +1867,13 @@ class Extra (commands .Cog ):
     if self.bot.user.avatar:
         updated_ping_container.add_item(
             discord.ui.Section(
-                discord.ui.TextDisplay(f"**Latency Information:**\n<:dot:1479361908766281812>  **WebSocket Ping:** {websocket_ping}ms\n<:dot:1479361908766281812>  **Message Latency:** {message_latency}ms\n<:dot:1479361908766281812>  **Total Response:** {total_response}ms"),
+                discord.ui.TextDisplay(f"**Latency Information:**\n{E.BULLET}  **WebSocket Ping:** {websocket_ping}ms\n{E.BULLET}  **Message Latency:** {message_latency}ms\n{E.BULLET}  **Total Response:** {total_response}ms"),
                 accessory=discord.ui.Thumbnail(self.bot.user.avatar.url)
             )
         )
     else:
         updated_ping_container.add_item(
-            discord.ui.TextDisplay(f"**Latency Information:**\n<:dot:1479361908766281812>  **WebSocket Ping:** {websocket_ping}ms\n<:dot:1479361908766281812>  **Message Latency:** {message_latency}ms\n<:dot:1479361908766281812>  **Total Response:** {total_response}ms")
+            discord.ui.TextDisplay(f"**Latency Information:**\n{E.BULLET}  **WebSocket Ping:** {websocket_ping}ms\n{E.BULLET}  **Message Latency:** {message_latency}ms\n{E.BULLET}  **Total Response:** {total_response}ms")
         )
 
     updated_view.add_item(updated_ping_container)
@@ -1981,7 +1982,7 @@ class Extra (commands .Cog ):
 
     confirm_view = ui.LayoutView()
     confirm_container = ui.Container(
-        ui.TextDisplay("# <:icon_tick:1372375089668161597> Bug Reported"),
+        ui.TextDisplay(f"# {E.VERIFIED} Bug Reported"),
         ui.Separator(),
         ui.TextDisplay("Thank you for reporting the bug. We will look into it."),
         accent_color=None

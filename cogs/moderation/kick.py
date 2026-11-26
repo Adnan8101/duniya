@@ -1,6 +1,7 @@
 import discord
 from discord .ext import commands
 from discord import ui
+from utils.emojis import E
 from utils .Tools import *
 
 class KickView (ui .View ):
@@ -21,7 +22,7 @@ class KickView (ui .View ):
             except Exception as e :
                 pass
 
-    @ui .button (style =discord .ButtonStyle .gray ,emoji ="<:delete:1372988987836469450>")
+    @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         await interaction .message .delete ()
 
@@ -82,15 +83,15 @@ class Kick (commands .Cog ):
 
         embed =discord .Embed (
         description =(
-        f"**<:user:1373171037998682214> Target User:** [{member}](https://discord.com/users/{member.id})\n"
-        f"<a:mention:1373169555849085028> **User Mention:** {member.mention}\n"
-        f"<:commands:1374327912496627843> **Reason:** {reason}\n"
-        f"<:icon_tick:1372375089668161597> **DM Sent:** {dm_status}"
+        f"**{E.MEMBERS} Target User:** [{member}](https://discord.com/users/{member.id})\n"
+        f"{E.TAG} **User Mention:** {member.mention}\n"
+        f"{E.TEXT} **Reason:** {reason}\n"
+        f"{E.VERIFIED} **DM Sent:** {dm_status}"
         ),
         color =self .color
         )
         embed .set_author (name =f"Successfully Kicked {member.name}",icon_url =member .avatar .url if member .avatar else member .default_avatar .url )
-        embed .add_field (name ="<:U_admin:1373169861915705366> Moderator:",value =ctx .author .mention ,inline =False )
+        embed .add_field (name =f"{E.HAMMER} Moderator:",value =ctx .author .mention ,inline =False )
         embed .set_footer (text =f"Requested by {ctx.author}",icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed .timestamp =discord .utils .utcnow ()
 

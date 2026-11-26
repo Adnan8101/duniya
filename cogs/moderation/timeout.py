@@ -3,6 +3,7 @@ from discord .ext import commands
 from discord import ui
 from datetime import timedelta
 import re
+from utils.emojis import E
 from utils .Tools import *
 
 class TimeoutView (ui .View ):
@@ -30,7 +31,7 @@ class TimeoutView (ui .View ):
         modal =ReasonModal (user =self .user ,author =self .author ,view =self )
         await interaction .response .send_modal (modal )
 
-    @ui .button (style =discord .ButtonStyle .gray ,emoji ="<:delete:1372988987836469450>")
+    @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         await interaction .message .delete ()
 
@@ -61,7 +62,7 @@ class AlreadyTimedoutView (ui .View ):
         modal =ReasonModal (user =self .user ,author =self .author ,view =self )
         await interaction .response .send_modal (modal )
 
-    @ui .button (style =discord .ButtonStyle .gray ,emoji ="<:delete:1372988987836469450>")
+    @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         await interaction .message .delete ()
 
@@ -169,7 +170,7 @@ class Mute (commands .Cog ):
             return await ctx .send (embed =error )
 
         try :
-            await user .send (f"<:warning:1372989665115901994> You have been muted in **{ctx.guild.name}** by **{ctx.author}** for {duration_text}. Reason: {reason or 'None'}")
+            await user .send (f"{E.WARN} You have been muted in **{ctx.guild.name}** by **{ctx.author}** for {duration_text}. Reason: {reason or 'None'}")
             dm_status ="Yes"
         except discord .Forbidden :
             dm_status ="No"

@@ -1,6 +1,7 @@
 import discord
 from discord .ext import commands
 from discord import ui
+from utils.emojis import E
 
 class HideUnhideView (ui .View ):
     def __init__ (self ,channel ,author ,ctx ):
@@ -32,10 +33,10 @@ class HideUnhideView (ui .View ):
         await interaction .response .send_message (f"{self.channel.mention} has been unhidden.",ephemeral =True )
 
         embed =discord .Embed (
-        description =f"<:icon_ignore:1373173575078379590> **Channel**: {self.channel.mention}\n<:icon_tick:1372375089668161597> **Status**: Unhidden\n <:icon_danger:1373170993236803688> **Reason:** Unhide request by {self.author}",
+        description =f"{E.HASHTAG} **Channel**: {self.channel.mention}\n{E.VERIFIED} **Status**: Unhidden\n {E.TEXT} **Reason:** Unhide request by {self.author}",
         color =0x000000
         )
-        embed .add_field (name ="<:icon_bot:1358327914646732901> **Moderator:**",value =self .ctx .author .mention ,inline =False )
+        embed .add_field (name =f"{E.HAMMER} **Moderator:**",value =self .ctx .author .mention ,inline =False )
         embed .set_author (name =f"Successfully Unhidden {self.channel.name}",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
         await self .message .edit (embed =embed ,view =self )
 
@@ -44,7 +45,7 @@ class HideUnhideView (ui .View ):
                 item .disabled =True
         await self .message .edit (view =self )
 
-    @ui .button (style =discord .ButtonStyle .gray ,emoji ="<:delete:1372988987836469450>")
+    @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         await interaction .message .delete ()
 
@@ -64,7 +65,7 @@ class Hide (commands .Cog ):
         channel =channel or ctx .channel
         if not channel .permissions_for (ctx .guild .default_role ).read_messages :
             embed =discord .Embed (
-            description =f"**<:icon_ignore:1373173575078379590> Channel**: {channel.mention}\n<:icon_tick:1372375089668161597> **Status**: Already Hidden",
+            description =f"**{E.HASHTAG} Channel**: {channel.mention}\n{E.VERIFIED} **Status**: Already Hidden",
             color =self .color
             )
             embed .set_author (name =f"{channel.name} is Already Hidden",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
@@ -77,10 +78,10 @@ class Hide (commands .Cog ):
         await channel .set_permissions (ctx .guild .default_role ,read_messages =False )
 
         embed =discord .Embed (
-        description =f"<:icon_ignore:1373173575078379590> **Channel**: {channel.mention}\n<:icon_tick:1372375089668161597> **Status**: Hidden\n<:icon_danger:1373170993236803688> **Reason:** Hide request by {ctx.author}",
+        description =f"{E.HASHTAG} **Channel**: {channel.mention}\n{E.VERIFIED} **Status**: Hidden\n{E.TEXT} **Reason:** Hide request by {ctx.author}",
         color =self .color
         )
-        embed .add_field (name ="<:icon_bot:1358327914646732901> **Moderator:**",value =ctx .author .mention ,inline =False )
+        embed .add_field (name =f"{E.HAMMER} **Moderator:**",value =ctx .author .mention ,inline =False )
         embed .set_author (name =f"Successfully Hidden {channel.name}",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
         embed .set_footer (text =f"Requested by {ctx.author}",icon_url =ctx .author .display_avatar .url )
         view =HideUnhideView (channel =channel ,author =ctx .author ,ctx =ctx )

@@ -4,6 +4,7 @@ from discord.ext import commands
 import random
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
+from utils.emojis import E
 
 class GiveawaySecurity:
     @staticmethod
@@ -83,18 +84,18 @@ class GiveawaySecurity:
 class GiveawayTemplates:
     @staticmethod
     def create_giveaway_embed(prize: str, end_timestamp: int, winners_count: int, host: discord.Member, guild: discord.Guild, custom_image: Optional[str] = None, custom_thumbnail: Optional[str] = None, description: Optional[str] = None, requirements: Optional[List[str]] = None) -> discord.Embed:
-        embed = discord.Embed(title=f"<:giveaway:1376600995022639186> {prize} <:giveaway:1376600995022639186>", color=0x000000)
+        embed = discord.Embed(title=f"{E.WINNER} {prize} {E.WINNER}", color=0x000000)
         desc_parts = []
         if description:
             desc_parts.extend([f"*{description}*", ""])
         desc_parts.extend([
-            f"<:dot:1479361908766281812> **Ends:** <t:{end_timestamp}:R> (<t:{end_timestamp}:F>)",
-            f"<:dot:1479361908766281812> **Winners:** {winners_count}",
-            f"<:dot:1479361908766281812> **Hosted by:** {host.mention}",
+            f"{E.BULLET} **Ends:** <t:{end_timestamp}:R> (<t:{end_timestamp}:F>)",
+            f"{E.BULLET} **Winners:** {winners_count}",
+            f"{E.BULLET} **Hosted by:** {host.mention}",
         ])
         if requirements:
-            desc_parts.extend(["", "**Requirements:**"] + [f"<:dot:1479361908766281812> {req}" for req in requirements])
-        desc_parts.extend(["", "<a:giveaway:1375872169447788635> **React with <:giveaway:1376600995022639186> to enter!**"])
+            desc_parts.extend(["", "**Requirements:**"] + [f"{E.BULLET} {req}" for req in requirements])
+        desc_parts.extend(["", f"{E.WINNER} **React with {E.WINNER} to enter!**"])
         embed.description = "\n".join(desc_parts)
         if custom_thumbnail:
             embed.set_thumbnail(url=custom_thumbnail)
@@ -110,23 +111,23 @@ class GiveawayTemplates:
     def create_ended_embed(prize: str, winners: List[int], participants_count: int, host: discord.Member, guild: discord.Guild, message_url: str, ended_timestamp: Optional[int] = None) -> discord.Embed:
         if ended_timestamp is None:
             ended_timestamp = int(datetime.now(timezone.utc).timestamp())
-        embed = discord.Embed(title=f"<:giveaway:1376600995022639186> {prize} <:giveaway:1376600995022639186>", color=0x000000)
+        embed = discord.Embed(title=f"{E.WINNER} {prize} {E.WINNER}", color=0x000000)
         if winners:
             winner_mentions = ", ".join(f"<@{w}>" for w in winners)
             winner_label = "Winner" if len(winners) == 1 else "Winners"
             desc_parts = [
-                f"<:dot:1479361908766281812> **{winner_label}:** {winner_mentions}",
-                f"<:dot:1479361908766281812> **Hosted by:** {host.mention if host else 'Unknown'}",
-                f"<:dot:1479361908766281812> **Total Entries:** {participants_count:,}",
-                f"<:dot:1479361908766281812> **Ended:** <t:{ended_timestamp}:R>",
+                f"{E.BULLET} **{winner_label}:** {winner_mentions}",
+                f"{E.BULLET} **Hosted by:** {host.mention if host else 'Unknown'}",
+                f"{E.BULLET} **Total Entries:** {participants_count:,}",
+                f"{E.BULLET} **Ended:** <t:{ended_timestamp}:R>",
                 "",
                 "**Thank you to everyone who participated!**",
             ]
         else:
             desc_parts = [
-                "<:dot:1479361908766281812> **No valid entries received**",
-                f"<:dot:1479361908766281812> **Hosted by:** {host.mention if host else 'Unknown'}",
-                f"<:dot:1479361908766281812> **Ended:** <t:{ended_timestamp}:R>",
+                f"{E.BULLET} **No valid entries received**",
+                f"{E.BULLET} **Hosted by:** {host.mention if host else 'Unknown'}",
+                f"{E.BULLET} **Ended:** <t:{ended_timestamp}:R>",
                 "",
                 "**Not enough participants to determine a winner**",
             ]
@@ -145,8 +146,8 @@ class GiveawayTemplates:
             action_text += "s"
         content = f"**Congratulations {winner_mentions}!**"
         embed = discord.Embed(
-            title=f"<a:FallingPetals:1373169695934775387> {action_text}!",
-            description=f"You won **{prize}**!\n\n<:dot:1479361908766281812> **Hosted by:** {host.mention if host else 'Unknown'}\n<:dot:1479361908766281812> **[Jump to Giveaway]({message_url})**\n\nContact the host to claim your prize!",
+            title=f"{action_text}!",
+            description=f"You won **{prize}**!\n\n{E.BULLET} **Hosted by:** {host.mention if host else 'Unknown'}\n{E.BULLET} **[Jump to Giveaway]({message_url})**\n\nContact the host to claim your prize!",
             color=0x000000,
         )
         return content, embed

@@ -8,6 +8,7 @@ import aiosqlite
 from core import Context
 from core.Cog import Cog
 from utils.logger import logger
+from utils.emojis import E
 
 async def giveaway_button_callback(interaction: discord.Interaction, giveaway_id: int):
     async with aiosqlite.connect('db/giveaways.db') as db:
@@ -122,10 +123,10 @@ class Giveaway(Cog):
             if not entries_list:
                 container = ui.Container(accent_color=None)
                 container.add_item(ui.TextDisplay(
-                    f"<:dot:1479361908766281812> **{prize}** <:dot:1479361908766281812>\n\n"
-                    f"<:dots:1427673823884611646> **Winners:** No valid entries\n"
-                    f"<:dots:1427673823884611646> **Ended:** <t:{int(datetime.datetime.now().timestamp())}:R>\n"
-                    f"<:dots:1427673823884611646> **Hosted by:** <@{host_id}>\n\n"
+                    f"{E.BULLET} **{prize}** {E.BULLET}\n\n"
+                    f"{E.BULLET} **Winners:** No valid entries\n"
+                    f"{E.BULLET} **Ended:** <t:{int(datetime.datetime.now().timestamp())}:R>\n"
+                    f"{E.BULLET} **Hosted by:** <@{host_id}>\n\n"
                     f"**Giveaway Ended!**"
                 ))
 
@@ -145,10 +146,10 @@ class Giveaway(Cog):
 
             container = ui.Container(accent_color=None)
             container.add_item(ui.TextDisplay(
-                f"<:dot:1479361908766281812> **{prize}** <:dot:1479361908766281812>\n\n"
-                f"<:dots:1427673823884611646> **Winners:** {', '.join(winner_mentions)}\n"
-                f"<:dots:1427673823884611646> **Ended:** <t:{int(datetime.datetime.now().timestamp())}:R>\n"
-                f"<:dots:1427673823884611646> **Hosted by:** <@{host_id}>\n\n"
+                f"{E.BULLET} **{prize}** {E.BULLET}\n\n"
+                f"{E.BULLET} **Winners:** {', '.join(winner_mentions)}\n"
+                f"{E.BULLET} **Ended:** <t:{int(datetime.datetime.now().timestamp())}:R>\n"
+                f"{E.BULLET} **Hosted by:** <@{host_id}>\n\n"
                 f"**Giveaway Ended!**"
             ))
 
@@ -186,7 +187,7 @@ class Giveaway(Cog):
 
             channel_container = ui.Container(accent_color=None)
             channel_container.add_item(ui.TextDisplay(
-                f"Congrats! <a:giveawayyes:1427679931911110769> {', '.join(winner_links)}, you've won the **{prize}** <:heart4:1479810261300023367>, hosted by {host_link}"
+                f"Congrats! {E.WINNER} {', '.join(winner_links)}, you've won the **{prize}** {E.LIKES}, hosted by {host_link}"
             ))
 
             if giveaway_msg:
@@ -209,7 +210,7 @@ class Giveaway(Cog):
                     if user:
                         dm_container = ui.Container(accent_color=None)
                         dm_container.add_item(ui.TextDisplay(
-                            f"<a:giveawayyes:1427679931911110769> You won **{prize}** in **{guild.name}** <:heart4:1479810261300023367>"
+                            f"{E.WINNER} You won **{prize}** in **{guild.name}** {E.LIKES}"
                         ))
 
                         if giveaway_msg:
@@ -283,12 +284,12 @@ class Giveaway(Cog):
             return await ctx.reply(view=view)
 
         container = ui.Container(accent_color=None)
-        container.add_item(ui.TextDisplay(f"<:dot:1479361908766281812> **{prize}** <:dot:1479361908766281812>"))
+        container.add_item(ui.TextDisplay(f"{E.BULLET} **{prize}** {E.BULLET}"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(
-            f"<:dots:1427673823884611646> **Winners:** {winners}\n"
-            f"<:dots:1427673823884611646> **Ends:** <t:{end_time}:R>\n"
-            f"<:dots:1427673823884611646> **Hosted by:** {ctx.author.mention}\n"
+            f"{E.BULLET} **Winners:** {winners}\n"
+            f"{E.BULLET} **Ends:** <t:{end_time}:R>\n"
+            f"{E.BULLET} **Hosted by:** {ctx.author.mention}\n"
             f"Click the button below to enter!"
         ))
 
@@ -419,7 +420,7 @@ class Giveaway(Cog):
                     winner_links.append(f"<@{winner[0]}>")
 
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay(f"<:dot:1479361908766281812> **New Winners!** <:dot:1479361908766281812>"))
+            container.add_item(ui.TextDisplay(f"{E.BULLET} **New Winners!** {E.BULLET}"))
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay(
                 f"**Prize:** {giveaway[5]}\n"
@@ -438,7 +439,7 @@ class Giveaway(Cog):
                     if user and guild:
                         dm_container = ui.Container(accent_color=None)
                         dm_container.add_item(ui.TextDisplay(
-                            f"<a:giveawayyes:1427679931911110769> You won **{giveaway[5]}** in **{guild.name}** <:heart4:1479810261300023367>"
+                            f"{E.WINNER} You won **{giveaway[5]}** in **{guild.name}** {E.LIKES}"
                         ))
 
                         if target_message:

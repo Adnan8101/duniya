@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections import Counter
+from utils.emojis import E
 FONT_PATH = 'games/assets/font.ttf'
 from discord .ext import commands
 from discord import *
@@ -119,7 +120,7 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
 
   spammers =Counter (m .author .display_name for m in deleted )
   deleted =len (deleted )
-  messages =[f'<:icon_tick:1372375089668161597>| {deleted} message{" was" if deleted == 1 else "s were"} removed.']
+  messages =[f'{E.VERIFIED}| {deleted} message{" was" if deleted == 1 else "s were"} removed.']
   if deleted :
       messages .append ("")
       spammers =sorted (spammers .items (),key =lambda t :t [1 ],reverse =True )
@@ -128,7 +129,7 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   to_send ="\n".join (messages )
 
   if len (to_send )>2000 :
-      await ctx .send (f"<:icon_tick:1372375089668161597>| Successfully removed {deleted} messages.",delete_after =3 )
+      await ctx .send (f"{E.VERIFIED}| Successfully removed {deleted} messages.",delete_after =3 )
   else :
       await ctx .send (to_send ,delete_after =3 )
 
@@ -173,28 +174,28 @@ class Owner (commands .Cog ):
     @commands .is_owner ()
     async def staff_add (self ,ctx ,user :discord .User ):
         if user .id in self .staff :
-            aegis =discord .Embed (title ="<:icon_danger:1373170993236803688> Access Denied",description =f"{user} is already in the staff list.",color =0x000000 )
+            aegis =discord .Embed (title =f"{E.WARN} Access Denied",description =f"{user} is already in the staff list.",color =0x000000 )
             await ctx .reply (embed =aegis ,mention_author =False )
         else :
             self .staff .add (user .id )
             async with aiosqlite .connect (self .db_path )as db :
                 await db .execute ('INSERT OR IGNORE INTO staff (id) VALUES (?)',(user .id ,))
                 await db .commit ()
-            aegis2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",description =f"Added {user} to the staff list.",color =0x000000 )
+            aegis2 =discord .Embed (title =f"{E.VERIFIED}Success",description =f"Added {user} to the staff list.",color =0x000000 )
             await ctx .reply (embed =aegis2 ,mention_author =False )
 
     @commands .command (name ="staff_remove",aliases =["staffremove","removestaff"],help ="Removes a user from the staff list.")
     @commands .is_owner ()
     async def staff_remove (self ,ctx ,user :discord .User ):
         if user .id not in self .staff :
-            aegis =discord .Embed (title ="<:icon_danger:1373170993236803688> Access Denied",description =f"{user} is not in the staff list.",color =0x000000 )
+            aegis =discord .Embed (title =f"{E.WARN} Access Denied",description =f"{user} is not in the staff list.",color =0x000000 )
             await ctx .reply (embed =aegis ,mention_author =False )
         else :
             self .staff .remove (user .id )
             async with aiosqlite .connect (self .db_path )as db :
                 await db .execute ('DELETE FROM staff WHERE id = ?',(user .id ,))
                 await db .commit ()
-                aegis2 =discord .Embed (title ="<:icon_tick:1372375089668161597>Success",description =f"Removed {user} from the staff list.",color =0x000000 )
+                aegis2 =discord .Embed (title =f"{E.VERIFIED}Success",description =f"Removed {user} from the staff list.",color =0x000000 )
             await ctx .reply (embed =aegis2 ,mention_author =False )
 
     @commands .command (name ="staff_list",aliases =["stafflist","liststaff","staffs"],help ="Lists all staff members.")
@@ -208,7 +209,7 @@ class Owner (commands .Cog ):
                 member =await self .client .fetch_user (staff_id )
                 member_list .append (f"{member.name}#{member.discriminator} (ID: {staff_id})")
             staff_display ="\n".join (member_list )
-            aegis =discord .Embed (title ="<:icon_tick:1372375089668161597>Quantum Staffs",description =f"\n{staff_display}",color =0x000000 )
+            aegis =discord .Embed (title =f"{E.VERIFIED}Quantum Staffs",description =f"\n{staff_display}",color =0x000000 )
             await ctx .send (embed =aegis )
 
     @commands .command (name ="slist")
@@ -421,7 +422,7 @@ class Owner (commands .Cog ):
     async def dm (self ,ctx ,user :discord .User ,*,message :str ):
         try :
             await user .send (message )
-            await ctx .send (f"<:icon_tick:1372375089668161597>| Successfully Sent a DM to **{user}**")
+            await ctx .send (f"{E.VERIFIED}| Successfully Sent a DM to **{user}**")
         except discord .Forbidden :
             await ctx .send ("This user might be having DMs blocked or it's a bot account...")
 
@@ -437,9 +438,9 @@ class Owner (commands .Cog ):
         try :
             await ctx .guild .me .edit (nick =name )
             if name :
-                await ctx .send (f"<:icon_tick:1372375089668161597>| Successfully changed nickname to **{name}**")
+                await ctx .send (f"{E.VERIFIED}| Successfully changed nickname to **{name}**")
             else :
-                await ctx .send ("<:icon_tick:1372375089668161597>| Successfully removed nickname")
+                await ctx .send (f"{E.VERIFIED}| Successfully removed nickname")
         except Exception as e :
             await ctx .send (str (e ))
 
@@ -453,13 +454,13 @@ class Owner (commands .Cog ):
                 await member .ban (reason =reason )
                 embed =discord .Embed (
                 title ="Successfully Banned",
-                description =f"<:icon_tick:1372375089668161597>| **{member.name}** has been successfully banned from {ctx.guild.name} by the Bot Owner.",
+                description =f"{E.VERIFIED}| **{member.name}** has been successfully banned from {ctx.guild.name} by the Bot Owner.",
                 color =0x000000 )
                 await ctx .reply (embed =embed ,mention_author =False ,delete_after =3 )
                 await ctx .message .delete ()
             except discord .Forbidden :
                 embed =discord .Embed (
-                description =f"<:icon_danger:1373170993236803688> I do not have permission to ban **{member.name}** in this guild.",
+                description =f"{E.WARN} I do not have permission to ban **{member.name}** in this guild.",
                 color =0x000000
                 )
                 await ctx .reply (embed =embed ,mention_author =False ,delete_after =5 )
@@ -483,13 +484,13 @@ class Owner (commands .Cog ):
                 await ctx .guild .unban (user ,reason =reason )
                 embed =discord .Embed (
                 title ="Successfully Unbanned",
-                description =f"<:icon_tick:1372375089668161597>| **{user.name}** has been successfully unbanned from {ctx.guild.name} by the Bot Owner.",
+                description =f"{E.VERIFIED}| **{user.name}** has been successfully unbanned from {ctx.guild.name} by the Bot Owner.",
                 color =0x000000
                 )
                 await ctx .reply (embed =embed ,mention_author =False )
             except discord .Forbidden :
                 embed =discord .Embed (
-                description =f"<:icon_danger:1373170993236803688> I do not have permission to unban **{user.name}** in this guild.",
+                description =f"{E.WARN} I do not have permission to unban **{user.name}** in this guild.",
                 color =0x000000
                 )
                 await ctx .reply (embed =embed ,mention_author =False )
@@ -831,7 +832,7 @@ class Badges (commands .Cog ):
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
     async def badges (self ,ctx ,member :discord .Member =None ):
 
-        processing_message =await ctx .send ("<a:Yuna_loading:1372527554761855038> Loading your profile...")
+        processing_message =await ctx .send (f"{E.LOADING} Loading your profile...")
 
         member =member or ctx .author
         user_id =member .id

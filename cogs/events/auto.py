@@ -5,6 +5,7 @@ from utils .Tools import getConfig
 from utils .config import BotName ,serverLink
 from discord .ext import commands
 from discord import ui
+from utils.emojis import E
 
 class Autorole (Cog ):
     def __init__ (self ,bot :Yuna ):
@@ -21,13 +22,13 @@ class Autorole (Cog ):
                     view = ui.LayoutView()
                     container = ui.Container(accent_color=None)
 
-                    container.add_item(ui.TextDisplay(f"<:icons_saturn:1372375229753593967> **Thanks for adding {BotName}!**"))
+                    container.add_item(ui.TextDisplay(f"{E.WAVE} **Thanks for adding {BotName}!**"))
                     container.add_item(ui.Separator())
 
                     content_text = (
-                        f"<a:GC_z_icon_rightarrow:1374279174751125534> My default prefix is `{prefix}`\n"
-                        f"<a:GC_z_icon_rightarrow:1374279174751125534> Use `{prefix}help` to see a list of commands\n"
-                        f"<a:GC_z_icon_rightarrow:1374279174751125534> For detailed guides, FAQ, and information, check out our help command!"
+                        f"{E.BULLET} My default prefix is `{prefix}`\n"
+                        f"{E.BULLET} Use `{prefix}help` to see a list of commands\n"
+                        f"{E.BULLET} For detailed guides, FAQ, and information, check out our help command!"
                     )
 
                     bot_avatar_url = self.bot.user.avatar.url if self.bot.user.avatar else self.bot.user.default_avatar.url

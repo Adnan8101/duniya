@@ -15,8 +15,18 @@ from utils .config import serverLink, invite_link, website_link, support_link
 from utils .Tools import *
 from discord import ui
 from utils.logger import logger
+from utils.emojis import E
 
 color =0x000000
+
+# One icon per help category, used for both the picker and the section heading.
+CATEGORY_EMOJI = {
+    "home": E.HOME, "music": E.PLAY, "welcomer": E.GREET, "security": E.ANTINUKE,
+    "automod": E.AUTOMOD, "counting": E.INPUT, "utility": E.SETTINGS, "fun": E.STAR,
+    "giveaway": E.WINNER, "tickets": E.TICKET, "leveling": E.BOOST, "guildprofile": E.BOT,
+    "voice": E.MEET, "ignore": E.IGNORE, "stickynotes": E.TEXT, "general": E.BOOK,
+    "tracking": E.MEMBERS, "server": E.EXTRA, "roleplay": E.CHAT, "pfps": E.LIKES,
+}
 
 class HelpLayout(ui.LayoutView):
     def __init__(self, help_cog, ctx, server_prefix=None):
@@ -70,24 +80,24 @@ class HelpLayout(ui.LayoutView):
             display_prefix = f"@{self.ctx.me.display_name} "
 
         self.container.add_item(
-            ui.TextDisplay("# Help Menu")
+            ui.TextDisplay(f"# {E.BOOK} Help Menu")
         )
 
         self.container.add_item(
             ui.TextDisplay(
-                f"<:dot:1479361908766281812> **Type `{display_prefix}help` to get more info**\n"
-                f"<:dot:1479361908766281812> **Total Commands available: `{self.total_commands}`**\n"
-                f"<:dot:1479361908766281812> [Invite]({invite_link}) | [Website]({website_link}) | [Support]({support_link})"
+                f"{E.BULLET} **Type `{display_prefix}help` to get more info**\n"
+                f"{E.BULLET} **Total Commands available: `{self.total_commands}`**\n"
+                f"{E.BULLET} [Invite]({invite_link}) | [Website]({website_link}) | [Support]({support_link})"
             )
         )
 
         self.container.add_item(ui.Separator())
 
         new_content = (
-            f"<a:ButterflyWhite:1479361913812025386> Hey [{self.ctx.author.display_name}]({self.ctx.author.avatar.url if self.ctx.author.avatar else 'https://discord.com'})!\n"
+            f"{E.WAVE} Hey [{self.ctx.author.display_name}]({self.ctx.author.avatar.url if self.ctx.author.avatar else 'https://discord.com'})!\n"
             f"I'm **Yuna**, your friendly companion.\n\n"
-            f"   <:arrow:1479361920254345391> Prefix for this server: **{self.server_prefix}**\n"
-            f"   <:arrow:1479361920254345391> Pick from the menu to continue!"
+            f"   {E.BULLET} Prefix for this server: **{self.server_prefix}**\n"
+            f"   {E.BULLET} Pick from the menu to continue!"
         )
 
         self.container.add_item(ui.TextDisplay(new_content))
@@ -100,51 +110,63 @@ class HelpLayout(ui.LayoutView):
                 options=[
                     discord.SelectOption(
                         label="Home",
-                        value="home"
+                        value="home",
+                        emoji=CATEGORY_EMOJI["home"]
                     ),
                     discord.SelectOption(
                         label="Music",
-                        value="music"
+                        value="music",
+                        emoji=CATEGORY_EMOJI["music"]
                     ),
                     discord.SelectOption(
                         label="Welcomer",
-                        value="welcomer"
+                        value="welcomer",
+                        emoji=CATEGORY_EMOJI["welcomer"]
                     ),
                     discord.SelectOption(
                         label="Security",
-                        value="security"
+                        value="security",
+                        emoji=CATEGORY_EMOJI["security"]
                     ),
                     discord.SelectOption(
                         label="Automod",
-                        value="automod"
+                        value="automod",
+                        emoji=CATEGORY_EMOJI["automod"]
                     ),
                     discord.SelectOption(
                         label="Counting",
-                        value="counting"
+                        value="counting",
+                        emoji=CATEGORY_EMOJI["counting"]
                     ),
                     discord.SelectOption(
                         label="Utility",
-                        value="utility"
+                        value="utility",
+                        emoji=CATEGORY_EMOJI["utility"]
                     ),
                     discord.SelectOption(
                         label="Fun",
-                        value="fun"
+                        value="fun",
+                        emoji=CATEGORY_EMOJI["fun"]
                     ),
                     discord.SelectOption(
                         label="Giveaway",
-                        value="giveaway"
+                        value="giveaway",
+                        emoji=CATEGORY_EMOJI["giveaway"]
                     ),
                     discord.SelectOption(
                         label="Tickets",
-                        value="tickets"
+                        value="tickets",
+                        emoji=CATEGORY_EMOJI["tickets"]
                     ),
                     discord.SelectOption(
                         label="Leveling",
-                        value="leveling"
+                        value="leveling",
+                        emoji=CATEGORY_EMOJI["leveling"]
                     ),
                     discord.SelectOption(
                         label="Bot GuildProfile",
-                        value="guildprofile"
+                        value="guildprofile",
+                        emoji=CATEGORY_EMOJI["guildprofile"]
                     ),
                 ]
             )
@@ -158,40 +180,49 @@ class HelpLayout(ui.LayoutView):
                 options=[
                     discord.SelectOption(
                         label="Home",
-                        value="home"
+                        value="home",
+                        emoji=CATEGORY_EMOJI["home"]
                     ),
                     discord.SelectOption(
                         label="Voice",
-                        value="voice"
+                        value="voice",
+                        emoji=CATEGORY_EMOJI["voice"]
                     ),
                     discord.SelectOption(
                         label="Ignore",
-                        value="ignore"
+                        value="ignore",
+                        emoji=CATEGORY_EMOJI["ignore"]
                     ),
                     discord.SelectOption(
                         label="StickyNotes",
-                        value="stickynotes"
+                        value="stickynotes",
+                        emoji=CATEGORY_EMOJI["stickynotes"]
                     ),
                     discord.SelectOption(
                         label="General",
-                        value="general"
+                        value="general",
+                        emoji=CATEGORY_EMOJI["general"]
                     ),
 
                     discord.SelectOption(
                         label="Tracking",
-                        value="tracking"
+                        value="tracking",
+                        emoji=CATEGORY_EMOJI["tracking"]
                     ),
                     discord.SelectOption(
                         label="Server",
-                        value="server"
+                        value="server",
+                        emoji=CATEGORY_EMOJI["server"]
                     ),
                     discord.SelectOption(
                         label="Roleplay",
-                        value="roleplay"
+                        value="roleplay",
+                        emoji=CATEGORY_EMOJI["roleplay"]
                     ),
                     discord.SelectOption(
                         label="Profile Pictures",
-                        value="pfps"
+                        value="pfps",
+                        emoji=CATEGORY_EMOJI["pfps"]
                     ),
                 ]
             )
@@ -269,7 +300,7 @@ class HelpLayout(ui.LayoutView):
     async def show_music_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Music Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['music']} Music Commands"))
             self.container.add_item(ui.Separator())
             self.container.add_item(ui.TextDisplay(
                 "**Playback:** `play`, `search`, `pause`, `resume`, `skip`, `forceskip`, `skipto`, `previous`, `stop`, `replay`, `seek`, `forward`, `rewind`, `speed`, `volume`, `loop`, `shuffle`, `autoplay`, `filter`, `nowplaying`, `lyrics`, `grab`\n"
@@ -296,7 +327,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
 
             self.container.add_item(
-                ui.TextDisplay("# Welcome Commands")
+                ui.TextDisplay(f"# {CATEGORY_EMOJI['welcomer']} Welcome Commands")
             )
 
             self.container.add_item(ui.Separator())
@@ -336,7 +367,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
 
             self.container.add_item(
-                ui.TextDisplay("# Security Commands")
+                ui.TextDisplay(f"# {CATEGORY_EMOJI['security']} Security Commands")
             )
 
             self.container.add_item(ui.Separator())
@@ -376,7 +407,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
 
             self.container.add_item(
-                ui.TextDisplay("# Automod Commands")
+                ui.TextDisplay(f"# {CATEGORY_EMOJI['automod']} Automod Commands")
             )
 
             self.container.add_item(ui.Separator())
@@ -414,7 +445,7 @@ class HelpLayout(ui.LayoutView):
     async def show_counting_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Counting Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['counting']} Counting Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`counting config`, `counting enable`, `counting disable`, `counting channel`, `counting reset`, `counting leaderboard`, `counting global`, `counting stats`, `counting achievements`, `counting info`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -442,7 +473,7 @@ class HelpLayout(ui.LayoutView):
     async def show_utility_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Utility Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['utility']} Utility Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`botinfo`, `stats`, `invite`, `serverinfo`, `userinfo`, `roleinfo`, `boostcount`, `unbanall`, `joined-at`, `ping`, `github`, `vcinfo`, `channelinfo`, `badges`, `banner user`, `banner server`, `reminder start`, `reminder clear`, `permissions`, `timer`, `media`, `media setup`, `media remove`, `media config`, `media bypass`, `media bypass add`, `media bypass remove`, `media bypass show`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -470,7 +501,7 @@ class HelpLayout(ui.LayoutView):
     async def show_fun_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Fun Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['fun']} Fun Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`compliment`, `translate`, `howgay`, `lesbian`, `cute`, `intelligence`, `horny`, `gif`, `iplookup`, `weather`, `spank`, `8ball`, `truth`, `dare`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -498,7 +529,7 @@ class HelpLayout(ui.LayoutView):
     async def show_giveaway_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Giveaway Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['giveaway']} Giveaway Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`gstart`, `gend`, `greroll`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -526,7 +557,7 @@ class HelpLayout(ui.LayoutView):
     async def show_tickets_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Tickets Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['tickets']} Tickets Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`ticket`, `ticket setup`, `ticket reset`, `ticket close`, `ticket transcript`, `ticket add`, `ticket remove`, `ticket rename`, `ticket category-add`, `ticket category-remove`, `ticket category-list`, `ticket category-default`, `ticket panel-send`, `ticket claim`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -554,7 +585,7 @@ class HelpLayout(ui.LayoutView):
     async def show_leveling_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Leveling Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['leveling']} Leveling Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`level status`, `level channel`, `level message`, `level desc`, `level color`, `level thumbnail`, `level image`, `level clearimage`, `level xprange`, `level multiplier`, `level addreward`, `level removereward`, `level rewards`, `level setxp`, `level preview`, `level xpboost`, `level xpboost add`, `level xpboost remove`, `level xpboost list`, `level blacklist`, `level blacklist channel`, `level blacklist role`, `level unblacklist`, `level unblacklist channel`, `level unblacklist role`, `level stats`, `level leaderboard`, `level reset`, `level reset user`, `level reset all`, `level placeholders`, `level rank`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -582,7 +613,7 @@ class HelpLayout(ui.LayoutView):
     async def show_voice_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Voice Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['voice']} Voice Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`voice`, `voice kick`, `voice kickall`, `voice mute`, `voice muteall`, `voice unmute`, `voice unmuteall`, `voice deafen`, `voice deafenall`, `voice undeafen`, `voice undeafenall`, `voice move`, `voice moveall`, `voice pull`, `voice pullall`, `voice lock`, `voice unlock`, `voice private`, `voice unprivate`, `vcrole add`, `vcrole remove`, `vcrole config`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -610,7 +641,7 @@ class HelpLayout(ui.LayoutView):
     async def show_ignore_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Ignore Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['ignore']} Ignore Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`ignore`, `ignore command add`, `ignore command remove`, `ignore command show`, `ignore channel add`, `ignore channel remove`, `ignore channel show`, `ignore user add`, `ignore user remove`, `ignore user show`, `ignore bypass add`, `ignore bypass show`, `ignore bypass remove`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -638,7 +669,7 @@ class HelpLayout(ui.LayoutView):
     async def show_stickynotes_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# StickyNotes Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['stickynotes']} StickyNotes Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`sticky setup`, `sticky remove`, `sticky list`, `sticky toggle`, `sticky edit`, `sticky config`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -666,7 +697,7 @@ class HelpLayout(ui.LayoutView):
     async def show_general_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# General Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['general']} General Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`status`, `afk`, `avatar`, `banner`, `servericon`, `membercount`, `poll`, `hack`, `token`, `users`, `wizz`, `urban`, `rickroll`, `hash`, `snipe`, `editsnipe`, `list inrole`, `list emojis`, `list bots`, `list admins`, `list invoice`, `list mods`, `list early`, `list activedeveloper`, `list createpos`, `list roles`, `calc`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -694,7 +725,7 @@ class HelpLayout(ui.LayoutView):
     async def show_tracking_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Tracking Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['tracking']} Tracking Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`tracking`, `tracking enable`, `tracking disable`, `tracking status`, `tracking setup`, `tracking wipe`, `tracking export`, `tracking import`, `tracking messages`, `tracking invites`, `tracking leaderboard`, `tracking messagelb`, `tracking dailylb`, `tracking invitelb`, `tracking addmessages`, `tracking resetmessages`, `tracking addinvites`, `tracking resetinvites`, `tracking setlogchannel`, `tracking myinvites`, `tracking resetall`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -722,7 +753,7 @@ class HelpLayout(ui.LayoutView):
     async def show_server_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Server Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['server']} Server Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`setup`, `setup create <name>`, `setup delete <name>`, `setup list`, `setup girl`, `setup friend`, `setup vip`, `setup guest`, `setup config`, `setup reset`, `girl`, `friend`, `vip`, `guest`, `autorole bots add`, `autorole bots remove`, `autorole bots`, `autorole config`, `autorole humans add`, `autorole humans remove`, `autorole humans`, `autorole reset all`, `autorole reset bots`, `autorole reset humans`, `autorole`, `autoresponder`, `autoresponder create`, `autoresponder delete`, `autoresponder edit`, `autoresponder config`, `react`, `react add`, `react remove`, `react list`, `react reset`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -752,7 +783,7 @@ class HelpLayout(ui.LayoutView):
     async def show_roleplay_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
-            self.container.add_item(ui.TextDisplay("# Roleplay Commands"))
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['roleplay']} Roleplay Commands"))
             self.container.add_item(ui.Separator())
             commands_text = "`hug`, `kiss`, `cuddle`, `pat`, `slap`, `tickle`, `poke`, `wave`, `dance`, `cry`, `laugh`, `smile`, `blush`, `wink`, `thumbsup`, `clap`, `bow`, `salute`, `facepalm`, `shrug`, `sleep`, `eat`, `drink`, `run`"
             self.container.add_item(ui.TextDisplay(commands_text))
@@ -1176,28 +1207,28 @@ class HelpCommand (commands .HelpCommand ):
         button_row =ui .ActionRow (
           ui .Button (
             label ="",
-            emoji ="<:SageDoubleArrowLeft:1479361925195239584>",
+            emoji =E.FIRST,
             custom_id ="help_first",
             style =discord .ButtonStyle .secondary ,
             disabled =(page ==1 )
           ),
           ui .Button (
             label ="",
-            emoji ="<:arrow_left:1479361931880955934>",
+            emoji =E.PREV,
             custom_id ="help_back",
             style =discord .ButtonStyle .secondary ,
             disabled =(page ==1 )
           ),
           ui .Button (
             label ="",
-            emoji ="<:arrow_right:1479361937614835744>",
+            emoji =E.NEXT,
             custom_id ="help_next",
             style =discord .ButtonStyle .secondary ,
             disabled =(page ==total_pages )
           ),
           ui .Button (
             label ="",
-            emoji ="<:SageDoubleArrowRight:1479361942425567293>",
+            emoji =E.LAST,
             custom_id ="help_last",
             style =discord .ButtonStyle .secondary ,
             disabled =(page ==total_pages )
