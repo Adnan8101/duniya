@@ -41,6 +41,10 @@ class MusicEvents(commands.Cog):
         self.manager.spawn(self.manager.restore_247())
 
     @commands.Cog.listener()
+    async def on_wavelink_node_disconnected(self, payload: wavelink.NodeDisconnectedEventPayload) -> None:
+        logger.warn("MUSIC", f'Lavalink "{payload.node.identifier}" disconnected; reconnecting automatically')
+
+    @commands.Cog.listener()
     async def on_wavelink_node_closed(self, node: wavelink.Node, disconnected: list) -> None:
         logger.warn("MUSIC", f'Lavalink "{node.identifier}" closed, {len(disconnected)} player(s) disconnected')
 

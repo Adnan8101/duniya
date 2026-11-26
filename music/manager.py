@@ -186,7 +186,13 @@ class MusicManager:
 
     @staticmethod
     def nodes_available() -> bool:
-        return any(node.status is wavelink.NodeStatus.CONNECTED for node in wavelink.Pool.nodes.values())
+        nodes = wavelink.Pool.nodes
+        if any(node.status is wavelink.NodeStatus.CONNECTED for node in nodes.values()):
+            return True
+        # Explain the refusal in the logs (play/search callers then show "music server unavailable").
+        states = ", ".join(f"{ident}={node.status.name}" for ident, node in nodes.items()) or "no node registered yet"
+        logger.warn("MUSIC", f"Music request refused: no connected Lavalink node ({states})")
+        return False
 
     @staticmethod
     def player(guild: Optional[discord.Guild]) -> Optional[MusicPlayer]:
