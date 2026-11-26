@@ -126,6 +126,8 @@ class AdvancedLogger:
     def warning(self, category: str, message: str):
         print(self._format_message(LogLevel.WARNING, category, message))
 
+    warn = warning  # alias: several cogs call logger.warn(...)
+
     def error(self, category: str, message: str):
         print(self._format_message(LogLevel.ERROR, category, message), file=sys.stderr)
 
