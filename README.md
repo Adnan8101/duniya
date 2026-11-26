@@ -1,13 +1,13 @@
-# Yuna AIO Discord Bot (Components V2)
+# AIO Discord Bot (Components V2)
 
 Production-ready, modular all-in-one Discord bot built with `discord.py` (Components V2 `LayoutView` / `Container` architecture), `wavelink` (Lavalink v4), and `aiosqlite`.
 
 ## Architecture
 
 ```
-├── main.py                 # Entrypoint
-├── aerox.py                # Bot runner, lifecycle hooks, and command logging
-├── core/                   # Core framework (Yuna AutoShardedBot, Context, Cog, V2 UI builder)
+├── main.py                 # Entrypoint: bot runner, lifecycle hooks, command logging
+├── run.sh                  # Build + run 24/7 under PM2
+├── core/                   # Core framework (Bot class in core/bot.py, Context, Cog, V2 UI builder)
 ├── cogs/
 │   ├── antinuke/           # Centralized AntiNukeBase + 17 security event listeners
 │   ├── automod/            # Centralized AutomodBase + 6 automod engines
@@ -38,7 +38,19 @@ Production-ready, modular all-in-one Discord bot built with `discord.py` (Compon
    ```bash
    cp .env.example .env
    ```
-   Fill in `DISCORD_TOKEN` (or `TOKEN`) and optional Lavalink / API credentials in `.env`.
+   Fill in `.env`. The bot's name, avatar and invite link come from your Discord application automatically; nothing is branded in code.
+
+   | Key | Required | Purpose |
+   |---|---|---|
+   | `TOKEN` / `DISCORD_TOKEN` | yes | Bot token |
+   | `OWNER_IDS` | yes | Comma-separated user IDs with bot-owner access |
+   | `BOT_PREFIX` | no | Default prefix (default `&`) |
+   | `DISCORD_CLIENT_ID` | no | Invite link client ID (defaults to the bot's own ID) |
+   | `SUPPORT_LINK` | no | Support server invite, shown in help/invite/appeal messages when set |
+   | `WEBSITE_LINK` | no | Website link in the help menu (defaults to `SUPPORT_LINK`) |
+   | `LOG_CHANNEL_ID` | no | Channel for guild join/leave, no-prefix and bug-report logs |
+
+   Plus optional Lavalink / API credentials.
 
 4. **Run the bot**
    ```bash
@@ -59,7 +71,7 @@ Give any role access to specific bot commands without granting Discord permissio
 
 Only the server owner and members with Discord **Administrator** can use these commands. Modrole management itself can never be granted through a Modrole.
 
-**How it works**: `utils/modrole.py` is the engine. When a command is added to the bot (`Yuna.add_command`), its `@commands.has_permissions` / `@commands.has_guild_permissions` checks are wrapped. Members with the native permissions behave exactly as before. Members without them are checked against their Modroles. Every other check (`bot_has_permissions`, blacklist, ignore, top-check, hierarchy checks inside commands) still applies.
+**How it works**: `utils/modrole.py` is the engine. When a command is added to the bot (`Bot.add_command` in `core/bot.py`), its `@commands.has_permissions` / `@commands.has_guild_permissions` checks are wrapped. Members with the native permissions behave exactly as before. Members without them are checked against their Modroles. Every other check (`bot_has_permissions`, blacklist, ignore, top-check, hierarchy checks inside commands) still applies.
 
 - **New commands are picked up automatically.** Any command using `has_permissions` appears in `modrole edit`. Use `@modrole_exempt` (from `utils.modrole`) under the command decorator to opt a command out.
 - **Never grantable:** `antinuke`, `whitelist`/`unwhitelist`/`whitelisted`/`whitelistreset`, `extraowner`, `nightmode`, `topcheck`, `modrole` (`PROTECTED_ROOTS` in `utils/modrole.py`).

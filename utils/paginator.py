@@ -9,7 +9,7 @@ from discord import Interaction, ButtonStyle
 from utils.emojis import E
 
 if TYPE_CHECKING:
-    from core import Yuna
+    from core import Bot
 
 class Paginator(discord.ui.View):
     message: Optional[discord.Message] = None
@@ -89,7 +89,7 @@ class Paginator(discord.ui.View):
         owner_id = getattr(bot, "owner_id", None)
         if interaction.user and (interaction.user.id in owner_ids or interaction.user.id == owner_id or interaction.user.id == user.id):
             return True
-        await interaction.response.send_message("Wait bro, This is not your command! Made with love by - itsfizys & AeroX Development", ephemeral=True)
+        await interaction.response.send_message("This menu isn't for you.", ephemeral=True)
         return False
 
     async def on_timeout(self) -> None:

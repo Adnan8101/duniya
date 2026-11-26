@@ -7,11 +7,11 @@ import aiohttp
 from datetime import datetime, timezone, timedelta
 from discord .ext import commands
 from utils .Tools import get_ignore_data
-from core import Yuna ,Cog ,Context
+from core import Bot ,Cog ,Context
 from utils.logger import logger as custom_logger
 from utils.modrole import ModroleLimitReached ,ModroleAccessDenied ,format_duration
 from core.v2 import V2
-from utils.emojis import E
+from utils.emojis import E, emoji_url
 
 _error_handled =set ()
 
@@ -66,7 +66,7 @@ for handler in commands_logger .handlers :
     handler .addFilter (CheckFailureFilter ())
 
 class Errors (Cog ):
-    def __init__ (self ,client :Yuna ):
+    def __init__ (self ,client :Bot ):
         self .client =client
         self ._error_cache =set ()
         self ._processing_errors =set ()
@@ -231,7 +231,7 @@ class Errors (Cog ):
                 description =f"{ctx.author.mention} This command is already in progress. Please let it finish and try again afterward."
                 )
                 embed .set_author (name ="Command in Progress",icon_url =self .client .user .avatar .url )
-                embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+                embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
@@ -248,7 +248,7 @@ class Errors (Cog ):
                 description =f"You lack the **{fmt}** permission(s) to run the **{ctx.command.name}** command!"
                 )
                 embed .set_author (name ="Missing Permissions",icon_url =self .client .user .avatar .url )
-                embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+                embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
@@ -270,7 +270,7 @@ class Errors (Cog ):
                 description =f"I need the **{fmt}** permission(s) to run the **{ctx.command.qualified_name}** command!"
                 )
                 embed .set_author (name ="Bot Missing Permissions",icon_url =self .client .user .avatar .url )
-                embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+                embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
@@ -284,7 +284,7 @@ class Errors (Cog ):
                 description ="I don't have permission to perform this action."
                 )
                 embed .set_author (name ="Permission Error",icon_url =self .client .user .avatar .url )
-                embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+                embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
@@ -298,7 +298,7 @@ class Errors (Cog ):
                 description ="A Discord API error occurred. Please try again later."
                 )
                 embed .set_author (name ="API Error",icon_url =self .client .user .avatar .url )
-                embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+                embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
@@ -312,7 +312,7 @@ class Errors (Cog ):
                 description ="A database error occurred. Please try again later."
                 )
                 embed .set_author (name ="Database Error",icon_url =self .client .user .avatar .url )
-                embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+                embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
@@ -325,7 +325,7 @@ class Errors (Cog ):
             description ="An unexpected error occurred. Please try again later."
             )
             embed .set_author (name ="Unexpected Error",icon_url =self .client .user .avatar .url )
-            embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+            embed .set_thumbnail (url =emoji_url(E.ERROR))
             embed .set_footer (
             text =f"Requested by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
@@ -350,7 +350,7 @@ class Errors (Cog ):
         logger .error (f"Application command error: {error}",exc_info =True )
 
         embed =discord .Embed (color =0x000000 )
-        embed .set_thumbnail (url ="https://cdn.discordapp.com/emojis/1339632539354136701.png")
+        embed .set_thumbnail (url =emoji_url(E.ERROR))
 
         if isinstance (error ,commands .MissingPermissions ):
             missing =[perm .replace ("_"," ").replace ("guild","server").title ()for perm in error .missing_permissions ]

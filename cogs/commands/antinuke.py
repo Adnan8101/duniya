@@ -199,19 +199,19 @@ class Antinuke (commands .Cog ):
         setup_container.clear_items()
         setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration..."))
         await setup_message .edit (view=setup_view)
 
         await asyncio .sleep (1 )
         setup_container.clear_items()
         setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role..."))
         await setup_message .edit (view=setup_view)
 
         try :
           role =await ctx .guild .create_role (
-          name ="Yuna Unstoppable Power",
+          name =f"{self.bot.user.name} Unstoppable Power",
           color =0x0ba7ff ,
           permissions =discord .Permissions (administrator =True ),
           hoist =False ,
@@ -223,14 +223,14 @@ class Antinuke (commands .Cog ):
           setup_container.clear_items()
           setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: Insufficient permissions to create role."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role...\n{E.WARN} | Setup failed: Insufficient permissions to create role."))
           await setup_message .edit (view=setup_view)
           return
         except discord .HTTPException as e :
           setup_container.clear_items()
           setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: HTTPException: {e}\nCheck Guild **Audit Logs**."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role...\n{E.WARN} | Setup failed: HTTPException: {e}\nCheck Guild **Audit Logs**."))
           await setup_message .edit (view=setup_view)
           return
 
@@ -238,7 +238,7 @@ class Antinuke (commands .Cog ):
         setup_container.clear_items()
         setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the {self.bot.user.name} Unstoppable Power role..."))
         await setup_message .edit (view=setup_view)
         try :
           await ctx .guild .edit_role_positions (positions ={role :1 })
@@ -246,14 +246,14 @@ class Antinuke (commands .Cog ):
           setup_container.clear_items()
           setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: Insufficient permissions to move role."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the {self.bot.user.name} Unstoppable Power role...\n{E.WARN} | Setup failed: Insufficient permissions to move role."))
           await setup_message .edit (view=setup_view)
           return
         except discord .HTTPException as e :
           setup_container.clear_items()
           setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
           setup_container.add_item(ui.Separator())
-          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.WARN} | Setup failed: HTTPException: {e}."))
+          setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the {self.bot.user.name} Unstoppable Power role...\n{E.WARN} | Setup failed: HTTPException: {e}."))
           await setup_message .edit (view=setup_view)
           return
 
@@ -261,14 +261,14 @@ class Antinuke (commands .Cog ):
         setup_container.clear_items()
         setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.LOADING} | Safeguarding your changes..."))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the {self.bot.user.name} Unstoppable Power role...\n{E.LOADING} | Safeguarding your changes..."))
         await setup_message .edit (view=setup_view)
 
         await asyncio .sleep (1 )
         setup_container.clear_items()
         setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
         setup_container.add_item(ui.Separator())
-        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking Yuna-bot's role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the Yuna Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the Yuna Unstoppable Power role...\n{E.LOADING} | Safeguarding your changes...\n{E.LOADING} | Activating the Antinuke Modules for enhanced security...!!"))
+        setup_container.add_item(ui.TextDisplay(f"{E.LOADING} | Initializing Quick Setup!\n{E.LOADING} Checking my role position for optimal configuration...\n{E.LOADING} | Crafting and configuring the {self.bot.user.name} Unstoppable Power role...\n{E.LOADING} Ensuring precise placement of the {self.bot.user.name} Unstoppable Power role...\n{E.LOADING} | Safeguarding your changes...\n{E.LOADING} | Activating the Antinuke Modules for enhanced security...!!"))
         await setup_message .edit (view=setup_view)
 
         await self .db .execute ('INSERT OR REPLACE INTO antinuke (guild_id, status) VALUES (?, ?)',(guild_id ,True ))
@@ -310,7 +310,7 @@ class Antinuke (commands .Cog ):
 
         container.add_item(ui.Separator())
 
-        footer_info = "Successfully Enabled Antinuke for this server | Powered by AeroX Development"
+        footer_info = "Successfully Enabled Antinuke for this server"
         container.add_item(ui.TextDisplay(footer_info))
 
         action_row = ui.ActionRow()

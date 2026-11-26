@@ -59,8 +59,6 @@ class WhitelistLayoutView(ui.LayoutView):
         self.container.add_item(ui.Separator())
         self.container.add_item(ui.TextDisplay(f"**Executor:** {ctx.author.mention}\n**Target:** {member.mention}"))
         self.container.add_item(ui.Separator())
-        self.container.add_item(ui.TextDisplay("Developed by AeroX Development"))
-        self.container.add_item(ui.Separator())
 
         select_row = ui.ActionRow(
             ui.Select(
@@ -128,8 +126,6 @@ class WhitelistLayoutView(ui.LayoutView):
 
         self.container.add_item(ui.Separator())
         self.container.add_item(ui.TextDisplay(f"**Executor:** {self.ctx.author.mention}\n**Target:** {self.member.mention}"))
-        self.container.add_item(ui.Separator())
-        self.container.add_item(ui.TextDisplay("Developed by AeroX Development"))
 
         if not interaction.response.is_done():
             await interaction.response.edit_message(view=self)

@@ -52,7 +52,7 @@ class Unwhitelist(commands.Cog):
             embed = discord.Embed(
                 color=0x08FF00,
                 description=(
-                    f"**{ctx.guild.name} Security Settings <: Automod:1374274713865687120>\n"
+                    f"**{ctx.guild.name} Security Settings {E.ANTINUKE}\n"
                     "Ohh NO! looks like your server doesn't enabled security\n\n"
                     f"Current Status : {E.DISABLED}\n\n"
                     f"To enable use `{ctx.prefix}antinuke enable` **"

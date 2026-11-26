@@ -6,7 +6,7 @@ import asyncio
 import typing
 from typing import List
 import aiosqlite
-from utils.config import OWNER_IDS
+from utils.config import OWNER_IDS, PREFIX
 from utils import getConfig, updateConfig, setup_db
 from .Context import Context
 from colorama import Fore, Style, init
@@ -18,7 +18,7 @@ init(autoreset=True)
 
 extensions: List[str] = ["cogs"]
 
-class Yuna(commands.AutoShardedBot):
+class Bot(commands.AutoShardedBot):
     def __init__(self, *args, **kwargs):
         intents = discord.Intents.all()
         intents.presences = True
@@ -122,8 +122,8 @@ class Yuna(commands.AutoShardedBot):
                 async with db.execute("SELECT id FROM np WHERE id = ?", (message.author.id,)) as cursor:
                     row = await cursor.fetchone()
                     if row:
-                        return commands.when_mentioned_or("&", "")(self, message)
-                    return commands.when_mentioned_or("&")(self, message)
+                        return commands.when_mentioned_or(PREFIX, "")(self, message)
+                    return commands.when_mentioned_or(PREFIX)(self, message)
 
     async def on_message_edit(self, before, after):
         ctx: Context = await self.get_context(after, cls=Context)
@@ -137,4 +137,4 @@ class Yuna(commands.AutoShardedBot):
             await self.invoke(ctx)
 
     def __repr__(self):
-        return f"<YunaBot user={self.user!r} id={self.user.id if self.user else None}>"
+        return f"<Bot user={self.user!r} id={self.user.id if self.user else None}>"

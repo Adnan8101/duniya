@@ -2,12 +2,12 @@ from __future__ import annotations
 import discord
 from discord.ext import commands
 from discord import app_commands, Interaction
-from core import Cog, Yuna
+from core import Cog, Bot
 from utils.Tools import getConfig
 from cogs.commands.help import HelpLayout
 
 class HelpSlash(Cog, name="helpslash"):
-    def __init__(self, client: Yuna):
+    def __init__(self, client: Bot):
         self.bot = client
 
     @app_commands.command(name="help", description="Shows help about the bot and commands")

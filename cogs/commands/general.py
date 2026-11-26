@@ -38,6 +38,7 @@ from discord import ui
 from discord.ext import commands
 from utils.emojis import E
 from utils.Tools import*
+from utils.config import invite_link, SUPPORT_LINK
 
 lawda =[
 '8','3821','23','21','313','43','29','76','11','9',
@@ -325,7 +326,7 @@ class General(commands.Cog):
         view.add_item(container)
         await ctx .send (view=view)
 
-    @commands .command (name ="users",help ="checks total users of Yuna-bot.")
+    @commands .command (name ="users",help ="Shows the total users of the bot.")
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
@@ -584,19 +585,15 @@ class General(commands.Cog):
         action_row.add_item(ui.Button(
             label="Add to Server",
             style=discord.ButtonStyle.link,
-            url="https://discord.com/oauth2/authorize?client_id=1372468860435042344&permissions=8&integration_type=0&scope=bot+applications.commands"
+            url=invite_link(self.bot)
         ))
-        action_row.add_item(ui.Button(
-            label="Support Server",
-            style=discord.ButtonStyle.link,
-            url="https://discord.gg/meet"
-        ))
+        if SUPPORT_LINK:
+            action_row.add_item(ui.Button(
+                label="Support Server",
+                style=discord.ButtonStyle.link,
+                url=SUPPORT_LINK
+            ))
         container.add_item(action_row)
-
-        container.add_item(ui.Separator())
-
-        footer_info = f"Developed by **AeroX Development**"
-        container.add_item(ui.TextDisplay(footer_info))
 
         view.add_item(container)
         await ctx .send (view=view)

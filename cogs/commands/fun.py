@@ -7,7 +7,7 @@ import os
 from discord .ext import commands
 from random import randint
 from utils .Tools import *
-from core import Cog ,Yuna ,Context
+from core import Cog ,Bot ,Context
 from utils .config import *
 from pathlib import Path
 import json
@@ -49,12 +49,12 @@ class Fun (commands .Cog ):
   async def add_role (self ,*,role :int ,member :discord .Member ):
     if member .guild .me .guild_permissions .manage_roles :
       role =discord .Object (id =int (role ))
-      await member .add_roles (role ,reason =f"{NAME} | Role Added ")
+      await member .add_roles (role ,reason ="Role Added")
 
   async def remove_role (self ,*,role :int ,member :discord .Member ):
     if member .guild .me .guild_permissions .manage_roles :
       role =discord .Object (id =int (role ))
-      await member .remove_roles (role ,reason =f"{NAME} | Role Removed")
+      await member .remove_roles (role ,reason ="Role Removed")
 
   async def fetch_data (self ,endpoint ):
         async with aiohttp .ClientSession ()as session :
@@ -392,7 +392,7 @@ class Fun (commands .Cog ):
           f"Hosting: {hosting}"
           ))
           container.add_item(ui.Separator())
-          container.add_item(ui.TextDisplay(f'Made by AeroX Development - [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
+          container.add_item(ui.TextDisplay(f'Requested by [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
           view.add_item(container)
           await ctx.reply(view=view)
 
@@ -757,7 +757,7 @@ class Fun (commands .Cog ):
             container.add_item(ui.Separator())
             container.add_item(ui.TextDisplay(f"**🌐 Translated to {target_language}**\n{translation[:1024] + ('...' if len(translation) > 1024 else '')}"))
             container.add_item(ui.Separator())
-            container.add_item(ui.TextDisplay(f'Powered by AeroX Development • Requested by [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
+            container.add_item(ui.TextDisplay(f'Requested by [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
             view.add_item(container)
 
             await ctx.reply(view=view)

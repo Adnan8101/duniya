@@ -5,7 +5,7 @@ import aiosqlite
 import os
 from utils .Tools import *
 from typing import Union
-from utils.emojis import E
+from utils.emojis import E, emoji_url
 from utils .paginator import Paginator as aegis
 
 class BlacklistWordSource (menus .ListPageSource ):
@@ -23,7 +23,7 @@ class BlacklistWordSource (menus .ListPageSource ):
 
         embed .set_footer (
         text ='Users having Administrator can use Blacklisted Word',
-        icon_url ="https://cdn.discordapp.com/emojis/1238637578840969289.png?width=115&height=115"
+        icon_url =emoji_url(E.BLACKLIST)
         )
         return embed
 

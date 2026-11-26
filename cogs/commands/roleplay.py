@@ -8,11 +8,11 @@ import random
 from core import Context
 from utils.emojis import E
 from core .Cog import Cog
-from core .Yuna import Yuna
+from core .bot import Bot
 from utils .Tools import *
 
 class Roleplay (Cog ,name ="roleplay"):
-    def __init__ (self ,client :Yuna ):
+    def __init__ (self ,client :Bot ):
         self .client =client
 
     def help_custom (self ):
@@ -496,7 +496,7 @@ class Roleplay (Cog ,name ="roleplay"):
     async def roleplay_run (self ,interaction :discord .Interaction ):
         await self .create_action_embed_interaction (interaction ,"run")
 
-async def setup (client :Yuna ):
+async def setup (client :Bot ):
     cog =Roleplay (client )
     await client .add_cog (cog )
     client .tree .add_command (cog .roleplay_group )

@@ -4,14 +4,14 @@ from discord import app_commands ,Interaction
 from difflib import get_close_matches
 from contextlib import suppress
 from core import Context
-from core .Yuna import Yuna
+from core .bot import Bot
 from core .Cog import Cog
 from utils .Tools import getConfig
 from itertools import chain
 import json
 from utils import Paginator ,DescriptionEmbedPaginator ,FieldPagePaginator ,TextPaginator
 import asyncio
-from utils .config import serverLink, invite_link, website_link, support_link
+from utils .config import invite_link, WEBSITE_LINK, SUPPORT_LINK
 from utils .Tools import *
 from discord import ui
 from utils.logger import logger
@@ -38,7 +38,7 @@ class HelpLayout(ui.LayoutView):
 
         self.total_commands = len(set(self.ctx.bot.walk_commands()))
 
-        self.filtered_mapping = self.create_Yuna_mapping()
+        self.filtered_mapping = self.create_category_mapping()
 
         self.container = ui.Container(accent_color=None)
 
@@ -46,7 +46,7 @@ class HelpLayout(ui.LayoutView):
 
         self.add_item(self.container)
 
-    def create_Yuna_mapping(self):
+    def create_category_mapping(self):
         main_menu_classes = {
             '_general', '_voice', '_welcome', 'ticket', '__sticky'
         }
@@ -58,15 +58,23 @@ class HelpLayout(ui.LayoutView):
         }
 
         all_allowed_classes = main_menu_classes | extra_menu_classes
-        Yuna_mapping = {}
+        category_mapping = {}
 
         for cog in self.ctx.bot.cogs.values():
             if cog and hasattr(cog, '__class__'):
                 cog_class_name = cog.__class__.__name__
                 if cog_class_name in all_allowed_classes and hasattr(cog, 'help_custom'):
-                    Yuna_mapping[cog] = cog.get_commands()
+                    category_mapping[cog] = cog.get_commands()
 
-        return Yuna_mapping
+        return category_mapping
+
+    def links_line(self) -> str:
+        links = [(label, url) for label, url in (
+            ("Invite", invite_link(self.ctx.bot)), ("Website", WEBSITE_LINK), ("Support", SUPPORT_LINK),
+        ) if url]
+        if not links:
+            return ""
+        return f"\n{E.BULLET} " + " | ".join(f"[{label}]({url})" for label, url in links)
 
     def create_select_options(self, menu_type):
         return []
@@ -86,8 +94,8 @@ class HelpLayout(ui.LayoutView):
         self.container.add_item(
             ui.TextDisplay(
                 f"{E.BULLET} **Type `{display_prefix}help` to get more info**\n"
-                f"{E.BULLET} **Total Commands available: `{self.total_commands}`**\n"
-                f"{E.BULLET} [Invite]({invite_link}) | [Website]({website_link}) | [Support]({support_link})"
+                f"{E.BULLET} **Total Commands available: `{self.total_commands}`**"
+                + self.links_line()
             )
         )
 
@@ -95,7 +103,7 @@ class HelpLayout(ui.LayoutView):
 
         new_content = (
             f"{E.WAVE} Hey [{self.ctx.author.display_name}]({self.ctx.author.avatar.url if self.ctx.author.avatar else 'https://discord.com'})!\n"
-            f"I'm **Yuna**, your friendly companion.\n\n"
+            f"I'm **{self.ctx.me.name}**, your friendly companion.\n\n"
             f"   {E.BULLET} Prefix for this server: **{self.server_prefix}**\n"
             f"   {E.BULLET} Pick from the menu to continue!"
         )
@@ -1076,8 +1084,8 @@ class HelpCommand (commands .HelpCommand ):
   def command_not_found (self ,string :str )->str :
     return f"No command called `{string}` found."
 
-  def create_Yuna_mapping (self ,mapping ):
-    Yuna_mapping ={}
+  def create_category_mapping (self ,mapping ):
+    category_mapping ={}
 
     allowed_cog_classes ={
 
@@ -1093,9 +1101,9 @@ class HelpCommand (commands .HelpCommand ):
         cog_class_name =cog .__class__ .__name__
 
         if cog_class_name in allowed_cog_classes and hasattr (cog ,'help_custom'):
-          Yuna_mapping [cog ]=commands
+          category_mapping [cog ]=commands
 
-    return Yuna_mapping
+    return category_mapping
 
   async def send_bot_help (self ,mapping ):
     ctx =self .context
@@ -1307,7 +1315,7 @@ class HelpCommand (commands .HelpCommand ):
 
 class Help (Cog ,name ="help"):
 
-  def __init__ (self ,client :Yuna ):
+  def __init__ (self ,client :Bot ):
     self .bot =client
     self ._original_help_command =client .help_command
     attributes ={

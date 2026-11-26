@@ -73,7 +73,7 @@ class Symbols:
     LIGHT_VERTICAL = "│"
 
 class AdvancedLogger:
-    def __init__(self, bot_name: str = "YUNA"):
+    def __init__(self, bot_name: str = "BOT"):
         self.bot_name = bot_name
         self.use_colors = True
         self.show_timestamps = True
@@ -159,15 +159,7 @@ class AdvancedLogger:
         width = 80
         banner_lines = [
             "",
-            self._colorize("██╗   ██╗██╗   ██╗███╗   ██╗ █████╗ ", Colors.BRIGHT_MAGENTA + Colors.BOLD),
-            self._colorize("╚██╗ ██╔╝██║   ██║████╗  ██║██╔══██╗", Colors.BRIGHT_MAGENTA + Colors.BOLD),
-            self._colorize(" ╚████╔╝ ██║   ██║██╔██╗ ██║███████║", Colors.BRIGHT_CYAN + Colors.BOLD),
-            self._colorize("  ╚██╔╝  ██║   ██║██║╚██╗██║██╔══██║", Colors.BRIGHT_CYAN + Colors.BOLD),
-            self._colorize("   ██║   ╚██████╔╝██║ ╚████║██║  ██║", Colors.BRIGHT_BLUE + Colors.BOLD),
-            self._colorize("   ╚═╝    ╚═════╝ ╚═╝  ╚═══╝╚═╝  ╚═╝", Colors.BRIGHT_BLUE + Colors.BOLD),
-            "",
             self._colorize("Advanced Discord Bot Framework", Colors.BRIGHT_WHITE + Colors.DIM),
-            self._colorize("Powered by AeroX Development", Colors.BRIGHT_YELLOW),
             "",
             self._colorize("─" * 76, Colors.BRIGHT_BLACK),
             f"{self._colorize('Bot Name:', Colors.BRIGHT_CYAN)} {self._colorize(bot_name, Colors.BRIGHT_WHITE + Colors.BOLD)}",
@@ -177,7 +169,7 @@ class AdvancedLogger:
             "",
         ]
         print("\n")
-        self.box("YUNA BOT SYSTEM", banner_lines, Colors.BRIGHT_MAGENTA, width)
+        self.box("BOT SYSTEM", banner_lines, Colors.BRIGHT_MAGENTA, width)
         print()
 
     def phase_start(self, phase_name: str):
@@ -233,4 +225,4 @@ class AdvancedLogger:
         self.box("SYSTEM STATUS", ready_lines, Colors.BRIGHT_GREEN, width)
         print()
 
-logger = AdvancedLogger("YUNA")
+logger = AdvancedLogger("BOT")

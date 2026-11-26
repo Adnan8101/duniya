@@ -6,7 +6,7 @@ How it fits together
 --------------------
 * Every command gated by ``commands.has_permissions`` / ``commands.has_guild_permissions``
   is auto-registered as a grantable permission when it is added to the bot
-  (see ``Yuna.add_command``). Its native permission check is wrapped so that:
+  (see ``Bot.add_command`` in core/bot.py). Its native permission check is wrapped so that:
 
     - members who already have the Discord permissions behave exactly as before;
     - members who lack them are allowed only if one of their roles is a configured

@@ -13,14 +13,14 @@ from discord .ext .commands import BucketType ,cooldown
 import requests
 from typing import *
 from utils import*
-from utils .config import BotName ,serverLink
 from utils import Paginator ,DescriptionEmbedPaginator ,FieldPagePaginator ,TextPaginator
-from core import Cog ,Yuna ,Context
+from core import Cog ,Bot ,Context
 from typing import Optional
 import aiosqlite
 import asyncio
 import aiohttp
 from utils.emojis import E
+from utils.config import log_channel as get_log_channel
 
 start_time =time .time ()
 
@@ -496,7 +496,7 @@ class Extra (commands .Cog ):
       view = ui.LayoutView()
       container = ui.Container(accent_color=None)
 
-      container.add_item(ui.TextDisplay("# ⏰ Yuna-bot Uptime"))
+      container.add_item(ui.TextDisplay(f"# ⏰ {ctx.me.name} Uptime"))
       container.add_item(ui.Separator())
 
       uptime_info = f"{E.CLOCK} **UTC:** {uptime_string}\n\n{E.UPTIME} **Online Duration:** {uptime_duration_string}"
@@ -1965,7 +1965,7 @@ class Extra (commands .Cog ):
   @ignore_check ()
   @commands .cooldown (1 ,30 ,commands .BucketType .channel )
   async def report (self ,ctx ,*,bug ):
-    channel =self .bot .get_channel (1377940648493322240 )
+    channel =get_log_channel (self .bot )
     if channel :
         report_view = ui.LayoutView()
         report_container = ui.Container(

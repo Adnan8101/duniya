@@ -12,6 +12,7 @@ from discord.ext import commands
 from utils.Tools import *
 from utils.logger import logger
 from utils.emojis import E
+from utils.config import OWNER_IDS
 
 class StatsLayout(ui.LayoutView):
     def __init__(self, stats_cog, ctx):
@@ -112,9 +113,8 @@ class StatsLayout(ui.LayoutView):
         self.container.add_item(ui.TextDisplay("# Bot Team "))
         self.container.add_item(ui.Separator())
 
-        self.container.add_item(ui.TextDisplay("Developer:\n- [itsfizys](https://discord.com/users/1124248109472550993)"))
-
-        self.container.add_item(ui.TextDisplay("Owner:\n- [hiro.null](https://discord.com/users/1417216411629260820)\n- [itsfizys](https://discord.com/users/1124248109472550993)"))
+        owners = "\n".join(f"- <@{owner_id}>" for owner_id in OWNER_IDS) or "- Not configured (set OWNER_IDS in .env)"
+        self.container.add_item(ui.TextDisplay(f"Owners:\n{owners}"))
 
         self.container.add_item(ui.Separator())
         self.container.add_item(self.select_menu)
@@ -151,7 +151,7 @@ class Stats(commands.Cog):
     @commands.cooldown(1, 7, commands.BucketType.user)
     async def stats(self, ctx):
         loading_container = ui.Container(
-            ui.TextDisplay(f"{E.LOADING} Loading Yuna's information..."),
+            ui.TextDisplay(f"{E.LOADING} Loading {ctx.me.name}'s information..."),
             accent_color=None
         )
         loading_view = ui.LayoutView()

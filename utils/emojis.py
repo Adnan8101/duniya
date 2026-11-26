@@ -6,7 +6,9 @@ The bot must be in the server that owns these emojis, otherwise Discord shows
 them as plain ``:name:`` text.
 """
 
-__all__ = ("E",)
+import re
+
+__all__ = ("E", "emoji_url")
 
 
 class E:
@@ -90,3 +92,11 @@ class E:
     NEXT = "▶️"
     LAST = "⏭️"
     BULLET = "•"
+
+
+def emoji_url(emoji: str) -> str:
+    """Image URL for a custom emoji from the registry, e.g. for thumbnails and author icons."""
+    match = re.fullmatch(r"<(a?):\w+:(\d+)>", emoji)
+    if not match:
+        raise ValueError(f"Not a custom emoji: {emoji!r}")
+    return f"https://cdn.discordapp.com/emojis/{match.group(2)}.{'gif' if match.group(1) else 'png'}"

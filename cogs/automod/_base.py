@@ -2,7 +2,7 @@ import discord
 from discord.ext import commands
 import aiosqlite
 from datetime import timedelta
-from utils.emojis import E
+from utils.emojis import E, emoji_url
 
 class AutomodBase(commands.Cog):
     feature_name: str = ""
@@ -97,7 +97,7 @@ class AutomodBase(commands.Cog):
 
             simple_embed = discord.Embed(title="Automod", color=0x000000)
             simple_embed.description = f"{E.VERIFIED} | {user.mention} has been successfully **{', '.join(action_taken)}** for **{action_label or self.action_label}.**"
-            simple_embed.set_thumbnail(url="https://cdn.discordapp.com/emojis/1294125691587006525.png")
+            simple_embed.set_thumbnail(url=emoji_url(E.AUTOMOD))
             simple_embed.set_footer(text='Use the "automod logging" command to get automod logs if it is not enabled.', icon_url=self.bot.user.display_avatar.url)
             await channel.send(embed=simple_embed, delete_after=30)
 

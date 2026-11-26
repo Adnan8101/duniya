@@ -36,7 +36,7 @@ class TextPaginator(menus.ListPageSource):
     async def format_page(self, menu, content):
         maximum = self.get_max_pages()
         if maximum > 1:
-            return f"{content} Yuna • Page {menu.current_page + 1}/{maximum}"
+            return f"{content} Page {menu.current_page + 1}/{maximum}"
         return content
 
 class DescriptionEmbedPaginator(menus.ListPageSource):

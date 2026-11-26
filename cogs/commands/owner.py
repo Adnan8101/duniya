@@ -1,6 +1,6 @@
 from __future__ import annotations
 from collections import Counter
-from utils.emojis import E
+from utils.emojis import E, emoji_url
 FONT_PATH = 'games/assets/font.ttf'
 from discord .ext import commands
 from discord import *
@@ -15,7 +15,7 @@ from typing import Optional
 from utils import Paginator ,DescriptionEmbedPaginator ,FieldPagePaginator ,TextPaginator
 from utils .Tools import *
 from utils .config import OWNER_IDS
-from core import Cog ,Yuna ,Context
+from core import Cog ,Bot ,Context
 import sqlite3
 import os
 import requests
@@ -27,14 +27,14 @@ from discord .ui import Button ,View
 from db.adminlock_db import adminlock_db
 
 BADGE_URLS ={
-"owner":"https://cdn.discordapp.com/emojis/1325091522122874951.png",
-"staff":"https://cdn.discordapp.com/emojis/1336349672314503278.png",
-"partner":"https://cdn.discordapp.com/emojis/1336349798886015018.png",
-"sponsor":"https://cdn.discordapp.com/emojis/1336350236964290633.png",
-"friend":"https://cdn.discordapp.com/emojis/1336350516828966954.png",
-"early":"https://cdn.discordapp.com/emojis/1336349946885967975.png",
-"vip":"https://cdn.discordapp.com/emojis/1336350353712484446.png",
-"bug":"https://cdn.discordapp.com/emojis/1337296108858380298.png"
+"owner":emoji_url(E.DIAMOND),
+"staff":emoji_url(E.HAMMER),
+"partner":emoji_url(E.CLAIM),
+"sponsor":emoji_url(E.BOOST),
+"friend":emoji_url(E.LIKES),
+"early":emoji_url(E.STAR),
+"vip":emoji_url(E.WINNER),
+"bug":emoji_url(E.CODE)
 }
 
 BADGE_NAMES ={
@@ -223,7 +223,7 @@ class Owner (commands .Cog ):
         paginator =Paginator (source =DescriptionEmbedPaginator (
         entries =entries ,
         description ="",
-        title =f"Guild List of Yuna-bot [{len(self.client.guilds)}]",
+        title =f"Guild List of {self.client.user.name} [{len(self.client.guilds)}]",
         color =0x000000 ,
         per_page =10 ),
         ctx =ctx )
@@ -285,7 +285,7 @@ class Owner (commands .Cog ):
     @commands .command (name ="S.reboot",help ="Restarts the client.")
     @commands .is_owner ()
     async def _restart (self ,ctx :Context ):
-        await ctx .reply ("Rebooting Yuna...")
+        await ctx .reply (f"Rebooting {ctx.me.name}...")
         restart_program ()
 
     @commands .command (name ="sync",help ="Syncs all database.")
@@ -318,13 +318,13 @@ class Owner (commands .Cog ):
             return
 
         embed =discord .Embed (
-        title ="🌸 Yuna Update Time 🌸",
+        title =f"🌸 {self.client.user.name} Update 🌸",
         description =message ,
         color =0x00d4ff ,
         timestamp =discord .utils .utcnow ()
         )
         embed .set_author (
-        name ="AeroX Development Team",
+        name =f"{self.client.user.name} Team",
         icon_url =self .client .user .avatar .url if self .client .user .avatar else self .client .user .default_avatar .url
         )
         embed .set_footer (
@@ -410,7 +410,7 @@ class Owner (commands .Cog ):
         ]
         paginator =Paginator (source =DescriptionEmbedPaginator (
         entries =entries ,
-        title =f"Yuna Owners [{len(nplist)}]",
+        title =f"{self.client.user.name} Owners [{len(nplist)}]",
         description ="",
         per_page =10 ,
         color =0x000000 ),

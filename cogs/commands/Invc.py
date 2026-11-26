@@ -106,9 +106,9 @@ class Invcrole (commands .Cog ):
                     role =member .guild .get_role (row [0 ])
 
                     if after .channel and role not in member .roles :
-                        await self .add_role_with_retry (member ,role ,reason ="Member Joined VC | Yuna Invcrole")
+                        await self .add_role_with_retry (member ,role ,reason ="Member joined VC | VC role")
                     elif not after .channel and role in member .roles :
-                        await self .remove_role_with_retry (member ,role ,reason ="Member Left VC | Yuna Invcrole")
+                        await self .remove_role_with_retry (member ,role ,reason ="Member left VC | VC role")
         except discord .Forbidden :
             print (f"Bot lacks permissions to maange role in a guild during Invc Event .")
         except Exception as e :

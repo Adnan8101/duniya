@@ -303,11 +303,6 @@ class PurgeView(ui.LayoutView):
 
         self.container.add_item(self.purge_select)
 
-        self.container.add_item(ui.Separator())
-
-        gif_gallery = ui.MediaGallery()
-        gif_gallery.add_item(media="https://cdn.discordapp.com/attachments/1414256332592254986/1427906981506715729/standard_1.gif")
-        self.container.add_item(gif_gallery)
 
     def setup_completion_content(self):
         self.container.clear_items()
@@ -347,11 +342,6 @@ class PurgeView(ui.LayoutView):
         back_row.add_item(back_btn)
         self.container.add_item(back_row)
 
-        self.container.add_item(ui.Separator())
-
-        gif_gallery = ui.MediaGallery()
-        gif_gallery.add_item(media="https://cdn.discordapp.com/attachments/1414256332592254986/1427906981506715729/standard_1.gif")
-        self.container.add_item(gif_gallery)
 
     async def select_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:

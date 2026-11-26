@@ -1,5 +1,5 @@
 from __future__ import annotations
-from core import Yuna
+from core import Bot
 from colorama import Fore ,Style ,init
 from utils.logger import logger
 import asyncio
@@ -67,55 +67,6 @@ from .events .autoreact import AutoReactListener
 from .events .stickymessage import StickyMessageListener
 from .events .music import MusicEvents
 
-try:
-    from .Yuna.main_menu.general import _general
-    from .Yuna.main_menu.voice import _voice
-    from .Yuna.main_menu.games import _games
-    from .Yuna.main_menu.welcome import _welcome
-    from .Yuna.main_menu.stickymessage import __sticky
-    from .Yuna.main_menu.ticket import ticket
-
-    from .Yuna.extra_menu.antinuke import _antinuke
-    from .Yuna.extra_menu.automod import _automod
-    from .Yuna.extra_menu.leveling import _leveling
-    from .Yuna.extra_menu.extra import _extra
-    from .Yuna.extra_menu.fun import _fun
-    from .Yuna.extra_menu.giveaway import _giveaway
-    from .Yuna.extra_menu.moderation import _moderation
-    from .Yuna.extra_menu.server import _server
-    from .Yuna.extra_menu.roleplay import RoleplayHelp
-    from .Yuna.extra_menu.verification import VerificationHelp
-    from .Yuna.extra_menu.tracking import _tracking
-    from .Yuna.extra_menu.logging import _logging
-    from .Yuna.extra_menu.counting import _counting
-    from .Yuna.extra_menu.crew import _crew
-    from .Yuna.extra_menu.ignore import _ignore
-
-    YUNA_MODULES = [
-        (_general, "_general"),
-        (_voice, "_voice"),
-        (_games, "_games"),
-        (_welcome, "_welcome"),
-        (__sticky, "__sticky"),
-        (ticket, "_ticket"),
-        (_antinuke, "_antinuke"),
-        (_automod, "_automod"),
-        (_leveling, "_leveling"),
-        (_extra, "_extra"),
-        (_fun, "_fun"),
-        (_giveaway, "_giveaway"),
-        (_moderation, "_moderation"),
-        (_server, "_server"),
-        (RoleplayHelp, "RoleplayHelp"),
-        (VerificationHelp, "VerificationHelp"),
-        (_tracking, "_tracking"),
-        (_logging, "_logging"),
-        (_counting, "_counting"),
-        (_crew, "_crew"),
-        (_ignore, "_ignore"),
-    ]
-except ModuleNotFoundError:
-    YUNA_MODULES = []
 
 from .antinuke .anti_member_update import AntiMemberUpdate
 from .antinuke .antiban import AntiBan
@@ -158,7 +109,7 @@ from .moderation .moderation import Moderation
 from .moderation .topcheck import TopCheck
 from .moderation .snipe import Snipe
 
-async def setup (bot :Yuna ):
+async def setup (bot :Bot ):
 
     cogs_to_load =[
     (Help ,"Help"),
@@ -208,7 +159,6 @@ async def setup (bot :Yuna ):
     (GuildProfile ,"GuildProfile"),
     (Modrole ,"Modrole"),
 
-    *YUNA_MODULES,
     (AutoBlacklist ,"AutoBlacklist"),
     (Guild ,"Guild"),
     (Errors ,"Errors"),

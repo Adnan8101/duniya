@@ -5,7 +5,7 @@ import discord
 from discord.ext import commands
 from core import Context
 import aiosqlite
-from utils.config import OWNER_IDS
+from utils.config import OWNER_IDS, PREFIX
 from db.adminlock_db import adminlock_db
 from utils.emojis import E
 
@@ -57,7 +57,7 @@ async def getConfig(guildID):
             row = await cursor.fetchone()
             if row:
                 return {"prefix": row[0]}
-            defaultConfig = {"prefix": "&"}
+            defaultConfig = {"prefix": PREFIX}
             await updateConfig(guildID, defaultConfig)
             return defaultConfig
 

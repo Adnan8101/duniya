@@ -1,8 +1,9 @@
 from discord.ext import commands
-from core import Yuna, Cog
+from core import Bot, Cog
 import discord
 import logging
 from utils.emojis import E
+from utils.config import log_channel as get_log_channel
 
 logging.basicConfig(
     level=logging.INFO,
@@ -11,7 +12,7 @@ logging.basicConfig(
 )
 
 class Guild(Cog):
-    def __init__(self, client: Yuna):
+    def __init__(self, client: Bot):
         self.client = client
 
     def _build_guild_embed(self, guild: discord.Guild, author_name: str, footer_text: str, with_icons: bool = True) -> discord.Embed:
@@ -58,7 +59,7 @@ class Guild(Cog):
     async def on_guild_join(self, guild: discord.Guild):
         try:
             rope = [inv for inv in await guild.invites() if inv.max_age == 0 and inv.max_uses == 0]
-            ch = self.client.get_channel(1324668336470102141)
+            ch = get_log_channel(self.client)
             if ch:
                 embed = self._build_guild_embed(guild, "Guild Joined", f"Added in {guild.name}")
                 await ch.send(f"{rope[0]}" if rope else "No Pre-Made Invite Found", embed=embed)
@@ -70,12 +71,12 @@ class Guild(Cog):
     @commands.Cog.listener(name="on_guild_remove")
     async def on_guild_remove(self, guild: discord.Guild):
         try:
-            ch = self.client.get_channel(1324668336470102141)
+            ch = get_log_channel(self.client)
             if ch:
                 embed = self._build_guild_embed(guild, "Guild Removed", guild.name, with_icons=False)
                 await ch.send(embed=embed)
         except Exception as e:
             logging.error(f"Error in on_guild_remove: {e}")
 
-async def setup(bot: Yuna):
+async def setup(bot: Bot):
     await bot.add_cog(Guild(bot))

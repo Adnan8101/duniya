@@ -5,7 +5,7 @@ import aiosqlite
 import asyncio
 import re
 import json
-from utils.emojis import E
+from utils.emojis import E, emoji_url
 
 class VariableButton (Button ):
     def __init__ (self ,author ):
@@ -468,7 +468,7 @@ class Welcomer (commands .Cog ):
 
         if not is_set_up :
             error =discord .Embed (description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",color =0x000000 )
-            error .set_author (name ="Welcome is not configured!",icon_url ="https://cdn.discordapp.com/emojis/1337343347383074868.png")
+            error .set_author (name ="Welcome is not configured!",icon_url =emoji_url(E.WARN))
             return await ctx .send (embed =error )
 
         embed =discord .Embed (
@@ -526,7 +526,7 @@ class Welcomer (commands .Cog ):
 
         if not welcome_message :
             error =discord .Embed (description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",color =0x000000 )
-            error .set_author (name ="Welcome is not configured!",icon_url ="https://cdn.discordapp.com/emojis/1337343347383074868.png")
+            error .set_author (name ="Welcome is not configured!",icon_url =emoji_url(E.WARN))
             await ctx .send (embed =error )
             return
 
@@ -610,7 +610,7 @@ class Welcomer (commands .Cog ):
 
         if row is None :
             error =discord .Embed (description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",color =0x000000 )
-            error .set_author (name ="Greet is not configured!",icon_url ="https://cdn.discordapp.com/emojis/1294218790082711553.png")
+            error .set_author (name ="Greet is not configured!",icon_url =emoji_url(E.WARN))
             await ctx .send (embed =error )
             return
 
@@ -619,7 +619,7 @@ class Welcomer (commands .Cog ):
 
         if not welcome_channel :
             error2 =discord .Embed (description =f"Welcome channel not set or invalid. Use `{ctx.prefix}welcome channel` to set one.",color =0x000000 )
-            error2 .set_author (name ="Channel not set",icon_url ="https://cdn.discordapp.com/emojis/1337343347383074868.png")
+            error2 .set_author (name ="Channel not set",icon_url =emoji_url(E.WARN))
             await ctx .send (embed =error2 )
             return
 
@@ -725,7 +725,7 @@ class Welcomer (commands .Cog ):
             description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",
             color =0x000000
             )
-            error .set_author (name ="Greet is not configured!",icon_url ="https://cdn.discordapp.com/emojis/1337343347383074868.png")
+            error .set_author (name ="Greet is not configured!",icon_url =emoji_url(E.WARN))
             await ctx .send (embed =error )
 
     @greet .command (name ="autodelete",aliases =["autodel"],help ="Sets the auto-delete duration for the welcome message.")
@@ -772,7 +772,7 @@ class Welcomer (commands .Cog ):
 
         if row is None :
             error =discord .Embed (description =f"No welcome has been set for {ctx.guild.name}! Please set a welcome first using `{ctx.prefix}welcome setup`",color =0x000000 )
-            error .set_author (name ="Greet is not configured!",icon_url ="https://cdn.discordapp.com/emojis/1337343347383074868.png")
+            error .set_author (name ="Greet is not configured!",icon_url =emoji_url(E.WARN))
             await ctx .send (embed =error )
             return
 

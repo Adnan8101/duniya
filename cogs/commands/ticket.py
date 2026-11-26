@@ -208,7 +208,7 @@ class AdvancedTicketSystem (commands .Cog ):
                                 ping_role_id INTEGER,
                                 embed_title TEXT DEFAULT '🎫 Create a Support Ticket',
                                 embed_description TEXT DEFAULT 'Need help? Click the button below to create a ticket and our support team will assist you!',
-                                embed_footer TEXT DEFAULT 'Powered by AeroX Development',
+                                embed_footer TEXT,
                                 embed_color INTEGER DEFAULT 0,
                                 embed_image TEXT,
                                 embed_thumbnail TEXT
@@ -253,12 +253,16 @@ class AdvancedTicketSystem (commands .Cog ):
                             ping_role_id INTEGER,
                             embed_title TEXT DEFAULT '🎫 Create a Support Ticket',
                             embed_description TEXT DEFAULT 'Need help? Click the button below to create a ticket and our support team will assist you!',
-                            embed_footer TEXT DEFAULT 'Powered by AeroX Development',
+                            embed_footer TEXT,
                             embed_color INTEGER DEFAULT 0,
                             embed_image TEXT,
                             embed_thumbnail TEXT
                         )
                     """)
+
+                await db .execute (
+                "UPDATE tickets SET embed_footer = NULL WHERE embed_footer IN ('Powered by AeroX Development', 'Developed By AeroX Development')"
+                )
 
                 await db .execute ("""
                     CREATE TABLE IF NOT EXISTS ticket_instances (
@@ -449,8 +453,8 @@ class AdvancedTicketSystem (commands .Cog ):
 
     def create_branded_embed (self ,title :str ,description :str =None ,color :int =0x000000 )->discord .Embed :
         embed =discord .Embed (title =title ,description =description ,color =color )
-        embed .set_author (name ="Yuna Ticket System",icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None )
-        embed .set_footer (text ="Developed By AeroX Development",icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None )
+        embed .set_author (name =f"{self.bot.user.name} Ticket System",icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None )
+        embed .set_footer (text =self .bot .user .name ,icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None )
         embed .timestamp =discord .utils .utcnow ()
         return embed
 
@@ -497,7 +501,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 )
                 embed .set_thumbnail (url =creator .display_avatar .url )
                 embed .set_footer (
-                text ="Thanks for using Yuna ❤️",
+                text =f"Thanks for using {self.bot.user.name} ❤️",
                 icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None
                 )
                 embed .timestamp =discord .utils .utcnow ()
@@ -531,7 +535,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
                 embed .set_thumbnail (url =claimer .display_avatar .url )
                 embed .set_footer (
-                text ="Thanks for using Yuna ❤️",
+                text =f"Thanks for using {self.bot.user.name} ❤️",
                 icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None
                 )
                 embed .timestamp =discord .utils .utcnow ()
@@ -563,7 +567,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 )
                 embed .set_thumbnail (url =self .bot .user .avatar .url if self .bot .user .avatar else None )
                 embed .set_footer (
-                text ="Thanks for using Yuna ❤️",
+                text =f"Thanks for using {self.bot.user.name} ❤️",
                 icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None
                 )
                 embed .timestamp =discord .utils .utcnow ()
@@ -623,7 +627,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     )
 
                 embed .set_footer (
-                text ="Thanks for using Yuna ❤️",
+                text =f"Thanks for using {self.bot.user.name} ❤️",
                 icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None
                 )
                 embed .timestamp =discord .utils .utcnow ()
@@ -1219,7 +1223,7 @@ class AdvancedTicketSystem (commands .Cog ):
             if guild and guild .icon :
                 embed .set_thumbnail (url =guild .icon .url )
 
-            embed .set_footer (text ="Thanks for using Yuna ❤️")
+            embed .set_footer (text =f"Thanks for using {self.bot.user.name} ❤️")
 
             view =RatingSelectView (ticket_info ,transcript )
             view .timeout =None
@@ -1414,7 +1418,7 @@ class AdvancedTicketSystem (commands .Cog ):
             )
 
             welcome_embed .set_footer (
-            text ="Developed By AeroX Development",
+            text =self .bot .user .name ,
             icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None
             )
             welcome_embed .timestamp =created_time
@@ -1546,7 +1550,7 @@ class AdvancedTicketSystem (commands .Cog ):
             description =config [1 ]or "Need help? Click the button below to create a ticket and our support team will assist you!",
             color =config [3 ]or 0x000000
             )
-            embed .set_footer (text =config [2 ]or "Developed By AeroX Development")
+            embed .set_footer (text =config [2 ]or self .bot .user .name )
             embed .timestamp =discord .utils .utcnow ()
 
             if config [5 ]:
@@ -1705,7 +1709,7 @@ class TicketSetupView (discord .ui .View ):
                 log_channel .id if log_channel else None ,
                 "🎫 Create a Support Ticket",
                 "Need help? Click the button below to create a ticket and our support team will assist you!",
-                "Developed By AeroX Development",
+                None ,
                 0x000000 ,
                 None ,
                 None
@@ -2774,7 +2778,7 @@ class TicketAuthorInfoView (discord .ui .View ):
                 )
 
             embed .set_footer (
-            text ="Developed By AeroX Development",
+            text =interaction .client .user .name ,
             icon_url =interaction .client .user .avatar .url if interaction .client .user .avatar else None
             )
 

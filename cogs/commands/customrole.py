@@ -42,26 +42,26 @@ class Customrole (commands .Cog ):
     async def add_role (self ,*,role_id :int ,member :discord .Member ):
         if member .guild .me .guild_permissions .manage_roles :
             role =discord .Object (id =role_id )
-            await member .add_roles (role ,reason ="Yuna Customrole | Role Added")
+            await member .add_roles (role ,reason ="Custom role | Role added")
         else :
             raise discord .Forbidden ("Bot does not have permission to manage roles.")
 
     async def remove_role (self ,*,role_id :int ,member :discord .Member ):
         if member .guild .me .guild_permissions .manage_roles :
             role =discord .Object (id =role_id )
-            await member .remove_roles (role ,reason ="Yuna Customrole | Role Removed")
+            await member .remove_roles (role ,reason ="Custom role | Role removed")
         else :
             raise discord .Forbidden ("Bot does not have permission to manage roles.")
 
     async def add_role2 (self ,*,role :int ,member :discord .Member ):
         if member .guild .me .guild_permissions .manage_roles :
             role =discord .Object (id =int (role ))
-            await member .add_roles (role ,reason ="Yuna Customrole | Role Added ")
+            await member .add_roles (role ,reason ="Custom role | Role added")
 
     async def remove_role2 (self ,*,role :int ,member :discord .Member ):
         if member .guild .me .guild_permissions .manage_roles :
             role =discord .Object (id =int (role ))
-            await member .remove_roles (role ,reason ="Yuna Customrole| Role Removed")
+            await member .remove_roles (role ,reason ="Custom role | Role removed")
 
     async def handle_role_command (self ,context :Context ,member :discord .Member ,role_type :str ):
         async with aiosqlite .connect (DATABASE_PATH )as db :

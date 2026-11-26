@@ -1,14 +1,13 @@
 import discord
 from discord .utils import *
-from core import Yuna ,Cog
+from core import Bot ,Cog
 from utils .Tools import getConfig
-from utils .config import BotName ,serverLink
 from discord .ext import commands
 from discord import ui
 from utils.emojis import E
 
 class Autorole (Cog ):
-    def __init__ (self ,bot :Yuna ):
+    def __init__ (self ,bot :Bot ):
         self .bot =bot
 
     @commands .Cog .listener (name ="on_guild_join")
@@ -22,7 +21,7 @@ class Autorole (Cog ):
                     view = ui.LayoutView()
                     container = ui.Container(accent_color=None)
 
-                    container.add_item(ui.TextDisplay(f"{E.WAVE} **Thanks for adding {BotName}!**"))
+                    container.add_item(ui.TextDisplay(f"{E.WAVE} **Thanks for adding {self.bot.user.name}!**"))
                     container.add_item(ui.Separator())
 
                     content_text = (

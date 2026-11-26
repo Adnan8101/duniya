@@ -1,12 +1,19 @@
 import discord
-from core import Yuna ,Cog
+from core import Bot ,Cog
 from discord .ext import commands
 import aiosqlite
 from datetime import datetime ,timedelta
 from utils.emojis import E
+from utils.config import SUPPORT_LINK
+
+
+def appeal_text() -> str:
+    if not SUPPORT_LINK:
+        return ""
+    return f"If you believe this is a mistake, please contact our [Support Server]({SUPPORT_LINK}) with any proof if possible."
 
 class AutoBlacklist (Cog ):
-    def __init__ (self ,client :Yuna ):
+    def __init__ (self ,client :Bot ):
         self .client =client
         self .spam_cd_mapping =commands .CooldownMapping .from_cooldown (5 ,5 ,commands .BucketType .member )
         self .spam_command_mapping =commands .CooldownMapping .from_cooldown (6 ,10 ,commands .BucketType .member )
@@ -53,7 +60,7 @@ class AutoBlacklist (Cog ):
                         title =f"{E.WARN} Guild Blacklisted",
                         description =(
                         f"This guild has been blacklisted due to spamming or automation. "
-                        f"If you believe this is a mistake, please contact our [Support Server](https://discord.gg/JxCFmz9nZP) with any proof if possible."
+                        f"{appeal_text()}"
                         ),
                         color =0x000000
                         )
@@ -107,7 +114,7 @@ class AutoBlacklist (Cog ):
                 title =f"{E.WARN} Guild Blacklisted",
                 description =(
                 f"The guild has been blacklisted for excessive command usage. "
-                f"If you believe this is a mistake, please contact our [Support Server](https://discord.gg/35FqchfVZG)."
+                f"{appeal_text()}"
                 ),
                 color =0x000000
                 )
@@ -127,7 +134,7 @@ class AutoBlacklist (Cog ):
                     await self .add_to_blacklist (user_id =message .author .id )
                     embed =discord .Embed (
                     title =f"{E.WARN} User Blacklisted",
-                    description =f"**{message.author.mention} has been blacklisted for repeatedly mentioning me. If you believe this is a mistake, please contact our [Support Server](https://discord.gg/JxCFmz9nZP) with any proof if possible.**",
+                    description =f"**{message.author.mention} has been blacklisted for repeatedly mentioning me. {appeal_text()}**",
                     color =0x000000
                     )
                     await message .channel .send (embed =embed )
@@ -159,7 +166,7 @@ class AutoBlacklist (Cog ):
                 await self .add_to_blacklist (user_id =ctx .author .id )
                 embed =discord .Embed (
                 title =f"{E.WARN} User Blacklisted",
-                description =f"**{ctx.author.mention} has been blacklisted for spamming commands. If you believe this is a mistake, please contact our [Support Server](https://discord.gg/JxCFmz9nZP) with any proof if possible.**",
+                description =f"**{ctx.author.mention} has been blacklisted for spamming commands. {appeal_text()}**",
                 color =0x000000
                 )
                 await ctx .reply (embed =embed )

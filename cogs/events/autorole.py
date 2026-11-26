@@ -4,7 +4,7 @@ import aiosqlite
 import asyncio
 import json
 import re
-from core import Yuna, Cog
+from core import Bot, Cog
 
 DATABASE_PATH = "db/autorole.db"
 
@@ -27,7 +27,7 @@ def parse_role_ids(raw) -> list[int]:
     return [int(m) for m in re.findall(r"\d+", text)]
 
 class Autorole2(Cog):
-    def __init__(self, bot: Yuna):
+    def __init__(self, bot: Bot):
         self.bot = bot
         self.headers = {"Authorization": f"Bot {self.bot.http.token}"}
 
@@ -47,11 +47,11 @@ class Autorole2(Cog):
             role = member.guild.get_role(role_id)
             if role:
                 try:
-                    await member.add_roles(role, reason="Yuna Autorole")
+                    await member.add_roles(role, reason="Autorole")
                 except (discord.Forbidden, discord.HTTPException):
                     pass
                 except Exception:
                     await asyncio.sleep(1)
 
-async def setup(bot: Yuna):
+async def setup(bot: Bot):
     await bot.add_cog(Autorole2(bot))

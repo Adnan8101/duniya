@@ -6,7 +6,7 @@ from typing import Optional
 from datetime import datetime, timedelta
 from discord.ui import View, Button, Select
 from discord import ui
-from utils.config import OWNER_IDS
+from utils.config import OWNER_IDS, SUPPORT_LINK, log_channel as get_log_channel
 from utils import Paginator, DescriptionEmbedPaginator
 from utils.emojis import E
 
@@ -70,15 +70,8 @@ class TimeSelect(Select):
         expiry_text = "**Lifetime**" if selected_duration == "lifetime" else f"{expiry_time.strftime('%Y-%m-%d %H:%M:%S')} UTC"
         expiry_timestamp = "None (Permanent)" if selected_duration == "lifetime" else f"<t:{int(expiry_time.timestamp())}:f>"
 
-        guild = interaction.client.get_guild(1324668335069331477)
-        if guild:
-            member = guild.get_member(self.user.id)
-            if member:
-                role = guild.get_role(1324668335069331484)
-                if role:
-                    await member.add_roles(role, reason="No prefix added")
 
-        log_channel = interaction.client.get_channel(1324668336470102143)
+        log_channel = get_log_channel(interaction.client)
         if log_channel:
             embed = discord.Embed(
                 title="User Added to No Prefix",
@@ -86,7 +79,7 @@ class TimeSelect(Select):
                 color=0x000000
             )
             embed.set_thumbnail(url=self.user.avatar.url if self.user.avatar else self.user.default_avatar.url)
-            await log_channel.send("<@1152073459443191859>", embed=embed)
+            await log_channel.send(embed=embed)
 
         embed = discord.Embed(description=f"**Added Global No Prefix**:\n{E.BULLET} **User**: **[{self.user}](https://discord.com/users/{self.user.id})**\n{E.TAG} **User Mention**: {self.user.mention}\n{E.BULLET} **User ID**: {self.user.id}\n\n__**Additional Info**__:\n **Added By**: **[{self.author.display_name}](https://discord.com/users/{self.author.id})**\n{E.BULLET} **Expiry Time:** {expiry_text}\n{E.BULLET} **Timestamp:** {expiry_timestamp}", color=0x000000)
         embed.set_author(name="Added No Prefix", icon_url="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
@@ -166,7 +159,7 @@ class NoPrefix(commands.Cog):
                 for user_id in expired_users:
                     user = self.client.get_user(user_id)
                     if user:
-                        log_channel = self.client.get_channel(1324668336470102143)
+                        log_channel = get_log_channel(self.client)
                         if log_channel:
                             embed_log = discord.Embed(
                                 title="No Prefix Expired",
@@ -174,21 +167,13 @@ class NoPrefix(commands.Cog):
                                     f"**User**: [{user}](https://discord.com/users/{user.id})\n"
                                     f"**User Mention**: {user.mention}\n"
                                     f"**ID**: {user.id}\n\n"
-                                    f"** Removed By**: **Yuna-bot**\n"
+                                    f"**Removed By**: **{self.client.user.name}** (expired)\n"
                                 ),
                                 color=0x000000
                             )
                             embed_log.set_thumbnail(url=user.display_avatar.url if user.avatar else user.default_avatar.url)
                             embed_log.set_footer(text="No Prefix Removal Log")
-                            await log_channel.send("<@1152073459443191859>", embed=embed_log)
-                        bot = self.client
-                        guild = bot.get_guild(1324668335069331477)
-                        if guild:
-                            member = guild.get_member(user.id)
-                            if member:
-                                role = guild.get_role(1324668335069331484)
-                                if role in member.roles:
-                                    await member.remove_roles(role)
+                            await log_channel.send(embed=embed_log)
 
                         embed = discord.Embed(
                             description=f"{E.WARN} Your No Prefix status has **Expired**. You will now require the prefix to use commands.",
@@ -196,12 +181,10 @@ class NoPrefix(commands.Cog):
                         )
                         embed.set_author(name="No Prefix Expired", icon_url=user.avatar.url if user.avatar else user.default_avatar.url)
 
-                        embed.set_footer(text="Yuna-bot  - No Prefix, Join support to regain access.")
-                        support = Button(label='Support',
-                                         style=discord.ButtonStyle.link,
-                                         url='https://discord.gg/35FqchfVZG')
+                        embed.set_footer(text=f"{self.client.user.name} - No Prefix")
                         view = View()
-                        view.add_item(support)
+                        if SUPPORT_LINK:
+                            view.add_item(Button(label='Support', style=discord.ButtonStyle.link, url=SUPPORT_LINK))
 
                         try:
                             await user.send(f"{user.mention}", embed=embed, view=view)
@@ -318,15 +301,8 @@ class NoPrefix(commands.Cog):
             expiry_text = "**Lifetime**" if selected_duration == "lifetime" else f"{expiry_time.strftime('%Y-%m-%d %H:%M:%S')} UTC"
             expiry_timestamp = "None (Permanent)" if selected_duration == "lifetime" else f"<t:{int(expiry_time.timestamp())}:f>"
 
-            guild = interaction.client.get_guild(1324668335069331477)
-            if guild:
-                member = guild.get_member(user.id)
-                if member:
-                    role = guild.get_role(1324668335069331484)
-                    if role:
-                        await member.add_roles(role, reason="No prefix added")
 
-            log_channel = interaction.client.get_channel(1324668336470102143)
+            log_channel = get_log_channel(interaction.client)
             if log_channel:
                 embed = discord.Embed(
                     title="User Added to No Prefix",
@@ -334,7 +310,7 @@ class NoPrefix(commands.Cog):
                     color=0x000000
                 )
                 embed.set_thumbnail(url=user.avatar.url if user.avatar else user.default_avatar.url)
-                await log_channel.send("<@1152073459443191859>", embed=embed)
+                await log_channel.send(embed=embed)
 
             success_container = ui.Container(
                 ui.TextDisplay(f"-# {E.BOT} Added No Prefix"),
@@ -369,13 +345,6 @@ class NoPrefix(commands.Cog):
             await db.execute("DELETE FROM np WHERE id = ?", (user.id,))
             await db.commit()
 
-        guild = ctx.bot.get_guild(1324668335069331477)
-        if guild:
-            member = guild.get_member(user.id)
-            if member:
-                role = guild.get_role(1324668335069331484)
-                if role and role in member.roles:
-                    await member.remove_roles(role)
 
         success_container = ui.Container(
             ui.TextDisplay(f"-# {E.BOT} Removed No Prefix"),
@@ -387,7 +356,7 @@ class NoPrefix(commands.Cog):
 
         await ctx.reply(view=success_view)
 
-        log_channel = ctx.bot.get_channel(1299513624477306974)
+        log_channel = get_log_channel(ctx.bot)
         if log_channel:
             embed_log = discord.Embed(
                 title="No Prefix Removed",
@@ -395,13 +364,13 @@ class NoPrefix(commands.Cog):
                     f"**{E.MEMBERS} User**: [{user}](https://discord.com/users/{user.id})\n"
                     f"**{E.TAG} User Mention**: {user.mention}\n"
                     f"**{E.BOT} ID**: {user.id}\n\n"
-                    f"**Removed By**: **[Yuna-bot]**\n"
+                    f"**Removed By**: **{ctx.author}**\n"
                 ),
                 color=0x000000
             )
             embed_log.set_thumbnail(url=user.display_avatar.url if user.avatar else user.default_avatar.url)
             embed_log.set_footer(text="No Prefix Removal Log")
-            await log_channel.send("<@677952614390038559>", embed=embed_log)
+            await log_channel.send(embed=embed_log)
 
     @_np.command(name="status", help="Check if a user is in the No Prefix list and show details.")
     @commands.check(is_owner_or_staff)
@@ -503,14 +472,14 @@ class NoPrefix(commands.Cog):
                         return
             if not await self.is_user_in_np(after.id):
                 await self.add_np(after, timedelta(days=60))
-                log_channel = self.client.get_channel(1302312378578243765)
+                log_channel = get_log_channel(self.client)
                 if log_channel:
                     embed = discord.Embed(
                         title="Added No prefix due to Boosting Partner Server",
                         description=f"**User**: **[{after}](https://discord.com/users/{after.id})** (ID: {after.id})\n**Server**: {after.guild.name}",
                         color=0x00FF00
                     )
-                    message = await log_channel.send("<@677952614390038559>", embed=embed)
+                    message = await log_channel.send(embed=embed)
                     try:
                         await message.publish()
                     except Exception:
@@ -526,14 +495,14 @@ class NoPrefix(commands.Cog):
                     return
         if await self.is_user_in_np(user.id):
             await self.remove_np(user)
-            log_channel = self.client.get_channel(1302312616735281286)
+            log_channel = get_log_channel(self.client)
             if log_channel:
                 embed = discord.Embed(
                     title="Removed No prefix due to Unboosting Partner Server",
                     description=f"**User**: **[{user}](https://discord.com/users/{user.id})** (ID: {user.id})\n**Server**: {user.guild.name}",
                     color=0xFF0000
                 )
-                message = await log_channel.send("<@677952614390038559>", embed=embed)
+                message = await log_channel.send(embed=embed)
                 try:
                     await message.publish()
                 except Exception:
@@ -547,7 +516,7 @@ class NoPrefix(commands.Cog):
 
         embed = discord.Embed(
             title="Congratulations you got 2 months No Prefix!",
-            description=f"You've been credited 2 months of global No Prefix for boosting our Partnered Servers. You can now use my commands without prefix. If you wish to remove it, please reach out [Support Server](https://discord.gg/35FqchfVZG).",
+            description=f"You've been credited 2 months of global No Prefix for boosting our Partnered Servers. You can now use my commands without prefix.",
             color=0x000000
         )
         try:
@@ -557,13 +526,6 @@ class NoPrefix(commands.Cog):
         except discord.HTTPException:
             pass
 
-        guild = self.client.get_guild(699587669059174461)
-        if guild:
-            member = guild.get_member(user.id)
-            if member is not None:
-                role = guild.get_role(1295883122902302771)
-                if role:
-                    await member.add_roles(role)
 
     async def remove_np(self, user):
         async with aiosqlite.connect(self.db_path) as db:
@@ -586,10 +548,3 @@ class NoPrefix(commands.Cog):
         except discord.HTTPException:
             pass
 
-        guild = self.client.get_guild(699587669059174461)
-        if guild:
-            member = guild.get_member(user.id)
-            if member is not None:
-                role = guild.get_role(1295883122902302771)
-                if role and role in member.roles:
-                    await member.remove_roles(role)

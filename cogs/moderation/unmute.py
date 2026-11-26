@@ -3,7 +3,7 @@ from discord .ext import commands
 from discord import ui
 from utils .Tools import *
 from datetime import timedelta
-from utils.emojis import E
+from utils.emojis import E, emoji_url
 
 class MuteUnmuteView (ui .View ):
     def __init__ (self ,user ,author ):
@@ -159,7 +159,7 @@ class Unmute (commands .Cog ):
         except discord .Forbidden :
             error =discord .Embed (color =self .color ,description ="I can't unmute a user with higher permissions!")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
-            error .set_author (name ="Error Unmuting User",icon_url ="https://cdn.discordapp.com/emojis/1294218790082711553.png")
+            error .set_author (name ="Error Unmuting User",icon_url =emoji_url(E.ERROR))
             return await ctx .send (embed =error )
 
         embed =discord .Embed (
