@@ -8,7 +8,14 @@ set -euo pipefail
 
 APP_NAME="${APP_NAME:-discord-bot}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VENV="$ROOT/.venv"
+# Reuse an existing virtualenv (.venv or venv); create .venv only if neither exists.
+if [ -x "$ROOT/.venv/bin/python" ]; then
+    VENV="$ROOT/.venv"
+elif [ -x "$ROOT/venv/bin/python" ]; then
+    VENV="$ROOT/venv"
+else
+    VENV="$ROOT/.venv"
+fi
 PY="$VENV/bin/python"
 
 cd "$ROOT"
@@ -39,7 +46,7 @@ fi
 "$PY" -m pip install --quiet --upgrade pip
 "$PY" -m pip install --quiet -r "$ROOT/requirements.txt"
 info "Checking code compiles"
-"$PY" -m compileall -q -x '(^|/)\.venv/' "$ROOT" >/dev/null || fail "Python syntax errors found. Fix them before deploying."
+"$PY" -m compileall -q -x '(^|/)\.?venv/' "$ROOT" >/dev/null || fail "Python syntax errors found. Fix them before deploying."
 mkdir -p "$ROOT/db" "$ROOT/logs"
 
 # ---------------------------------------------------------------- pm2
