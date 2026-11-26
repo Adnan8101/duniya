@@ -71,14 +71,14 @@ class Global(commands.Cog):
 
             res_view = ui.LayoutView()
             res_container = ui.Container(accent_color=0x57F287 if not failure else 0xFEE75C)
-            res_container.add_item(ui.TextDisplay(f"# ✅ {result_title}"))
+            res_container.add_item(ui.TextDisplay(f"# {E.VERIFIED} {result_title}"))
             res_container.add_item(ui.Separator())
             summary = (
                 f"**Target User:** {user.display_name}\n"
                 f"{extra_result_text}"
                 f"**Total Guilds:** {mutual_count}\n"
-                f"**✅ Success:** {len(success)} guilds\n"
-                f"**❌ Failed:** {len(failure)} guilds"
+                f"**{E.VERIFIED} Success:** {len(success)} guilds\n"
+                f"**{E.ERROR} Failed:** {len(failure)} guilds"
             )
             res_container.add_item(ui.TextDisplay(summary))
 

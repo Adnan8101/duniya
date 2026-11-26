@@ -107,18 +107,82 @@ class MusicManager:
         logger.info("MUSIC", f"Music emojis resolved: {kept}/{len(resolved)} Groove emojis available")
 
     async def _connect_nodes(self) -> None:
+        """
+        Keep every configured Lavalink node connected for the bot's lifetime.
+
+        wavelink's own retry loop covers drops of an established connection, but it gives up
+        for good on a wrong password (401) or wrong port/version (404), and a node that never
+        connected is not retried at all. This supervisor probes each node over HTTP first so
+        the log says exactly what is wrong, then (re)connects with backoff once it is reachable.
+        """
         if not self.settings.nodes:
-            logger.info("MUSIC", "No Lavalink node configured (set LAVALINK_URI), music playback is disabled")
+            logger.info("MUSIC", "No Lavalink node configured (set LAVALINK_NODES), music playback is disabled")
             return
         await self.bot.wait_until_ready()
-        nodes = [
-            wavelink.Node(identifier=n.identifier, uri=n.uri, password=n.password, resume_timeout=60, inactive_player_timeout=None)
-            for n in self.settings.nodes
-        ]
+        delays = {n.identifier: 5.0 for n in self.settings.nodes}
+        next_try = {n.identifier: 0.0 for n in self.settings.nodes}
+        last_problem: dict = {}
+        connecting: dict = {}
+        while not self.bot.is_closed():
+            now = time.monotonic()
+            for cfg in self.settings.nodes:
+                ident = cfg.identifier
+                node = wavelink.Pool.nodes.get(ident)
+                if node is not None and node.status in (wavelink.NodeStatus.CONNECTED, wavelink.NodeStatus.CONNECTING):
+                    delays[ident] = 5.0
+                    last_problem.pop(ident, None)
+                    continue
+                task = connecting.get(ident)
+                if task is not None and not task.done():
+                    continue
+                if now < next_try[ident]:
+                    continue
+                if node is not None:  # registered but given up on by wavelink: drop it so we can reconnect
+                    try:
+                        await node.close(eject=True)
+                    except Exception:
+                        pass
+                ok, detail = await self._probe_node(cfg)
+                if not ok:
+                    if last_problem.get(ident) != detail:
+                        logger.error("MUSIC", f'Lavalink "{ident}" ({cfg.uri}) {detail}. Retrying automatically.')
+                        last_problem[ident] = detail
+                    next_try[ident] = now + delays[ident]
+                    delays[ident] = min(delays[ident] * 2, 120.0)
+                    continue
+                logger.info("MUSIC", f'Lavalink "{ident}" ({cfg.uri}) is reachable: {detail}. Connecting...')
+                fresh = wavelink.Node(
+                    identifier=ident, uri=cfg.uri, password=cfg.password,
+                    resume_timeout=60, inactive_player_timeout=None,
+                )
+                connecting[ident] = asyncio.create_task(
+                    wavelink.Pool.connect(nodes=[fresh], client=self.bot, cache_capacity=100)
+                )
+                next_try[ident] = now + delays[ident]
+                delays[ident] = min(delays[ident] * 2, 120.0)
+            await asyncio.sleep(5)
+
+    async def _probe_node(self, cfg) -> tuple:
+        """HTTP check of a Lavalink node. Returns (reachable_and_authorised, human-readable detail)."""
+        url = f"{cfg.uri.rstrip('/')}/version"
         try:
-            await wavelink.Pool.connect(nodes=nodes, client=self.bot, cache_capacity=100)
-        except Exception as error:
-            logger.error("MUSIC", f"Lavalink connection failed: {error}")
+            async with self.session().get(
+                url, headers={"Authorization": cfg.password}, timeout=aiohttp.ClientTimeout(total=8)
+            ) as response:
+                body = (await response.text()).strip()
+                if response.status == 200:
+                    major = body.split(".", 1)[0]
+                    if major != "4":
+                        return False, f"is running Lavalink {body}, but this bot needs Lavalink v4"
+                    return True, f"Lavalink {body}"
+                if response.status == 401:
+                    return False, "rejected the password (401). LAVALINK_PASSWORD in .env must match the server's password"
+                return False, f"answered HTTP {response.status} on /version. Check the host and port point at Lavalink"
+        except asyncio.TimeoutError:
+            return False, ("did not respond within 8s. Lavalink is down, or a firewall / AWS security group "
+                           "is blocking this server's IP on that port")
+        except aiohttp.ClientError as error:
+            return False, f"is unreachable ({type(error).__name__}: {error}). Check Lavalink is running and the address/port are correct"
 
     @staticmethod
     def nodes_available() -> bool:

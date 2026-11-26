@@ -1805,7 +1805,7 @@ class Leveling (commands .Cog ):
 
             embed =discord .Embed (
             title =f"{E.VERIFIED} Thumbnail Setting Updated",
-            description =f"User thumbnails in level-up messages: **{'Enabled' if enabled else 'Disabled'}**",
+            description =f"User thumbnails in level-up messages: {E.ENABLED + ' **Enabled**' if enabled else E.DISABLED + ' **Disabled**'}",
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
             )
@@ -2282,7 +2282,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title =f"{E.VERIFIED} Leveling System Enabled",
+            title =f"{E.ENABLED} Leveling System Enabled",
             description ="The leveling system has been successfully enabled for this server!\n\n"
             "**Next Steps:**\n"
             "• Use `/level settings` to configure XP rates and messages\n"
@@ -2318,7 +2318,7 @@ class Leveling (commands .Cog ):
                 await db .commit ()
 
             embed =discord .Embed (
-            title =f"{E.ERROR} Leveling System Disabled",
+            title =f"{E.DISABLED} Leveling System Disabled",
             description ="The leveling system has been disabled for this server.\n\n"
             "**What this means:**\n"
             "• Users will no longer gain XP from messages\n"

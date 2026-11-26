@@ -378,8 +378,8 @@ class Owner (commands .Cog ):
         color =0x00ff00 if failed_count ==0 else 0xffaa00 ,
         timestamp =discord .utils .utcnow ()
         )
-        result_embed .add_field (name ="✅ Successful",value =str (success_count ),inline =True )
-        result_embed .add_field (name ="❌ Failed",value =str (failed_count ),inline =True )
+        result_embed .add_field (name =f"{E.VERIFIED} Successful",value =str (success_count ),inline =True )
+        result_embed .add_field (name =f"{E.ERROR} Failed",value =str (failed_count ),inline =True )
         result_embed .add_field (name ="📈 Total Servers",value =str (len (self .client .guilds )),inline =True )
 
         if failed_guilds and len (failed_guilds )<=10 :

@@ -14,6 +14,7 @@ import json
 from PIL import Image ,ImageDraw ,ImageOps
 import io
 from discord import ui
+from utils.emojis import E
 
 def RandomColor ():
   randcolor =discord .Color (random .randint (0x000000 ,0xFFFFFF ))
@@ -167,7 +168,7 @@ class Fun (commands .Cog ):
         if not ctx .channel .is_nsfw ():
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ This command can only be used in NSFW (age-restricted) channels."))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} This command can only be used in NSFW (age-restricted) channels."))
             view.add_item(container)
             await ctx.reply(view=view, ephemeral=True)
             return
@@ -187,7 +188,7 @@ class Fun (commands .Cog ):
                 else :
                     view = ui.LayoutView()
                     container = ui.Container(accent_color=None)
-                    container.add_item(ui.TextDisplay("❌ No images found for that search query."))
+                    container.add_item(ui.TextDisplay(f"{E.ERROR} No images found for that search query."))
                     view.add_item(container)
                     await ctx.reply(view=view)
 
@@ -306,7 +307,7 @@ class Fun (commands .Cog ):
               else :
                   view = ui.LayoutView()
                   container = ui.Container(accent_color=None)
-                  container.add_item(ui.TextDisplay("❌ No GIFs found for that search query."))
+                  container.add_item(ui.TextDisplay(f"{E.ERROR} No GIFs found for that search query."))
                   view.add_item(container)
                   await ctx.reply(view=view)
 
@@ -326,7 +327,7 @@ class Fun (commands .Cog ):
           if data ['status']=='fail':
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ Failed to retrieve data. Please check the IP address and try again."))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} Failed to retrieve data. Please check the IP address and try again."))
             view.add_item(container)
             await ctx.reply(view=view)
             return
@@ -436,7 +437,7 @@ class Fun (commands .Cog ):
               else :
                   view = ui.LayoutView()
                   container = ui.Container(accent_color=None)
-                  container.add_item(ui.TextDisplay("❌ City not found. Please enter a valid city name."))
+                  container.add_item(ui.TextDisplay(f"{E.ERROR} City not found. Please enter a valid city name."))
                   view.add_item(container)
                   await ctx.reply(view=view)
 
@@ -449,7 +450,7 @@ class Fun (commands .Cog ):
     container = ui.Container(accent_color=None)
     container.add_item(ui.TextDisplay("# Successfully Banned!"))
     container.add_item(ui.Separator())
-    container.add_item(ui.TextDisplay(f"✅ [{user.display_name}](https://discord.com/users/{user.id}) has been successfully banned"))
+    container.add_item(ui.TextDisplay(f"{E.VERIFIED} [{user.display_name}](https://discord.com/users/{user.id}) has been successfully banned"))
     container.add_item(ui.Separator())
     container.add_item(ui.TextDisplay(f'Banned By [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
     view.add_item(container)
@@ -463,7 +464,7 @@ class Fun (commands .Cog ):
       if not ctx .channel .is_nsfw ():
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ This command can only be used in NSFW (age-restricted) channels."))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} This command can only be used in NSFW (age-restricted) channels."))
             view.add_item(container)
             await ctx.reply(view=view)
             return
@@ -517,7 +518,7 @@ class Fun (commands .Cog ):
       if question is None :
           view = ui.LayoutView()
           container = ui.Container(accent_color=None)
-          container.add_item(ui.TextDisplay("❌ You need to ask a question!"))
+          container.add_item(ui.TextDisplay(f"{E.ERROR} You need to ask a question!"))
           view.add_item(container)
           await ctx.reply(view=view)
           return
@@ -565,7 +566,7 @@ class Fun (commands .Cog ):
                   else :
                       view = ui.LayoutView()
                       container = ui.Container(accent_color=None)
-                      container.add_item(ui.TextDisplay("❌ Couldn't retrieve a truth question. Please try again."))
+                      container.add_item(ui.TextDisplay(f"{E.ERROR} Couldn't retrieve a truth question. Please try again."))
                       view.add_item(container)
                       await ctx.reply(view=view)
               else :
@@ -593,7 +594,7 @@ class Fun (commands .Cog ):
                   else :
                       view = ui.LayoutView()
                       container = ui.Container(accent_color=None)
-                      container.add_item(ui.TextDisplay("❌ Couldn't retrieve a dare question. Please try again."))
+                      container.add_item(ui.TextDisplay(f"{E.ERROR} Couldn't retrieve a dare question. Please try again."))
                       view.add_item(container)
                       await ctx.reply(view=view)
               else :
@@ -618,21 +619,21 @@ class Fun (commands .Cog ):
           else :
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ No content found in the replied message."))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} No content found in the replied message."))
             view.add_item(container)
             await ctx.reply(view=view)
             return
         except :
           view = ui.LayoutView()
           container = ui.Container(accent_color=None)
-          container.add_item(ui.TextDisplay("❌ Could not fetch the replied message."))
+          container.add_item(ui.TextDisplay(f"{E.ERROR} Could not fetch the replied message."))
           view.add_item(container)
           await ctx.reply(view=view)
           return
       else :
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
-        container.add_item(ui.TextDisplay("❌ Please provide text to translate or reply to a message."))
+        container.add_item(ui.TextDisplay(f"{E.ERROR} Please provide text to translate or reply to a message."))
         view.add_item(container)
         await ctx.reply(view=view)
         return
@@ -680,14 +681,14 @@ class Fun (commands .Cog ):
                 else :
                   view = ui.LayoutView()
                   container = ui.Container(accent_color=None)
-                  container.add_item(ui.TextDisplay("❌ No content found in the replied message."))
+                  container.add_item(ui.TextDisplay(f"{E.ERROR} No content found in the replied message."))
                   view.add_item(container)
                   await ctx.reply(view=view)
                   return
               except :
                 view = ui.LayoutView()
                 container = ui.Container(accent_color=None)
-                container.add_item(ui.TextDisplay("❌ Could not fetch the replied message."))
+                container.add_item(ui.TextDisplay(f"{E.ERROR} Could not fetch the replied message."))
                 view.add_item(container)
                 await ctx.reply(view=view)
                 return
@@ -704,7 +705,7 @@ class Fun (commands .Cog ):
     if not text_to_translate or not text_to_translate .strip ():
       view = ui.LayoutView()
       container = ui.Container(accent_color=None)
-      container.add_item(ui.TextDisplay("❌ No text provided for translation."))
+      container.add_item(ui.TextDisplay(f"{E.ERROR} No text provided for translation."))
       view.add_item(container)
       await ctx.reply(view=view)
       return
@@ -726,7 +727,7 @@ class Fun (commands .Cog ):
         await processing_message .delete ()
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
-        container.add_item(ui.TextDisplay("❌ Translation service is not configured."))
+        container.add_item(ui.TextDisplay(f"{E.ERROR} Translation service is not configured."))
         view.add_item(container)
         await ctx.reply(view=view)
         return

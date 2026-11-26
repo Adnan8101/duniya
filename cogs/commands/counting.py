@@ -887,21 +887,21 @@ class Counting (commands .Cog ):
             highest_count =user_stats ['highest_count']
 
             if total_counts >=10 :
-                achievements .append ("✅ **Beginner Counter** - Counted 10 times")
+                achievements .append (f"{E.VERIFIED} **Beginner Counter** - Counted 10 times")
             if total_counts >=50 :
-                achievements .append ("✅ **Amateur Counter** - Counted 50 times")
+                achievements .append (f"{E.VERIFIED} **Amateur Counter** - Counted 50 times")
             if total_counts >=100 :
-                achievements .append ("✅ **Professional Counter** - Counted 100 times")
+                achievements .append (f"{E.VERIFIED} **Professional Counter** - Counted 100 times")
             if total_counts >=500 :
-                achievements .append ("✅ **Expert Counter** - Counted 500 times")
+                achievements .append (f"{E.VERIFIED} **Expert Counter** - Counted 500 times")
             if total_counts >=1000 :
-                achievements .append ("✅ **Master Counter** - Counted 1000 times")
+                achievements .append (f"{E.VERIFIED} **Master Counter** - Counted 1000 times")
             if highest_count >=100 :
-                achievements .append ("✅ **Century** - Reached 100")
+                achievements .append (f"{E.VERIFIED} **Century** - Reached 100")
             if highest_count >=500 :
-                achievements .append ("✅ **Half Millennium** - Reached 500")
+                achievements .append (f"{E.VERIFIED} **Half Millennium** - Reached 500")
             if highest_count >=1000 :
-                achievements .append ("✅ **Millennium** - Reached 1000")
+                achievements .append (f"{E.VERIFIED} **Millennium** - Reached 1000")
 
             if achievements :
                 for achievement in achievements :
@@ -940,7 +940,7 @@ class Counting (commands .Cog ):
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
 
-            container .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} {await self.get_text(ctx.guild.id, 'counting_enabled')}"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.ENABLED} {await self.get_text(ctx.guild.id, 'counting_enabled')}"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay ("Counting has been enabled for this server!"))
 
@@ -964,7 +964,7 @@ class Counting (commands .Cog ):
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
 
-            container .add_item (discord .ui .TextDisplay (f"# 🔴 {await self.get_text(ctx.guild.id, 'counting_disabled')}"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.DISABLED} {await self.get_text(ctx.guild.id, 'counting_disabled')}"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay ("Counting has been disabled and all data has been reset for this server!"))
 
@@ -1055,8 +1055,8 @@ class Counting (commands .Cog ):
                 container .add_item (discord .ui .TextDisplay ("Counting not set up yet! Use `/counting config` to get started."))
 
             container .add_item (discord .ui .Separator ())
-            reset_icon =E.VERIFIED if settings ['reset_on_fail']else E.ERROR
-            alt_icon =E.VERIFIED if settings ['enforce_alternating']else E.ERROR
+            reset_icon =E.ENABLED if settings ['reset_on_fail']else E.DISABLED
+            alt_icon =E.ENABLED if settings ['enforce_alternating']else E.DISABLED
             container .add_item (discord .ui .TextDisplay (f"**Reset on Fail:** {reset_icon}"))
             container .add_item (discord .ui .TextDisplay (f"**Alternating Users:** {alt_icon}"))
 

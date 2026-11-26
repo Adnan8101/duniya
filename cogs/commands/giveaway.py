@@ -18,7 +18,7 @@ async def giveaway_button_callback(interaction: discord.Interaction, giveaway_id
         )
         if await cursor.fetchone():
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ Already Entered\n\nYou've already entered this giveaway!"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} Already Entered\n\nYou've already entered this giveaway!"))
 
             view = ui.LayoutView()
             view.add_item(container)
@@ -39,7 +39,7 @@ async def giveaway_button_callback(interaction: discord.Interaction, giveaway_id
         count = result[0] if result else 0
 
         container = ui.Container(accent_color=None)
-        container.add_item(ui.TextDisplay(f"✅ Entry Confirmed!\n\nYou've successfully entered the giveaway!\n\n**Total Entries:** {count}"))
+        container.add_item(ui.TextDisplay(f"{E.VERIFIED} Entry Confirmed!\n\nYou've successfully entered the giveaway!\n\n**Total Entries:** {count}"))
 
         view = ui.LayoutView()
         view.add_item(container)
@@ -251,7 +251,7 @@ class Giveaway(Cog):
         seconds = self.parse_time(time)
         if seconds <= 0:
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ Invalid Time\n\nPlease use format: `1s`, `1m`, `1h`, or `1d`"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} Invalid Time\n\nPlease use format: `1s`, `1m`, `1h`, or `1d`"))
 
             view = ui.LayoutView()
             view.add_item(container)
@@ -259,7 +259,7 @@ class Giveaway(Cog):
 
         if winners < 1:
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ Invalid Winners\n\nMust have at least 1 winner!"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} Invalid Winners\n\nMust have at least 1 winner!"))
 
             view = ui.LayoutView()
             view.add_item(container)
@@ -277,7 +277,7 @@ class Giveaway(Cog):
 
         if giveaway_id is None:
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ Error\n\nFailed to create giveaway!"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} Error\n\nFailed to create giveaway!"))
 
             view = ui.LayoutView()
             view.add_item(container)
@@ -326,7 +326,7 @@ class Giveaway(Cog):
 
         if target_message is None:
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ No Message Found\n\nReply to a giveaway message or provide message ID!"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} No Message Found\n\nReply to a giveaway message or provide message ID!"))
 
             view = ui.LayoutView()
             view.add_item(container)
@@ -341,7 +341,7 @@ class Giveaway(Cog):
 
             if not giveaway:
                 container = ui.Container(accent_color=None)
-                container.add_item(ui.TextDisplay("❌ Not Found\n\nNo active giveaway found for this message!"))
+                container.add_item(ui.TextDisplay(f"{E.ERROR} Not Found\n\nNo active giveaway found for this message!"))
 
                 view = ui.LayoutView()
                 view.add_item(container)
@@ -352,7 +352,7 @@ class Giveaway(Cog):
             await db.commit()
 
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("✅ Giveaway Ended\n\nThe giveaway has been ended successfully!"))
+            container.add_item(ui.TextDisplay(f"{E.VERIFIED} Giveaway Ended\n\nThe giveaway has been ended successfully!"))
 
             view = ui.LayoutView()
             view.add_item(container)
@@ -368,7 +368,7 @@ class Giveaway(Cog):
 
         if target_message is None:
             container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay("❌ No Message Found\n\nReply to a giveaway message or provide message ID!"))
+            container.add_item(ui.TextDisplay(f"{E.ERROR} No Message Found\n\nReply to a giveaway message or provide message ID!"))
 
             view = ui.LayoutView()
             view.add_item(container)
@@ -383,7 +383,7 @@ class Giveaway(Cog):
 
             if not giveaway:
                 container = ui.Container(accent_color=None)
-                container.add_item(ui.TextDisplay("❌ Not Found\n\nNo ended giveaway found for this message!"))
+                container.add_item(ui.TextDisplay(f"{E.ERROR} Not Found\n\nNo ended giveaway found for this message!"))
 
                 view = ui.LayoutView()
                 view.add_item(container)
@@ -398,7 +398,7 @@ class Giveaway(Cog):
 
             if not entries_list:
                 container = ui.Container(accent_color=None)
-                container.add_item(ui.TextDisplay("❌ No Entries\n\nNo entries found to reroll!"))
+                container.add_item(ui.TextDisplay(f"{E.ERROR} No Entries\n\nNo entries found to reroll!"))
 
                 view = ui.LayoutView()
                 view.add_item(container)

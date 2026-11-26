@@ -52,7 +52,7 @@ class Media (commands .Cog ):
 
                     error_view = ui.LayoutView()
                     error_container = ui.Container(
-                        ui.TextDisplay("❌ **Media Channel Setup**\n\nA media channel is already set. Please remove it before setting a new one."),
+                        ui.TextDisplay(f"{E.ERROR} **Media Channel Setup**\n\nA media channel is already set. Please remove it before setting a new one."),
                         accent_color=None
                     )
                     error_view.add_item(error_container)
@@ -92,7 +92,7 @@ class Media (commands .Cog ):
 
                     error_view = ui.LayoutView()
                     error_container = ui.Container(
-                        ui.TextDisplay("❌ **Media Channel Remove**\n\nThere is no media-only channel set for this server."),
+                        ui.TextDisplay(f"{E.ERROR} **Media Channel Remove**\n\nThere is no media-only channel set for this server."),
                         accent_color=None
                     )
                     error_view.add_item(error_container)
@@ -126,7 +126,7 @@ class Media (commands .Cog ):
 
                     error_view = ui.LayoutView()
                     error_container = ui.Container(
-                        ui.TextDisplay("❌ **Media Channel Configuration**\n\nThere is no media-only channel set for this server."),
+                        ui.TextDisplay(f"{E.ERROR} **Media Channel Configuration**\n\nThere is no media-only channel set for this server."),
                         accent_color=None
                     )
                     error_view.add_item(error_container)
@@ -138,7 +138,7 @@ class Media (commands .Cog ):
 
             error_view = ui.LayoutView()
             error_container = ui.Container(
-                ui.TextDisplay("❌ **Channel Not Found**\n\nThe configured media channel has been deleted. Please set up a new one."),
+                ui.TextDisplay(f"{E.ERROR} **Channel Not Found**\n\nThe configured media channel has been deleted. Please set up a new one."),
                 accent_color=None
             )
             error_view.add_item(error_container)
@@ -180,7 +180,7 @@ class Media (commands .Cog ):
 
                     error_view = ui.LayoutView()
                     error_container = ui.Container(
-                        ui.TextDisplay("❌ **Bypass List Full**\n\nThe bypass list can only hold up to 25 users."),
+                        ui.TextDisplay(f"{E.ERROR} **Bypass List Full**\n\nThe bypass list can only hold up to 25 users."),
                         accent_color=None
                     )
                     error_view.add_item(error_container)
@@ -193,7 +193,7 @@ class Media (commands .Cog ):
 
                     error_view = ui.LayoutView()
                     error_container = ui.Container(
-                        ui.TextDisplay(f"❌ **User Already Bypassed**\n\n{user.mention} is already in the bypass list."),
+                        ui.TextDisplay(f"{E.ERROR} **User Already Bypassed**\n\n{user.mention} is already in the bypass list."),
                         accent_color=None
                     )
                     error_view.add_item(error_container)
@@ -236,7 +236,7 @@ class Media (commands .Cog ):
 
                     error_view = ui.LayoutView()
                     error_container = ui.Container(
-                        ui.TextDisplay(f"❌ **User Not in Bypass List**\n\n{user.mention} is not in the bypass list."),
+                        ui.TextDisplay(f"{E.ERROR} **User Not in Bypass List**\n\n{user.mention} is not in the bypass list."),
                         accent_color=None
                     )
                     error_view.add_item(error_container)
@@ -283,7 +283,7 @@ class Media (commands .Cog ):
                     container.add_item(ui.TextDisplay("# 📋 Media Bypass List"))
                     container.add_item(ui.Separator())
 
-                    container.add_item(ui.TextDisplay("❌ **No Users Found**\n\nThere are no users in the bypass list."))
+                    container.add_item(ui.TextDisplay(f"{E.ERROR} **No Users Found**\n\nThere are no users in the bypass list."))
 
                     view.add_item(container)
                     await ctx .reply (view=view)

@@ -95,7 +95,7 @@ class General(commands.Cog):
                 avatar_gallery.add_item(media=user.avatar.url)
                 container.add_item(avatar_gallery)
             else:
-                container.add_item(discord.ui.TextDisplay("❌ **No Custom Avatar**\nThis user is using Discord's default avatar."))
+                container.add_item(discord.ui.TextDisplay(f"{E.ERROR} **No Custom Avatar**\nThis user is using Discord's default avatar."))
 
             view.add_item(container)
             await ctx .send (view=view)
@@ -115,7 +115,7 @@ class General(commands.Cog):
         if server .icon is None :
             error_view = discord.ui.LayoutView()
             error_container = discord.ui.Container(
-                discord.ui.TextDisplay("❌ **Server Icon**\n\nThis server does not have an icon set."),
+                discord.ui.TextDisplay(f"{E.ERROR} **Server Icon**\n\nThis server does not have an icon set."),
                 accent_color=None
             )
             error_view.add_item(error_container)
@@ -458,12 +458,12 @@ class General(commands.Cog):
             view = discord.ui.LayoutView()
             container = discord.ui.Container(accent_color=None)
 
-            status_emoji = "🚨" if rickRoll else "✅"
+            status_emoji = E.WARN if rickRoll else E.VERIFIED
             status_text = "RICKROLL DETECTED!" if rickRoll else "No Rickroll Found"
             container.add_item(discord.ui.TextDisplay(f"# {status_emoji} {status_text}"))
             container.add_item(discord.ui.Separator())
 
-            result_text = f"**URL:** {url}\n**Status:** {'⚠️ **RICKROLL DETECTED**' if rickRoll else '✅ **Safe to click**'}\n**Confidence:** {'High' if rickRoll else 'N/A'}"
+            result_text = f"**URL:** {url}\n**Status:** {E.WARN + ' **RICKROLL DETECTED**' if rickRoll else E.VERIFIED + ' **Safe to click**'}\n**Confidence:** {'High' if rickRoll else 'N/A'}"
 
             if rickRoll:
                 result_text += "\n\n🎵 **Detection Keywords:**\n• Rick Astley references found\n• Never gonna give you up detected\n• Classic rickroll patterns identified"
@@ -482,7 +482,7 @@ class General(commands.Cog):
         except Exception as e:
             error_view = discord.ui.LayoutView()
             error_container = discord.ui.Container(
-                discord.ui.TextDisplay(f"❌ **Analysis Failed**\n\nCould not analyze the provided URL.\n\n**Error:** Failed to fetch webpage content\n**URL:** {url}"),
+                discord.ui.TextDisplay(f"{E.ERROR} **Analysis Failed**\n\nCould not analyze the provided URL.\n\n**Error:** Failed to fetch webpage content\n**URL:** {url}"),
                 accent_color=None
             )
             error_view.add_item(error_container)
@@ -612,7 +612,7 @@ class General(commands.Cog):
     @commands.cooldown(1, 5, commands.BucketType.user)
     async def tts(self, ctx: commands.Context, voice: Optional[str] = "male", *, text: str):
         if len(text) > 500:
-            await ctx.reply("❌ Text is too long. Please keep it under 500 characters.")
+            await ctx.reply(f"{E.ERROR} Text is too long. Please keep it under 500 characters.")
             return
 
         voice_map = {
@@ -641,10 +641,10 @@ class General(commands.Cog):
 
                     await ctx.send(file=audio_file)
                 else:
-                    await ctx.reply("❌ Failed to generate speech. Please try again later.")
+                    await ctx.reply(f"{E.ERROR} Failed to generate speech. Please try again later.")
 
         except Exception as e:
-            await ctx.reply(f"❌ An error occurred: {str(e)}")
+            await ctx.reply(f"{E.ERROR} An error occurred: {str(e)}")
 
 async def setup(bot):
     await bot.add_cog(General(bot))

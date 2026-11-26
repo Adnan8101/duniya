@@ -793,7 +793,7 @@ class Automod (commands .Cog ):
                     except discord .HTTPException :
                         pass
 
-            embed .title =f"{E.VERIFIED}| Automod Disabled"
+            embed .title =f"{E.DISABLED} | Automod Disabled"
             embed .description =f"Automod has been successfully disabled for **{ctx.guild.name}.** \nAll settings, punishments, and logs have been removed.\n\nCurrent Status:  {E.DISABLED}\n➜ To Re-enable use `{ctx.prefix}automod enable`."
             embed .color =0x000000
             embed .set_thumbnail (url =self .bot .user .avatar .url )

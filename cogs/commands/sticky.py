@@ -4,6 +4,7 @@ import json
 from discord import ui
 from discord.ext import commands
 from utils.Tools import *
+from utils.emojis import E
 
 class StickySetupView(ui.LayoutView):
     def __init__(self, ctx, sticky_cog):
@@ -122,7 +123,7 @@ class ContainerModal(ui.Modal, title="Container Sticky Setup"):
             await db.commit()
 
         success_container = ui.Container(accent_color=None)
-        success_container.add_item(ui.TextDisplay("# ✅ Sticky Setup Complete"))
+        success_container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Sticky Setup Complete"))
         success_container.add_item(ui.Separator())
 
         success_text = (
@@ -166,7 +167,7 @@ class TextModal(ui.Modal, title="Text Sticky Setup"):
             await db.commit()
 
         success_container = ui.Container(accent_color=None)
-        success_container.add_item(ui.TextDisplay("# ✅ Sticky Setup Complete"))
+        success_container.add_item(ui.TextDisplay(f"# {E.VERIFIED} Sticky Setup Complete"))
         success_container.add_item(ui.Separator())
         success_container.add_item(
             ui.TextDisplay(
@@ -202,7 +203,7 @@ class StickyListView(ui.LayoutView):
             for idx, sticky in enumerate(self.sticky_messages, 1):
                 channel = self.ctx.guild.get_channel(sticky['channel_id'])
                 channel_mention = channel.mention if channel else f"Unknown Channel ({sticky['channel_id']})"
-                status = "🟢 Enabled" if sticky['enabled'] else "🔴 Disabled"
+                status = f"{E.ENABLED} Enabled" if sticky['enabled'] else f"{E.DISABLED} Disabled"
 
                 sticky_info = (
                     f"**{idx}. {channel_mention}**\n"
@@ -243,7 +244,7 @@ class StickyConfigView(ui.LayoutView):
         if not self.sticky_data:
             self.container.add_item(ui.TextDisplay("No sticky message found in this channel."))
         else:
-            status = "🟢 Enabled" if self.sticky_data['enabled'] else "🔴 Disabled"
+            status = f"{E.ENABLED} Enabled" if self.sticky_data['enabled'] else f"{E.DISABLED} Disabled"
 
             config_text = (
                 f"**Channel:** {self.ctx.channel.mention}\n"
@@ -342,7 +343,7 @@ class Sticky(commands.Cog):
             )
             await db.commit()
 
-        await ctx.message.add_reaction("✅")
+        await ctx.message.add_reaction(E.VERIFIED)
 
     @sticky.command(name="list")
     @commands.has_permissions(manage_channels=True)
@@ -371,7 +372,7 @@ class Sticky(commands.Cog):
 
             if not row:
                 error_container = ui.Container(accent_color=None)
-                error_container.add_item(ui.TextDisplay("# ❌ No Sticky Found"))
+                error_container.add_item(ui.TextDisplay(f"# {E.ERROR} No Sticky Found"))
                 error_container.add_item(ui.Separator())
                 error_container.add_item(ui.TextDisplay("There is no sticky message set up in this channel."))
 
@@ -391,7 +392,7 @@ class Sticky(commands.Cog):
             await db.commit()
 
         status = "enabled" if new_state else "disabled"
-        emoji = "🟢" if new_state else "🔴"
+        emoji = E.ENABLED if new_state else E.DISABLED
 
         success_container = ui.Container(accent_color=None)
         success_container.add_item(ui.TextDisplay(f"# {emoji} Sticky {status.title()}"))
@@ -416,7 +417,7 @@ class Sticky(commands.Cog):
 
             if not row:
                 error_container = ui.Container(accent_color=None)
-                error_container.add_item(ui.TextDisplay("# ❌ No Sticky Found"))
+                error_container.add_item(ui.TextDisplay(f"# {E.ERROR} No Sticky Found"))
                 error_container.add_item(ui.Separator())
                 error_container.add_item(ui.TextDisplay("There is no sticky message set up in this channel to edit."))
 

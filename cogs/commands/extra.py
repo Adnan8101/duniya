@@ -397,7 +397,7 @@ class Extra (commands .Cog ):
     if not ctx .guild .banner :
         error_view = discord.ui.LayoutView()
         error_container = discord.ui.Container(
-            discord.ui.TextDisplay("❌ **Server Banner**\n\nThis server does not have a banner set."),
+            discord.ui.TextDisplay(f"{E.ERROR} **Server Banner**\n\nThis server does not have a banner set."),
             accent_color=None
         )
         error_view.add_item(error_container)
@@ -448,7 +448,7 @@ class Extra (commands .Cog ):
     if not bannerUser .banner :
         error_view = discord.ui.LayoutView()
         error_container = discord.ui.Container(
-            discord.ui.TextDisplay(f"❌ **User Banner**\n\n{member.display_name} doesn't have a banner set."),
+            discord.ui.TextDisplay(f"{E.ERROR} **User Banner**\n\n{member.display_name} doesn't have a banner set."),
             accent_color=None
         )
         error_view.add_item(error_container)
@@ -1643,7 +1643,7 @@ class Extra (commands .Cog ):
       container.add_item(ui.Separator())
 
       if json ["total_count"]==0 :
-        container.add_item(ui.TextDisplay(f"❌ **No Results**\n\nNo repositories found for: **{search_query}**"))
+        container.add_item(ui.TextDisplay(f"{E.ERROR} **No Results**\n\nNo repositories found for: **{search_query}**"))
       else :
         repo = json['items'][0]
 
@@ -1687,7 +1687,7 @@ class Extra (commands .Cog ):
     except Exception as e:
       error_view = ui.LayoutView()
       error_container = ui.Container(
-          ui.TextDisplay("❌ **GitHub Search Failed**\n\nUnable to search GitHub repositories. Please try again later."),
+          ui.TextDisplay(f"{E.ERROR} **GitHub Search Failed**\n\nUnable to search GitHub repositories. Please try again later."),
           accent_color=None
       )
       error_view.add_item(error_container)
@@ -1705,7 +1705,7 @@ class Extra (commands .Cog ):
     if channel is None :
       error_view = ui.LayoutView()
       error_container = ui.Container(
-          ui.TextDisplay(f"❌ **Voice Channel Info**\n\nPlease provide a valid voice channel."),
+          ui.TextDisplay(f"{E.ERROR} **Voice Channel Info**\n\nPlease provide a valid voice channel."),
           accent_color=None
       )
       error_view.add_item(error_container)
@@ -1794,7 +1794,7 @@ class Extra (commands .Cog ):
             }
 
             overwrites.append(f"**For {target.name}**\n" +
-                "\n".join(f"  * **{perm}:** {E.VERIFIED if value else E.ERROR if value is False else '⛔'}"
+                "\n".join(f"  * **{perm}:** {E.ENABLED if value else E.DISABLED if value is False else E.BULLET}"
                          for perm, value in permissions.items()))
 
         overwrites_view = ui.LayoutView()

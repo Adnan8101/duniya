@@ -853,7 +853,7 @@ class Moderation (commands .Cog ):
         if not cleaned_expression .strip ():
             error_view = discord.ui.LayoutView()
             error_container = discord.ui.Container(
-                discord.ui.TextDisplay("🧮 **Calculator Error**\n\n❌ Invalid expression! Only basic math operations are allowed.\n\n**Allowed:** Numbers, +, -, *, /, (, ), spaces\n**Example:** `calc 2 + 2 * 3`"),
+                discord.ui.TextDisplay(f"🧮 **Calculator Error**\n\n{E.ERROR} Invalid expression! Only basic math operations are allowed.\n\n**Allowed:** Numbers, +, -, *, /, (, ), spaces\n**Example:** `calc 2 + 2 * 3`"),
                 accent_color=None
             )
             error_view.add_item(error_container)
@@ -888,7 +888,7 @@ class Moderation (commands .Cog ):
     except ZeroDivisionError :
         error_view = discord.ui.LayoutView()
         error_container = discord.ui.Container(
-            discord.ui.TextDisplay("🧮 **Calculator Error**\n\n❌ **Division by Zero**\n\nCannot divide by zero! Please check your expression and try again.\n\n**Expression:** `{}`".format(expression)),
+            discord.ui.TextDisplay(f"🧮 **Calculator Error**\n\n{E.ERROR} **Division by Zero**\n\nCannot divide by zero! Please check your expression and try again.\n\n**Expression:** `{{}}`".format(expression)),
             accent_color=None
         )
         error_view.add_item(error_container)
@@ -896,7 +896,7 @@ class Moderation (commands .Cog ):
     except (ValueError ,SyntaxError ,TypeError ):
         error_view = discord.ui.LayoutView()
         error_container = discord.ui.Container(
-            discord.ui.TextDisplay("🧮 **Calculator Error**\n\n❌ **Invalid Expression**\n\nPlease use basic operations like +, -, *, /, (), etc.\n\n**Expression:** `{}`\n**Allowed:** Numbers, +, -, *, /, (, ), spaces".format(expression)),
+            discord.ui.TextDisplay(f"🧮 **Calculator Error**\n\n{E.ERROR} **Invalid Expression**\n\nPlease use basic operations like +, -, *, /, (), etc.\n\n**Expression:** `{{}}`\n**Allowed:** Numbers, +, -, *, /, (, ), spaces".format(expression)),
             accent_color=None
         )
         error_view.add_item(error_container)
@@ -904,7 +904,7 @@ class Moderation (commands .Cog ):
     except Exception :
         error_view = discord.ui.LayoutView()
         error_container = discord.ui.Container(
-            discord.ui.TextDisplay("🧮 **Calculator Error**\n\n❌ **Calculation Failed**\n\nAn error occurred while calculating. Please check your expression.\n\n**Expression:** `{}`".format(expression)),
+            discord.ui.TextDisplay(f"🧮 **Calculator Error**\n\n{E.ERROR} **Calculation Failed**\n\nAn error occurred while calculating. Please check your expression.\n\n**Expression:** `{{}}`".format(expression)),
             accent_color=None
         )
         error_view.add_item(error_container)
@@ -1126,7 +1126,7 @@ class Moderation (commands .Cog ):
             if not interaction.guild.me.guild_permissions.ban_members:
                 error_view = discord.ui.LayoutView()
                 error_container = discord.ui.Container(
-                    discord.ui.TextDisplay("# ❌ Missing Permissions\n\nI am missing `ban members` permission in this guild."),
+                    discord.ui.TextDisplay(f"# {E.ERROR} Missing Permissions\n\nI am missing `ban members` permission in this guild."),
                     accent_color=None
                 )
                 error_view.add_item(error_container)
@@ -1155,7 +1155,7 @@ class Moderation (commands .Cog ):
             completion_view = discord.ui.LayoutView()
             completion_container = discord.ui.Container(accent_color=None)
 
-            completion_container.add_item(discord.ui.TextDisplay("# ✅ Unban Complete"))
+            completion_container.add_item(discord.ui.TextDisplay(f"# {E.VERIFIED} Unban Complete"))
             completion_container.add_item(discord.ui.Separator())
             completion_container.add_item(discord.ui.TextDisplay(f"Successfully unbanned **{unbanned_count}** members."))
             completion_container.add_item(discord.ui.Separator())
@@ -1174,7 +1174,7 @@ class Moderation (commands .Cog ):
 
             cancel_view = discord.ui.LayoutView()
             cancel_container = discord.ui.Container(
-                discord.ui.TextDisplay("# ❌ Cancelled\n\nCancelled, I will not unban anyone."),
+                discord.ui.TextDisplay(f"# {E.ERROR} Cancelled\n\nCancelled, I will not unban anyone."),
                 accent_color=None
             )
             cancel_view.add_item(cancel_container)

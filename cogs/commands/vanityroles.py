@@ -7,6 +7,7 @@ from utils .Tools import blacklist_check ,ignore_check
 import asyncio
 from typing import Optional
 import time
+from utils.emojis import E
 
 DB_PATH ="db/vanity.db"
 
@@ -541,7 +542,7 @@ class VanityRoles (commands .Cog ):
 
     async def _send_log_message (self ,channel :discord .TextChannel ,vanity :str ,role :discord .Role ,status :str ,count :int ):
         try :
-            status_emoji ="🟢"if status =="active"else "🔴"
+            status_emoji =E.ENABLED if status =="active"else E.DISABLED 
             action ="assigned"if status =="active"else "removed"
 
             embed =discord .Embed (

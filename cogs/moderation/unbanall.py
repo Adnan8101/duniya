@@ -3,6 +3,7 @@ from discord.ext import commands
 from discord import ui
 from utils.Tools import *
 import asyncio
+from utils.emojis import E
 
 class UnbanAllProgressContainer(ui.Container):
     def __init__(self, guild_name, total_bans):
@@ -29,11 +30,11 @@ class UnbanAllResultContainer(ui.Container):
         description += f"**Moderator:** {author.mention}"
 
         if success_count == total_bans:
-            description += "\n\n✅ All users have been successfully unbanned!"
+            description += f"\n\n{E.VERIFIED} All users have been successfully unbanned!"
         elif success_count > 0:
             description += f"\n\n⚠️ {failed_count} users could not be unbanned (likely due to permissions or errors)."
         else:
-            description += "\n\n❌ No users could be unbanned. Check bot permissions."
+            description += f"\n\n{E.ERROR} No users could be unbanned. Check bot permissions."
 
         self.add_item(ui.TextDisplay(description))
 
@@ -51,8 +52,8 @@ class ConfirmUnbanAllContainer(ui.Container):
         self.add_item(ui.TextDisplay(description))
 
         self.action_row = ui.ActionRow()
-        self.action_row.add_item(ui.Button(label="✅ Confirm", style=discord.ButtonStyle.danger, custom_id="confirm_unbanall"))
-        self.action_row.add_item(ui.Button(label="❌ Cancel", style=discord.ButtonStyle.secondary, custom_id="cancel_unbanall"))
+        self.action_row.add_item(ui.Button(label="Confirm", emoji=E.VERIFIED, style=discord.ButtonStyle.danger, custom_id="confirm_unbanall"))
+        self.action_row.add_item(ui.Button(label="Cancel", emoji=E.ERROR, style=discord.ButtonStyle.secondary, custom_id="cancel_unbanall"))
         self.add_item(self.action_row)
 
 class UnbanAllView(ui.LayoutView):

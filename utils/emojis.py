@@ -17,8 +17,8 @@ class E:
     ERROR = "<:ghost_loading_error:1423190876422803486>"    # failure / denied
     WARN = "<:ghost_warn:1403327780438933549>"              # warning / danger
     INFO = "<:ghost_info:1396840648727855177>"
-    ENABLED = "<:ghost_enabled:1423188055493443687>"        # feature on
-    DISABLED = "<:ghost_disabled:1423188063223287818>"      # feature off
+    ENABLED = "<:toggle_on:1575558469593989250>"            # toggle on: enabled / permission allowed
+    DISABLED = "<:ToggleOff:1575558460085370994>"           # toggle off: disabled / permission denied
     LOADING = "<:icons_loading:1473919332521345117>"
 
     # ---- moderation & security -------------------------------------------

@@ -73,7 +73,7 @@ class TopCheck (commands .Cog ):
         if await self .is_topcheck_enabled (ctx .guild .id ):
             return await ctx .reply (f"{E.ERROR} Topcheck is already enabled for this server.")
         await self .enable_topcheck (ctx .guild .id )
-        await ctx .reply (f"{E.VERIFIED} Topcheck has been Successfully enabled for this server.")
+        await ctx .reply (f"{E.ENABLED} Topcheck has been Successfully enabled for this server.")
 
     @topcheck .command (
     name ="disable",
@@ -85,4 +85,4 @@ class TopCheck (commands .Cog ):
         if not await self .is_topcheck_enabled (ctx .guild .id ):
             return await ctx .reply (f"{E.ERROR} Topcheck is not enabled for this server.")
         await self .disable_topcheck (ctx .guild .id )
-        await ctx .reply (f"{E.VERIFIED} Topcheck has been Successfully disabled for this server.")
+        await ctx .reply (f"{E.DISABLED} Topcheck has been Successfully disabled for this server.")

@@ -10,6 +10,7 @@ import io
 from datetime import datetime ,timezone ,timedelta
 from typing import Optional ,Dict ,List ,Tuple
 import random
+from utils.emojis import E
 
 logger =logging .getLogger ('discord')
 
@@ -576,7 +577,7 @@ class TrackingCog (commands .Cog ):
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
-            container .add_item (discord .ui .TextDisplay ("# ✅ Tracking Feature Enabled"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.ENABLED} Tracking Feature Enabled"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (message ))
             container .add_item (discord .ui .Separator ())
@@ -657,9 +658,9 @@ class TrackingCog (commands .Cog ):
             container .add_item (discord .ui .Separator ())
 
             status_text =f"**System Status**\n"
-            status_text +=f"Message Tracking: {'✅ Enabled' if message_enabled else '⏸️ Disabled'}\n"
-            status_text +=f"Invite Tracking: {'✅ Enabled' if invite_enabled else '⏸️ Disabled'}\n"
-            status_text +=f"Log Channel: {log_channel.mention if log_channel else '❌ Not set'}\n\n"
+            status_text +=f"Message Tracking: {E.ENABLED + ' Enabled' if message_enabled else E.DISABLED + ' Disabled'}\n"
+            status_text +=f"Invite Tracking: {E.ENABLED + ' Enabled' if invite_enabled else E.DISABLED + ' Disabled'}\n"
+            status_text +=f"Log Channel: {log_channel.mention if log_channel else E.ERROR + ' Not set'}\n\n"
             status_text +=f"**Statistics**\n"
             status_text +=f"Message Users: {msg_count or 0} users tracked\n"
             status_text +=f"Total Messages: {format_number(total_msgs or 0)}\n"
@@ -735,7 +736,7 @@ class TrackingCog (commands .Cog ):
                         self .cog .use_embed_logs [self .guild_id ]=self .use_embed
 
                         self .container .clear_items ()
-                        self .container .add_item (discord .ui .TextDisplay ("# ✅ Tracking System Setup Complete"))
+                        self .container .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} Tracking System Setup Complete"))
                         self .container .add_item (discord .ui .Separator ())
                         self .container .add_item (discord .ui .TextDisplay (
                             f"**Log Format:** {format_name}\n\n"
@@ -784,7 +785,7 @@ class TrackingCog (commands .Cog ):
             logger .error (f"Error in tracking_setup: {e}")
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
-            container .add_item (discord .ui .TextDisplay ("# ❌ Setup Error"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.ERROR} Setup Error"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (f"An error occurred during setup: {str(e)}"))
             view .add_item (container )
@@ -1022,7 +1023,7 @@ class TrackingCog (commands .Cog ):
 
             view4 =discord .ui .LayoutView ()
             container4 =discord .ui .Container (accent_color =None )
-            container4 .add_item (discord .ui .TextDisplay ("# ✅ Data Import Complete"))
+            container4 .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} Data Import Complete"))
             container4 .add_item (discord .ui .Separator ())
             container4 .add_item (discord .ui .TextDisplay (
                 f"Message Records: {imported_msg} imported\n"
@@ -1336,7 +1337,7 @@ class TrackingCog (commands .Cog ):
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
-            container .add_item (discord .ui .TextDisplay ("# ✅ Messages Added Successfully"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} Messages Added Successfully"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (
                 f"Added: {format_number(amount)} messages\n"
@@ -1419,7 +1420,7 @@ class TrackingCog (commands .Cog ):
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
-            container .add_item (discord .ui .TextDisplay ("# ✅ Invites Added Successfully"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} Invites Added Successfully"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (
                 f"Added: {format_number(amount)} invites\n"
@@ -1554,7 +1555,7 @@ class TrackingCog (commands .Cog ):
             for user_id ,joined_at ,status ,invite_code in rows [:15 ]:
                 user =self .bot .get_user (user_id )
                 username =user .display_name if user else f"Unknown User"
-                status_emoji ="✅"if status =="joined"else "❌"
+                status_emoji =E.VERIFIED if status =="joined"else E.ERROR
                 date =joined_at [:10 ]if joined_at else "Unknown"
 
                 description +=f"{status_emoji} **{username}** - {date}\n"
@@ -1650,10 +1651,10 @@ class TrackingCog (commands .Cog ):
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
-            container .add_item (discord .ui .TextDisplay ("# ✅ Invite Tracking Test Complete"))
+            container .add_item (discord .ui .TextDisplay (f"# {E.VERIFIED} Invite Tracking Test Complete"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (
-                f"✅ Test invite join simulated successfully!\n\n"
+                f"{E.VERIFIED} Test invite join simulated successfully!\n\n"
                 f"**Test Details:**\n"
                 f"Inviter: {ctx.author.mention}\n"
                 f"Invited User: {target_user.mention}\n"

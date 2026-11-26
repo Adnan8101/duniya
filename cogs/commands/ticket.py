@@ -715,7 +715,7 @@ class AdvancedTicketSystem (commands .Cog ):
             logger .error (f"Error in ticket reset: {e}")
             pass
 
-    @ticket .command (name ="close",description ="❌ Close the current ticket")
+    @ticket .command (name ="close",description ="Close the current ticket")
     async def close (self ,ctx :commands .Context ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
             await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
@@ -772,11 +772,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="add",description ="➕ Add user to ticket")
     async def add (self ,ctx :commands .Context ,user :discord .Member ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send ("❌ This command can only be used in ticket channels.")
+            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send ("❌ You don't have permission to add users to this ticket.")
+            await ctx .send (f"{E.ERROR} You don't have permission to add users to this ticket.")
             return
 
         try :
@@ -801,11 +801,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="remove",description ="➖ Remove user from ticket")
     async def remove (self ,ctx :commands .Context ,user :discord .Member ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send ("❌ This command can only be used in ticket channels.")
+            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send ("❌ You don't have permission to remove users from this ticket.")
+            await ctx .send (f"{E.ERROR} You don't have permission to remove users from this ticket.")
             return
 
         try :
@@ -825,11 +825,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="rename",description ="✏️ Rename the ticket channel")
     async def rename (self ,ctx :commands .Context ,*,new_name :str ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send ("❌ This command can only be used in ticket channels.")
+            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send ("❌ You don't have permission to rename this ticket.")
+            await ctx .send (f"{E.ERROR} You don't have permission to rename this ticket.")
             return
 
         try :
@@ -850,11 +850,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="claim",description ="🤝 Claim the current ticket")
     async def claim (self ,ctx :commands .Context ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send ("❌ This command can only be used in ticket channels.")
+            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
             return
 
         if not await user_has_support_role (self .bot ,ctx .author ):
-            await ctx .send ("❌ You don't have permission to claim tickets.")
+            await ctx .send (f"{E.ERROR} You don't have permission to claim tickets.")
             return
 
         try :
