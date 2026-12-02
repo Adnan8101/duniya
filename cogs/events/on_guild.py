@@ -4,6 +4,7 @@ import discord
 import logging
 from utils.emojis import E
 from utils.config import log_channel as get_log_channel
+from core.v2 import V2
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,7 +63,7 @@ class Guild(Cog):
             ch = get_log_channel(self.client)
             if ch:
                 embed = self._build_guild_embed(guild, "Guild Joined", f"Added in {guild.name}")
-                await ch.send(f"{rope[0]}" if rope else "No Pre-Made Invite Found", embed=embed)
+                await ch.send(f'{rope[0]}' if rope else 'No Pre-Made Invite Found', view=V2.embed_to_v2(embed))
             if not guild.chunked:
                 await guild.chunk()
         except Exception as e:
@@ -74,7 +75,7 @@ class Guild(Cog):
             ch = get_log_channel(self.client)
             if ch:
                 embed = self._build_guild_embed(guild, "Guild Removed", guild.name, with_icons=False)
-                await ch.send(embed=embed)
+                await ch.send(view=V2.embed_to_v2(embed))
         except Exception as e:
             logging.error(f"Error in on_guild_remove: {e}")
 

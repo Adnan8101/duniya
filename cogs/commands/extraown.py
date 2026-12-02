@@ -4,6 +4,7 @@ from discord import ui
 import aiosqlite
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class ConfirmView(ui.LayoutView):
     def __init__(self, ctx, action_type, user=None):
@@ -46,7 +47,7 @@ class ConfirmView(ui.LayoutView):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("You cannot interact with this confirmation.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this confirmation."), ephemeral=True)
             return False
         return True
 

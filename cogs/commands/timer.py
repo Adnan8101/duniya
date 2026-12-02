@@ -2,6 +2,7 @@ import discord
 from discord.ext import commands
 import asyncio
 from utils.Tools import *
+from core.v2 import V2
 
 class Timer(commands.Cog):
     def __init__(self, bot):
@@ -29,13 +30,13 @@ class Timer(commands.Cog):
                     raise ValueError
                 remaining = int(times[:-1]) * units[unit]
             if remaining > 86400:
-                return await ctx.send("Timers should not exceed a day in duration.")
+                return await ctx.send(view=V2.simple("Timers should not exceed a day in duration."))
             if remaining <= 0:
-                return await ctx.send("Timers do not go into negatives.")
+                return await ctx.send(view=V2.simple("Timers do not go into negatives."))
 
             embed = discord.Embed(title=title, description=self._format_remaining(remaining), color=0x000000)
             embed.set_footer(text=f"Requested by {ctx.author.name}")
-            message = await ctx.send(embed=embed)
+            message = await ctx.send(view=V2.embed_to_v2(embed))
             await message.add_reaction("⏱️")
 
             while remaining > 0:
@@ -45,20 +46,20 @@ class Timer(commands.Cog):
                 if remaining > 0:
                     embed = discord.Embed(title=title, description=self._format_remaining(remaining), color=0x000000)
                     embed.set_footer(text=f"Requested by {ctx.author.name}")
-                    await message.edit(embed=embed)
+                    await message.edit(content=None, view=V2.embed_to_v2(embed))
 
             end_embed = discord.Embed(title=title, description="Time is up!", color=0x000000)
-            await message.edit(content=ctx.author.mention, embed=end_embed)
+            await message.edit(content=None, view=V2.with_content(V2.embed_to_v2(end_embed), ctx.author.mention))
             m = await ctx.channel.fetch_message(message.id)
             reactants = []
             if m.reactions:
                 reactants = [f"<@{u.id}>" async for u in m.reactions[0].users() if u.id != self.bot.user.id]
             if reactants:
-                await ctx.send(f"The timer for **{title}** has ended!\n{', '.join(reactants)}")
+                await ctx.send(view=V2.simple(f"The timer for **{title}** has ended!\n{', '.join(reactants)}"))
             else:
-                await ctx.send(f"The timer for **{title}** has ended!")
+                await ctx.send(view=V2.simple(f"The timer for **{title}** has ended!"))
         except ValueError:
-            await ctx.send("Invalid time input.", delete_after=5)
+            await ctx.send(view=V2.simple("Invalid time input."), delete_after=5)
         except Exception:
             pass
 

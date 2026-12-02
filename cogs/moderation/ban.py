@@ -3,6 +3,7 @@ from discord .ext import commands
 from discord import ui
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class BanSuccessContainer(ui.Container):
     def __init__(self, user, author, dm_status, reason):
@@ -56,7 +57,7 @@ class UnbanModal(ui.Modal):
         reason = self.reason_input.value or "No reason provided"
 
         try:
-            await self.user.send(f"{E.VERIFIED} You have been Unbanned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}")
+            await self.user.send(view=V2.simple(f"{E.VERIFIED} You have been Unbanned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}"))
             dm_status = "Yes"
         except (discord.Forbidden, discord.HTTPException):
             dm_status = "No"
@@ -94,7 +95,7 @@ class BanLayoutView(ui.LayoutView):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user != self.author:
-            await interaction.response.send_message("You are not allowed to interact with this!", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You are not allowed to interact with this!"), ephemeral=True)
             return False
         return True
 
@@ -106,7 +107,7 @@ class BanLayoutView(ui.LayoutView):
 
         if self.message:
             try:
-                await self.message.edit(view=self)
+                await self.message.edit(content=None, view=V2.refresh(self))
             except Exception:
                 pass
 
@@ -153,7 +154,7 @@ class Ban (commands .Cog ):
             try :
                 user =await self .bot .fetch_user (user .id )
             except discord .NotFound :
-                await ctx .send (f"User with ID {user.id} not found.")
+                await ctx .send (view=V2.simple(f"User with ID {user.id} not found."))
                 return
 
         bans =[entry async for entry in ctx .guild .bans ()]
@@ -167,14 +168,14 @@ class Ban (commands .Cog ):
             error =discord .Embed (color =self .color ,description ="I can't ban the Server Owner!")
             error .set_author (name ="Error Banning User",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
-            await ctx.reply(embed=error)
+            await ctx.reply(view=V2.embed_to_v2(error))
             return
 
         if isinstance (member ,discord .Member )and member .top_role >=ctx .guild .me .top_role :
             error =discord .Embed (color =self .color ,description ="I can't ban a user with a higher or equal role!")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
             error .set_author (name ="Error Banning User",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
-            await ctx.reply(embed=error)
+            await ctx.reply(view=V2.embed_to_v2(error))
             return
 
         if isinstance (member ,discord .Member ):
@@ -183,11 +184,11 @@ class Ban (commands .Cog ):
                     error =discord .Embed (color =self .color ,description ="You can't ban a user with a higher or equal role!")
                     error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
                     error .set_author (name ="Error Banning User",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
-                    await ctx.reply(embed=error)
+                    await ctx.reply(view=V2.embed_to_v2(error))
                     return
 
         try :
-            await user .send (f"{E.WARN} You have been banned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}")
+            await user .send (view=V2.simple(f"{E.WARN} You have been banned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}"))
             dm_status ="Yes"
         except discord .Forbidden :
             dm_status ="No"

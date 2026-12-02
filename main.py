@@ -16,6 +16,7 @@ from utils.Tools import getConfig, updateConfig, setup_db
 from utils.config import OWNER_IDS, TOKEN, PREFIX
 from utils.logger import logger
 from db.adminlock_db import adminlock_db
+from core.v2 import V2
 
 warnings.filterwarnings("ignore", category=ResourceWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -119,7 +120,7 @@ async def on_command_completion(context: commands.Context) -> None:
             embed.add_field(name="Command Executed In Channel :", value=f"{context.channel.name} | ID: [{context.channel.id}](https://discord.com/channels/{context.guild.id}/{context.channel.id})", inline=False)
             embed.timestamp = discord.utils.utcnow()
             embed.set_footer(text=client.user.name, icon_url=client.user.display_avatar.url)
-            await webhook.send(embed=embed)
+            await webhook.send(view=V2.embed_to_v2(embed))
     except Exception as e:
         logger.warning("WEBHOOK", f"Failed to send command log: {e}")
 

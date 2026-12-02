@@ -7,6 +7,7 @@ import discord
 from discord .ext import commands
 
 from ..utils import *
+from core.v2 import V2
 
 if TYPE_CHECKING :
     from typing_extensions import TypeAlias
@@ -29,7 +30,7 @@ class SlideButton (discord .ui .Button ["SlideView"]):
 
         if interaction .user !=game .player :
             return await interaction .response .send_message (
-            "This is not your game!",ephemeral =True
+            view=V2.simple("This is not your game!"),ephemeral =True
             )
         else :
             num =int (self .label )
@@ -57,9 +58,7 @@ class SlideButton (discord .ui .Button ["SlideView"]):
                     self .view .stop ()
                     game .embed .description ="**Congrats! You won!**"
 
-                return await interaction .response .edit_message (
-                embed =game .embed ,view =self .view
-                )
+                return await interaction.response.edit_message(content=None, view=V2.from_view(game.embed, self.view))
 
 class SlideView (BaseView ):
     def __init__ (self ,game :NumberSlider ,*,timeout :float )->None :
@@ -160,7 +159,7 @@ class NumberSlider :
         )
         self .embed .add_field (name ="\u200b",value ="Moves: `0`")
 
-        self .message =await ctx .send (embed =self .embed ,view =self .view )
+        self .message =await ctx.send(view=V2.from_view(self.embed, self.view))
 
         await double_wait (
         wait_for_delete (ctx ,self .message ),

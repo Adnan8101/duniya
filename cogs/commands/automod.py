@@ -3,6 +3,7 @@ from discord .ext import commands
 import aiosqlite
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class ShowRules (discord .ui .View ):
     def __init__ (self ,author ,selected_events ):
@@ -13,7 +14,7 @@ class ShowRules (discord .ui .View ):
     @discord .ui .button (label ="Show Rules",style =discord .ButtonStyle .secondary )
     async def show_rules (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
-            await interaction .response .send_message ("You are not allowed to interact with this button.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this button."),ephemeral =True )
             return
 
         rules ={
@@ -30,7 +31,7 @@ class ShowRules (discord .ui .View ):
 
         embed =discord .Embed (title ="Enabled Automod Rules",description =enabled_rules ,color =0xff0000 )
         embed .set_footer (text ="Punishment type of each event is changeable except for Anti NSFW.")
-        await interaction .response .send_message (embed =embed ,ephemeral =True )
+        await interaction.response.send_message(ephemeral=True, view=V2.embed_to_v2(embed))
 
 class ConfirmDisable (discord .ui .View ):
     def __init__ (self ,author ):
@@ -41,7 +42,7 @@ class ConfirmDisable (discord .ui .View ):
     @discord .ui .button (label ="Yes",style =discord .ButtonStyle .danger )
     async def confirm (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
-            await interaction .response .send_message ("You are not allowed to interact with this button.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this button."),ephemeral =True )
             return
         self .value =True
         self .stop ()
@@ -49,7 +50,7 @@ class ConfirmDisable (discord .ui .View ):
     @discord .ui .button (label ="No",style =discord .ButtonStyle .secondary )
     async def cancel (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
-            await interaction .response .send_message ("You are not allowed to interact with this button.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this button."),ephemeral =True )
             return
         self .value =False
         self .stop ()
@@ -151,7 +152,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if await self .is_automod_enabled (guild_id ):
@@ -159,7 +160,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         events =[
@@ -182,7 +183,7 @@ class Automod (commands .Cog ):
 
         async def select_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You are not allowed to interact with this menu.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this menu."),ephemeral =True )
                 return
             selected_events =select_menu .values
             await self .enable_automod (ctx ,guild_id ,selected_events ,interaction )
@@ -192,7 +193,7 @@ class Automod (commands .Cog ):
 
         async def enable_all_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You are not allowed to interact with this button.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this button."),ephemeral =True )
                 return
 
             await self .enable_automod (ctx ,guild_id ,events ,interaction )
@@ -203,13 +204,13 @@ class Automod (commands .Cog ):
 
         async def cancel_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You are not allowed to interact with this button.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this button."),ephemeral =True )
                 return
 
             select_menu .disabled =True
             enable_all_button .disabled =True
             cancel_button .disabled =True
-            await interaction .response .edit_message (content ="Automod Setup Cancelled",embed =embed ,view =view )
+            await interaction.response.edit_message(content=None, view=V2.with_content(V2.from_view(embed, view), 'Automod Setup Cancelled'))
 
         cancel_button .callback =cancel_callback
 
@@ -218,7 +219,7 @@ class Automod (commands .Cog ):
         view .add_item (enable_all_button )
         view .add_item (cancel_button )
 
-        await ctx .send (embed =embed ,view =view )
+        await ctx.send(view=V2.from_view(embed, view))
 
     async def enable_automod (self ,ctx ,guild_id ,selected_events ,interaction ):
 
@@ -261,11 +262,11 @@ class Automod (commands .Cog ):
 
         async def enable_logging_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You are not allowed to interact with this button.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this button."),ephemeral =True )
                 return
 
             if not interaction .guild .me .guild_permissions .manage_channels :
-                await interaction .response .send_message ("I do not have permission to create channels.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("I do not have permission to create channels."),ephemeral =True )
                 return
 
             overwrites ={
@@ -276,7 +277,7 @@ class Automod (commands .Cog ):
             try :
                 for channel in interaction .guild .channels :
                     if channel .name in ("automod-logs","yuna-automod"):
-                        await interaction .response .send_message (f"An automod logging channel ({channel.mention}) already exists.",ephemeral =True )
+                        await interaction .response .send_message (view=V2.simple(f"An automod logging channel ({channel.mention}) already exists."),ephemeral =True )
                         return
                 log_channel =await interaction .guild .create_text_channel ("automod-logs",overwrites =overwrites )
                 guild_id =interaction .guild .id
@@ -285,7 +286,7 @@ class Automod (commands .Cog ):
                     await db .execute ("INSERT OR REPLACE INTO automod_logging (guild_id, log_channel) VALUES (?, ?)",(guild_id ,log_channel .id ))
                     await db .commit ()
 
-                await interaction .response .send_message (f"Logging channel {log_channel.mention} created and set successfully.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple(f"Logging channel {log_channel.mention} created and set successfully."),ephemeral =True )
 
             except discord .HTTPException as e :
                 pass
@@ -295,7 +296,7 @@ class Automod (commands .Cog ):
         view =ShowRules (ctx .author ,selected_events )
         view .add_item (enable_logging_button )
 
-        await interaction .response .edit_message (content ="Setup Completed.",embed =embed ,view =view )
+        await interaction.response.edit_message(content=None, view=V2.with_content(V2.from_view(embed, view), 'Setup Completed.'))
 
     @automod .command (name ="punishment",aliases =["punish"],help ="Set the punishment for automod events.")
     @blacklist_check ()
@@ -310,7 +311,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -318,7 +319,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         current_punishments =await self .get_current_punishments (guild_id )
@@ -337,7 +338,7 @@ class Automod (commands .Cog ):
 
         async def select_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this menu.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this menu."),ephemeral =True )
                 return
 
             selected_events =select .values
@@ -349,7 +350,7 @@ class Automod (commands .Cog ):
 
                 async def punishment_callback (button_interaction ,selected_events =selected_events ,punishment =punishment ):
                     if button_interaction .user !=ctx .author :
-                        await button_interaction .response .send_message ("You cannot interact with this button.",ephemeral =True )
+                        await button_interaction .response .send_message (view=V2.simple("You cannot interact with this button."),ephemeral =True )
                         return
 
                     for event in selected_events :
@@ -362,7 +363,7 @@ class Automod (commands .Cog ):
                         updated_embed .set_footer (text ="You can modify the punishments by running the command again.",icon_url =self .bot .user .avatar .url )
                         updated_embed .set_thumbnail (url =self .bot .user .avatar .url )
 
-                    await button_interaction .response .edit_message (embed =updated_embed ,view =None )
+                    await button_interaction.response.edit_message(content=None, view=V2.embed_to_v2(updated_embed))
 
                 button .callback =punishment_callback
                 punishment_buttons .add_item (button )
@@ -373,7 +374,7 @@ class Automod (commands .Cog ):
         view =discord .ui .View ()
         view .add_item (select )
 
-        await ctx .send (embed =embed ,view =view )
+        await ctx.send(view=V2.from_view(embed, view))
 
     @automod .group (name ="ignore",aliases =["exempt","whitelist","wl"],help ="Manage whitelisted roles and channels for Automod.")
     @blacklist_check ()
@@ -398,7 +399,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -406,7 +407,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         async with aiosqlite .connect ("db/automod.db")as db :
@@ -416,14 +417,14 @@ class Automod (commands .Cog ):
 
                 embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
                 return
 
             count_cursor =await db .execute ("SELECT COUNT(*) FROM automod_ignored WHERE guild_id = ? AND type = 'channel'",(guild_id ,))
             count =await count_cursor .fetchone ()
 
             if count [0 ]>=10 :
-                await ctx .send ("You can only ignore up to 10 channels.")
+                await ctx .send (view=V2.simple("You can only ignore up to 10 channels."))
                 return
 
             await db .execute ("INSERT OR REPLACE INTO automod_ignored (guild_id, type, id) VALUES (?, 'channel', ?)",(guild_id ,channel .id ))
@@ -449,7 +450,7 @@ class Automod (commands .Cog ):
             success .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
 
-        await ctx .send (embed =success )
+        await ctx.send(view=V2.embed_to_v2(success))
 
     @ignore .command (name ="role",help ="Add a role to the whitelist.")
     @blacklist_check ()
@@ -464,7 +465,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -472,7 +473,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         async with aiosqlite .connect ("db/automod.db")as db :
@@ -482,14 +483,14 @@ class Automod (commands .Cog ):
                 embed =discord .Embed (title ="__Role Already Whitelisted!__",description =f"{E.ERROR} | The role {role.mention} is already in the ignore list.\n\n➜ Use **{ctx.prefix}automod unignore role {role.mention}** to remove it.",color =0x000000 )
                 embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
                 return
 
             count_cursor =await db .execute ("SELECT COUNT(*) FROM automod_ignored WHERE guild_id = ? AND type = 'role'",(guild_id ,))
             count =await count_cursor .fetchone ()
 
             if count [0 ]>=10 :
-                await ctx .send ("You can only ignore up to 10 roles.")
+                await ctx .send (view=V2.simple("You can only ignore up to 10 roles."))
                 return
 
             await db .execute ("INSERT OR REPLACE INTO automod_ignored (guild_id, type, id) VALUES (?, 'role', ?)",(guild_id ,role .id ))
@@ -515,7 +516,7 @@ class Automod (commands .Cog ):
             success .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
 
-        await ctx .send (embed =success )
+        await ctx.send(view=V2.embed_to_v2(success))
 
     @ignore .command (name ="show",aliases =["view","list","config"],help ="Show the whitelisted roles and channels.")
     @blacklist_check ()
@@ -530,7 +531,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -538,7 +539,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         async with aiosqlite .connect ("db/automod.db")as db :
@@ -546,7 +547,7 @@ class Automod (commands .Cog ):
             ignored_items =await cursor .fetchall ()
 
         if not ignored_items :
-            await ctx .reply ("No ignored channels, roles, or users found for this server.")
+            await ctx .reply (view=V2.simple("No ignored channels, roles, or users found for this server."))
             return
 
         ignored_channels =[]
@@ -578,7 +579,7 @@ class Automod (commands .Cog ):
         else :
             embed .add_field (name ="__Ignored Roles:__",value ="None",inline =False )
 
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @ignore .command (name ="reset",help ="Reset the whitelist.")
     @blacklist_check ()
@@ -593,7 +594,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -601,7 +602,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         async with aiosqlite .connect ("db/automod.db")as db :
@@ -611,7 +612,7 @@ class Automod (commands .Cog ):
         embed .set_thumbnail (url =self .bot .user .avatar .url )
         embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @automod .group (name ="unignore",aliases =["unwhitelist","unwl"],invoke_without_command =True ,help ="Remove channels and roles from the whitelist.")
     @blacklist_check ()
@@ -635,7 +636,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -643,7 +644,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if await self .is_anti_nsfw_enabled (guild_id ):
@@ -669,12 +670,12 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.VERIFIED}| Success",description =f"{channel.mention} has been removed from the automod ignore list.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         else :
             embed =discord .Embed (description =f"{channel.mention} is not in the automod ignore list.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @unignore .command (name ="role",help ="Remove a role from the whitelist.")
     @blacklist_check ()
@@ -689,7 +690,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -697,7 +698,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if await self .is_anti_nsfw_enabled (guild_id ):
@@ -723,12 +724,12 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.VERIFIED}| Success",description =f"{role.mention} has been removed from the automod ignore list.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         else :
             embed =discord .Embed (description =f"{role.mention} is not in the automod ignore list.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @automod .command (name ="disable",help ="Disable Automod in the server.")
     @blacklist_check ()
@@ -743,7 +744,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -751,7 +752,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         embed =discord .Embed (
@@ -763,7 +764,7 @@ class Automod (commands .Cog ):
         embed .set_thumbnail (url =self .bot .user .avatar .url )
 
         view =ConfirmDisable (ctx .author )
-        message =await ctx .send (embed =embed ,view =view )
+        message =await ctx.send(view=V2.from_view(embed, view))
 
         await view .wait ()
 
@@ -772,7 +773,7 @@ class Automod (commands .Cog ):
             embed .description ="You took too long to respond. Automod disable process has been canceled."
             embed .color =0x000000
 
-            await message .edit (embed =embed ,view =None )
+            await message.edit(content=None, view=V2.embed_to_v2(embed))
 
         elif view .value :
 
@@ -799,7 +800,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await message .edit (embed =embed ,view =None )
+            await message.edit(content=None, view=V2.embed_to_v2(embed))
 
         else :
             embed .title ="Automod Disable Cancelled"
@@ -807,7 +808,7 @@ class Automod (commands .Cog ):
             embed .color =0x00000
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await message .edit (embed =embed ,view =None )
+            await message.edit(content=None, view=V2.embed_to_v2(embed))
 
     @automod .command (name ="config",aliases =["settings","show","view"],help ="View Automod settings.")
     @blacklist_check ()
@@ -822,7 +823,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR} | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         if not await self .is_automod_enabled (guild_id ):
@@ -830,7 +831,7 @@ class Automod (commands .Cog ):
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         current_punishments =await self .get_current_punishments (guild_id )
@@ -861,7 +862,7 @@ class Automod (commands .Cog ):
         else :
             embed .add_field (name ="Logging Channel",value ="No logging channel",inline =False )
 
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @automod .command (name ="logging",help ="Set the logging channel for Automod events.")
     @blacklist_check ()
@@ -876,14 +877,14 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"{E.ERROR}  | Access Denied",description ="Your top role must be at the **same** position or **higher** than my top role.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
         if not await self .is_automod_enabled (guild_id ):
             embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"Uhh, looks like your server hasn't enabled Automoderation.\n\nCurrent Status:  {E.DISABLED}\nTo Enable use `{ctx.prefix}automod enable`",color =0x000000 )
             embed .set_thumbnail (url =self .bot .user .avatar .url )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         async with aiosqlite .connect ("db/automod.db")as db :
@@ -892,7 +893,7 @@ class Automod (commands .Cog ):
             embed =discord .Embed (title =f"Automod Settings for {ctx.guild.name}",description =f"**{E.VERIFIED}| Automoderation Logging channel set to {channel.mention}.**\n\n➜ Use `{ctx.prefix}automod config` to view current Automod settings.",color =0x000000 )
             embed .set_footer (text =f"“{ctx.command.qualified_name}” Command executed by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @commands .Cog .listener ()
     async def on_guild_remove (self ,guild ):

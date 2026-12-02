@@ -4,6 +4,7 @@ import aiosqlite
 from utils .Tools import *
 from discord import ui
 from utils.emojis import E
+from core.v2 import V2
 
 class WhitelistLayoutView(ui.LayoutView):
     def __init__(self, cog, ctx, member):
@@ -76,7 +77,7 @@ class WhitelistLayoutView(ui.LayoutView):
 
     async def select_callback(self, interaction):
         if interaction.user.id != self.ctx.author.id:
-            return await interaction.response.send_message("You cannot interact with this.", ephemeral=True)
+            return await interaction.response.send_message(view=V2.simple("You cannot interact with this."), ephemeral=True)
 
         fields = {
             'ban': 'Ban',

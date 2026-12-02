@@ -11,6 +11,7 @@ from discord .ext import commands
 from PIL import Image ,ImageDraw ,ImageFont
 
 from .utils import *
+from core.v2 import V2
 
 BORDER :Final [int ]=40
 SQ :Final [int ]=100
@@ -110,7 +111,7 @@ class Wordle :
         embed .set_image (url ="attachment://wordle.png")
         embed .set_footer (text ='Say "stop" to cancel the game!')
 
-        self .message =await ctx .send (embed =embed ,file =discord .File (buf ,"wordle.png"))
+        self .message =await ctx.send(file=discord.File(buf, 'wordle.png'), view=V2.embed_to_v2(embed))
 
         while not ctx .bot .is_closed ():
 
@@ -131,11 +132,11 @@ class Wordle :
             content =guess .content .lower ()
 
             if content =="stop":
-                await ctx .send (f"Game Over! cancelled, the word was: **{self.word}**")
+                await ctx .send (view=V2.simple(f"Game Over! cancelled, the word was: **{self.word}**"))
                 break
 
             if content not in self ._valid_words :
-                await ctx .send ("That is not a valid word!")
+                await ctx .send (view=V2.simple("That is not a valid word!"))
             else :
                 won =self .parse_guess (content )
                 buf =await self .render_image ()
@@ -145,16 +146,14 @@ class Wordle :
                 embed =discord .Embed (title ="Wordle!",color =discord .Color .random ())
                 embed .set_image (url ="attachment://wordle.png")
 
-                self .message =await ctx .send (
-                embed =embed ,file =discord .File (buf ,"wordle.png")
-                )
+                self .message =await ctx.send(file=discord.File(buf, 'wordle.png'), view=V2.embed_to_v2(embed))
 
                 if won :
-                    await ctx .send ("Game Over! You won!")
+                    await ctx .send (view=V2.simple("Game Over! You won!"))
                     break
                 elif len (self .guesses )>=6 :
                     await ctx .send (
-                    f"Game Over! You lose, the word was: **{self.word}**"
+                    view=V2.simple(f"Game Over! You lose, the word was: **{self.word}**")
                     )
                     break
 

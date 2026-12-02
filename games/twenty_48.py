@@ -13,6 +13,7 @@ from discord .ext import commands
 from PIL import Image ,ImageDraw ,ImageFont
 
 from .utils import *
+from core.v2 import V2
 
 if TYPE_CHECKING :
     from typing_extensions import TypeAlias
@@ -310,10 +311,10 @@ class Twenty48 :
 
             if self ._render_image :
                 image =await self .render_image ()
-                await self .message .edit (attachments =[image ],embed =self .embed )
+                await self.message.edit(content=None, attachments=[image], view=V2.embed_to_v2(self.embed))
             else :
                 board_string =self .number_to_emoji ()
-                await self .message .edit (content =board_string ,embed =self .embed )
+                await self.message.edit(content=None, view=V2.with_content(V2.embed_to_v2(self.embed), board_string))
 
             if won or lost :
                 break

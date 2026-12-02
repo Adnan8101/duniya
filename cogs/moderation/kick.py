@@ -3,6 +3,7 @@ from discord .ext import commands
 from discord import ui
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class KickView (ui .View ):
     def __init__ (self ,member ):
@@ -18,7 +19,7 @@ class KickView (ui .View ):
             item .disabled =True
         if self .message :
             try :
-                await self .message .edit (view =self )
+                await self .message .edit(content=None, view=V2.refresh(self))
             except Exception as e :
                 pass
 
@@ -46,20 +47,20 @@ class Kick (commands .Cog ):
         reason =reason or "No reason provided"
 
         if member ==ctx .author :
-            return await ctx .reply ("You cannot kick yourself.")
+            return await ctx .reply (view=V2.simple("You cannot kick yourself."))
 
         if member ==ctx .bot .user :
-            return await ctx .reply ("You cannot kick me.")
+            return await ctx .reply (view=V2.simple("You cannot kick me."))
 
         if not ctx .author ==ctx .guild .owner :
             if member ==ctx .guild .owner :
-                return await ctx .reply ("I cannot kick the server owner.")
+                return await ctx .reply (view=V2.simple("I cannot kick the server owner."))
 
             if ctx .author .top_role <=member .top_role :
-                return await ctx .reply ("You cannot kick a member with a higher or equal role.")
+                return await ctx .reply (view=V2.simple("You cannot kick a member with a higher or equal role."))
 
         if ctx .guild .me .top_role <=member .top_role :
-            return await ctx .reply ("I cannot kick a member with a higher or equal role.")
+            return await ctx .reply (view=V2.simple("I cannot kick a member with a higher or equal role."))
 
         if member not in ctx .guild .members :
             embed =discord .Embed (
@@ -67,13 +68,13 @@ class Kick (commands .Cog ):
             color =self .color
             )
             view =KickView (member )
-            message =await ctx .send (embed =embed ,view =view )
+            message =await ctx.send(view=V2.from_view(embed, view))
             view .message =message
             return
 
         dm_status ="Yes"
         try :
-            await member .send (f"You have been kicked from **{ctx.guild.name}**. Reason: {reason}")
+            await member .send (view=V2.simple(f"You have been kicked from **{ctx.guild.name}**. Reason: {reason}"))
         except discord .Forbidden :
             dm_status ="No"
         except discord .HTTPException :
@@ -96,5 +97,5 @@ class Kick (commands .Cog ):
         embed .timestamp =discord .utils .utcnow ()
 
         view =KickView (member )
-        message =await ctx .send (embed =embed ,view =view )
+        message =await ctx.send(view=V2.from_view(embed, view))
         view .message =message

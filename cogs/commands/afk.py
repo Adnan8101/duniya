@@ -6,6 +6,7 @@ import time
 from typing import Optional
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 black1 =0
 black2 =0
@@ -132,7 +133,7 @@ class afk (commands .Cog ):
 
                                 if afk_data [4 ]=='True':
                                     try :
-                                        await user_mention .send (embed =embed )
+                                        await user_mention.send(view=V2.embed_to_v2(embed))
                                     except discord .Forbidden :
                                         print (f"(AFK module) Missing permissions to send DMs to user: {user_mention.id}")
 
@@ -152,7 +153,7 @@ class afk (commands .Cog ):
 
         if any (invite in reason .lower ()for invite in ['discord.gg','gg/']):
             emd =discord .Embed (description =f"{E.WARN} | You can't advertise Serve Invite in the AFK reason",color =0x0c0606 )
-            return await ctx .send (embed =emd )
+            return await ctx.send(view=V2.embed_to_v2(emd))
 
         view = discord.ui.LayoutView()
         container = discord.ui.Container(accent_color=None)
@@ -178,7 +179,7 @@ class afk (commands .Cog ):
 
         async def button_callback(interaction: discord.Interaction):
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("You can't use these buttons.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("You can't use these buttons."), ephemeral=True)
 
             dm_status = 'True' if interaction.data['custom_id'] == 'afk_dm_yes' else 'False'
 

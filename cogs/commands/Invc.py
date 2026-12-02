@@ -4,6 +4,7 @@ import aiosqlite
 import asyncio
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class Invcrole (commands .Cog ):
     def __init__ (self ,bot ):
@@ -37,13 +38,13 @@ class Invcrole (commands .Cog ):
     async def add (self ,ctx ,role :discord .Role ):
         if role >= ctx.author.top_role and ctx.author != ctx.guild.owner:
             embed = discord.Embed(title=f"{E.WARN} Access Denied", description=f"You cannot add a role that is higher or equal to your own top role.", color=0x000000)
-            return await ctx.reply(embed=embed)
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if role >= ctx.guild.me.top_role:
             embed = discord.Embed(title=f"{E.WARN} Access Denied", description=f"I cannot assign {role.mention} because it is higher or equal to my own top role.", color=0x000000)
-            return await ctx.reply(embed=embed)
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if role.is_bot_managed() or role.is_integration() or role.is_premium_subscriber():
             embed = discord.Embed(title=f"{E.WARN} Access Denied", description=f"You cannot use integrated/managed roles as VC roles.", color=0x000000)
-            return await ctx.reply(embed=embed)
+            return await ctx.reply(view=V2.embed_to_v2(embed))
 
         async with aiosqlite .connect (self .db_path )as db :
             async with db .execute ('SELECT role_id FROM vcroles WHERE guild_id = ?',(ctx .guild .id ,))as cursor :
@@ -51,13 +52,13 @@ class Invcrole (commands .Cog ):
                 if row :
                     embed =discord .Embed (title =f"{E.WARN} Access Denied",
                     description =f"VC role is already set in this guild with the role {ctx.guild.get_role(row[0]).mention}.\nPlease **remove** it to add another one.",color =0x000000 )
-                    await ctx .reply (embed =embed )
+                    await ctx.reply(view=V2.embed_to_v2(embed))
                     return
             await db .execute ('INSERT INTO vcroles (guild_id, role_id) VALUES (?, ?)',(ctx .guild .id ,role .id ))
             await db .commit ()
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"VC role {role.mention} added for this guild.",color =0x000000 )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
 
     @vcrole .command (name ='remove',aliases =["reset"],help ="Removes the role from vcrole list")
     @blacklist_check ()
@@ -69,13 +70,13 @@ class Invcrole (commands .Cog ):
                 row =await cursor .fetchone ()
                 if not row :
                     embed =discord .Embed (description ="Given role is not set in VC role.",color =0x000000 )
-                    await ctx .send (embed =embed )
+                    await ctx.send(view=V2.embed_to_v2(embed))
                     return
             await db .execute ('DELETE FROM vcroles WHERE guild_id = ? AND role_id = ?',(ctx .guild .id ,role .id ))
             await db .commit ()
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"VC role {role.mention} removed for this guild.",color =0x000000 )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @vcrole .command (name ='config',aliases =['view','show'],help ="Shows the Current vcrole in this Guild")
     @blacklist_check ()
@@ -87,13 +88,13 @@ class Invcrole (commands .Cog ):
                 row =await cursor .fetchone ()
                 if not row :
                     embed =discord .Embed (description ="VC role is not set in this guild.",color =0x000000 )
-                    await ctx .send (embed =embed )
+                    await ctx.send(view=V2.embed_to_v2(embed))
                     return
                 role =ctx .guild .get_role (row [0 ])
                 embed =discord .Embed (title ="VC Role Configuration",
                 description =f"Current VC role in this guild is {role.mention}.",color =0x000000 )
                 embed .set_footer (text ="Make sure to place My role above Vc role")
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
 
     @commands .Cog .listener ()
     async def on_voice_state_update (self ,member ,before ,after ):

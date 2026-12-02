@@ -125,7 +125,7 @@ class OwnedLayout(ui.LayoutView):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id == self.author.id:
             return True
-        await interaction.response.send_message("Only the person who opened this menu can use it.", ephemeral=True)
+        await interaction.response.send_message(view=V2.simple("Only the person who opened this menu can use it."), ephemeral=True)
         return False
 
     def disable_all(self) -> None:
@@ -376,7 +376,7 @@ class ModroleEditor(OwnedLayout):
 
     async def _on_save(self, interaction: discord.Interaction) -> None:
         if not can_manage(interaction.user):
-            await interaction.response.send_message("You no longer have permission to manage Modroles.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You no longer have permission to manage Modroles."), ephemeral=True)
             return
         saved, gone = 0, []
         for rid in [rid for rid in self.drafts if self._dirty(rid)]:
@@ -564,7 +564,7 @@ class ModroleLimitEditor(OwnedLayout):
 
     async def _on_save(self, interaction: discord.Interaction) -> None:
         if not can_manage(interaction.user):
-            await interaction.response.send_message("You no longer have permission to manage Modroles.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You no longer have permission to manage Modroles."), ephemeral=True)
             return
         if not await modrole.store.save_limits(self.guild.id, self.role.id, self.draft):
             self.stop()

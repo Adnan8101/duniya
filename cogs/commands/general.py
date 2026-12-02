@@ -46,6 +46,7 @@ lawda =[
 ]
 
 from cogs.commands.extra import UserinfoLayout
+from core.v2 import V2
 
 class General(commands.Cog):
 
@@ -612,7 +613,7 @@ class General(commands.Cog):
     @commands.cooldown(1, 5, commands.BucketType.user)
     async def tts(self, ctx: commands.Context, voice: Optional[str] = "male", *, text: str):
         if len(text) > 500:
-            await ctx.reply(f"{E.ERROR} Text is too long. Please keep it under 500 characters.")
+            await ctx.reply(view=V2.simple(f"{E.ERROR} Text is too long. Please keep it under 500 characters."))
             return
 
         voice_map = {
@@ -641,10 +642,10 @@ class General(commands.Cog):
 
                     await ctx.send(file=audio_file)
                 else:
-                    await ctx.reply(f"{E.ERROR} Failed to generate speech. Please try again later.")
+                    await ctx.reply(view=V2.simple(f"{E.ERROR} Failed to generate speech. Please try again later."))
 
         except Exception as e:
-            await ctx.reply(f"{E.ERROR} An error occurred: {str(e)}")
+            await ctx.reply(view=V2.simple(f"{E.ERROR} An error occurred: {str(e)}"))
 
 async def setup(bot):
     await bot.add_cog(General(bot))

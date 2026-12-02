@@ -11,6 +11,7 @@ from datetime import datetime ,timezone ,timedelta
 from typing import Optional ,Dict ,List ,Tuple
 import random
 from utils.emojis import E
+from core.v2 import V2
 
 logger =logging .getLogger ('discord')
 
@@ -47,7 +48,7 @@ class LeaderboardView (discord .ui .LayoutView ):
             if hasattr (item ,'disabled'):
                 item .disabled =True
         try :
-            await self .message .edit (view =self )
+            await self .message .edit(content=None, view=V2.refresh(self))
         except :
             pass
 
@@ -382,7 +383,7 @@ class TrackingCog (commands .Cog ):
                             )
                             embed .set_thumbnail (url =member .avatar .url if member .avatar else member .default_avatar .url )
                             embed .set_footer (text =f"User ID: {member.id}")
-                            await log_channel .send (embed =embed )
+                            await log_channel.send(view=V2.embed_to_v2(embed))
                         else :
 
                             message =(f"📥 **Welcome New Member!** {member.mention} ({member.display_name}) "
@@ -409,7 +410,7 @@ class TrackingCog (commands .Cog ):
                             )
                             embed .set_thumbnail (url =member .avatar .url if member .avatar else member .default_avatar .url )
                             embed .set_footer (text =f"User ID: {member.id}")
-                            await log_channel .send (embed =embed )
+                            await log_channel.send(view=V2.embed_to_v2(embed))
                         else :
                             message =(f"📥 **Welcome New Member!** {member.mention} ({member.display_name}) "
                             f"joined the server. Unable to determine inviter. "
@@ -474,7 +475,7 @@ class TrackingCog (commands .Cog ):
                                     )
                                     embed .set_thumbnail (url =member .avatar .url if member .avatar else member .default_avatar .url )
                                     embed .set_footer (text =f"User ID: {member.id}")
-                                    await log_channel .send (embed =embed )
+                                    await log_channel.send(view=V2.embed_to_v2(embed))
                                 else :
 
                                     message =(f"📤 **Member Left** {member.mention} ({member.display_name}) "
@@ -504,7 +505,7 @@ class TrackingCog (commands .Cog ):
                                     )
                                     embed .set_thumbnail (url =member .avatar .url if member .avatar else member .default_avatar .url )
                                     embed .set_footer (text =f"User ID: {member.id}")
-                                    await log_channel .send (embed =embed )
+                                    await log_channel.send(view=V2.embed_to_v2(embed))
                                 else :
                                     message =(f"📤 **Member Left** {member.mention} ({member.display_name}) "
                                     f"has left the server after {time_in_server}. "
@@ -1038,7 +1039,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view4 )
 
         except json .JSONDecodeError :
-            await ctx .send ("Invalid JSON format. Please check your file.")
+            await ctx .send (view=V2.simple("Invalid JSON format. Please check your file."))
         except Exception as e :
             logger .error (f"Error in tracking_import: {e}")
             pass

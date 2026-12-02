@@ -8,6 +8,7 @@ from discord .ext .commands import Context
 from utils import Paginator ,DescriptionEmbedPaginator ,FieldPagePaginator ,TextPaginator
 from utils import *
 from utils.emojis import E, emoji_url
+from core.v2 import V2
 
 class Voice (commands .Cog ):
 
@@ -39,7 +40,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =member .voice .channel .mention
         await member .edit (voice_channel =None ,
         reason =f"Disconnected by {str(ctx.author)}")
@@ -50,7 +51,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="kickall",
     help ="Disconnect all members from the voice channel.",
@@ -69,7 +70,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         count =0
         ch =ctx .author .voice .channel .mention
         for member in ctx .author .voice .channel .members :
@@ -84,7 +85,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="mute",
     help ="mute a member in voice channel .",
@@ -102,7 +103,7 @@ class Voice (commands .Cog ):
             text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
             )
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
 
         if member .voice is None :
             embed =discord .Embed (
@@ -113,7 +114,7 @@ class Voice (commands .Cog ):
             text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
             )
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
 
         if member .voice .mute :
             embed =discord .Embed (
@@ -124,7 +125,7 @@ class Voice (commands .Cog ):
             text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
             )
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
 
         await member .edit (mute =True )
         embed =discord .Embed (
@@ -136,7 +137,7 @@ class Voice (commands .Cog ):
         text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
         )
-        return await ctx .reply (embed =embed )
+        return await ctx.reply(view=V2.embed_to_v2(embed))
 
     @vc .command (name ="unmute",
     help ="Unmute a member in the voice channel.",
@@ -155,7 +156,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if member .voice .mute ==False :
             embed2 =discord .Embed (description =
             f"{str(member)} is already unmuted in the voice channel.",
@@ -163,7 +164,7 @@ class Voice (commands .Cog ):
             embed2 .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed2 .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed2 )
+            return await ctx.reply(view=V2.embed_to_v2(embed2))
         ch =member .voice .channel .mention
         embed3 =discord .Embed (title =f"{E.VERIFIED}Success",
 
@@ -173,7 +174,7 @@ class Voice (commands .Cog ):
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed3 .set_thumbnail (url =emoji_url(E.MEET))
         await member .edit (mute =False ,reason =f"Unmuted by {str(ctx.author)}")
-        return await ctx .reply (embed =embed3 )
+        return await ctx.reply(view=V2.embed_to_v2(embed3))
 
     @vc .command (name ="muteall",
     help ="Mute all members in a voice channel.",
@@ -192,7 +193,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         count =0
         ch =ctx .author .voice .channel .mention
         for member in ctx .author .voice .channel .members :
@@ -208,7 +209,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="unmuteall",
     help ="Unmute all members in a voice channel.",
@@ -227,7 +228,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         count =0
         ch =ctx .author .voice .channel .mention
         for member in ctx .author .voice .channel .members :
@@ -243,7 +244,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="deafen",
     help ="Deafen a user in a voice channel.",
@@ -262,7 +263,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if member .voice .deaf ==True :
             embed2 =discord .Embed (description =
             f"{str(member)} is already deafened in the voice channel",
@@ -270,7 +271,7 @@ class Voice (commands .Cog ):
             embed2 .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed2 .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed2 )
+            return await ctx.reply(view=V2.embed_to_v2(embed2))
         ch =member .voice .channel .mention
         embed3 =discord .Embed (title =f"{E.VERIFIED}Success",
 
@@ -280,7 +281,7 @@ class Voice (commands .Cog ):
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed3 .set_thumbnail (url =emoji_url(E.MEET))
         await member .edit (deafen =True ,reason =f"Deafen by {str(ctx.author)}")
-        return await ctx .reply (embed =embed3 )
+        return await ctx.reply(view=V2.embed_to_v2(embed3))
 
     @vc .command (name ="undeafen",
     help ="Undeafen a User in a voice channel .",
@@ -299,7 +300,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if member .voice .deaf ==False :
             embed2 =discord .Embed (description =
             f"{str(member)} is already undeafened in the voice channel",
@@ -307,7 +308,7 @@ class Voice (commands .Cog ):
             embed2 .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed2 .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed2 )
+            return await ctx.reply(view=V2.embed_to_v2(embed2))
         ch =member .voice .channel .mention
         embed3 =discord .Embed (title =f"{E.VERIFIED}Success",
 
@@ -318,7 +319,7 @@ class Voice (commands .Cog ):
         embed3 .set_thumbnail (url =emoji_url(E.MEET))
         await member .edit (deafen =False ,
         reason =f"Undeafen by {str(ctx.author)}")
-        return await ctx .reply (embed =embed3 )
+        return await ctx.reply(view=V2.embed_to_v2(embed3))
 
     @vc .command (name ="deafenall",
     help ="Deafen all Ussr in a voice channel.",
@@ -337,7 +338,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         count =0
         ch =ctx .author .voice .channel .mention
         for member in ctx .author .voice .channel .members :
@@ -353,7 +354,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="undeafenall",
     help ="undeafen all member in a voice channel .",
@@ -372,7 +373,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         count =0
         ch =ctx .author .voice .channel .mention
         for member in ctx .author .voice .channel .members :
@@ -389,7 +390,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="moveall",
     help ="Move all members from the voice channel to the specified voice channel.",
@@ -408,7 +409,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         try :
             ch =ctx .author .voice .channel .mention
             nch =channel .mention
@@ -426,14 +427,14 @@ class Voice (commands .Cog ):
             embed2 .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed2 .set_thumbnail (url =emoji_url(E.MEET))
-            await ctx .reply (embed =embed2 )
+            await ctx.reply(view=V2.embed_to_v2(embed2))
         except :
             embed3 =discord .Embed (description =f"Invalid Voice channel provided",
             color =self .color )
             embed3 .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed3 .set_thumbnail (url =emoji_url(E.MEET))
-            await ctx .reply (embed =embed3 )
+            await ctx.reply(view=V2.embed_to_v2(embed3))
 
     @vc .command (name ="pullall",
     help ="Move all members of ALL voice channels to a specified voice channel.",
@@ -452,7 +453,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         count =0
         for vc in ctx .guild .voice_channels :
             for member in vc .members :
@@ -470,7 +471,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="move",
     help ="Move a member from one voice channel to another.",
@@ -489,7 +490,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if channel ==member .voice .channel :
             embed =discord .Embed (description =
             f"{str(member)} is already in {channel.mention}.",
@@ -497,7 +498,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         await member .edit (voice_channel =channel ,
         reason =f"Moved by {str(ctx.author)}")
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
@@ -507,7 +508,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="pull",
     help ="Pull a member from one voice channel to yours.",
@@ -526,7 +527,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if member .voice is None :
             embed =discord .Embed (description =
             f"{str(member)} is not connected to any voice channel.",
@@ -534,7 +535,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         if member .voice .channel ==ctx .author .voice .channel :
             embed =discord .Embed (description =
             f"{str(member)} is already in your voice channel.",
@@ -542,7 +543,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         await member .edit (voice_channel =ctx .author .voice .channel ,
         reason =f"Pulled by {str(ctx.author)}")
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
@@ -552,7 +553,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="lock",
     help ="Locks the voice channel so no one can join.",
@@ -571,7 +572,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
         await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
         connect =False ,
@@ -583,7 +584,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="unlock",
     help ="Unlocks the voice channel so anyone can join.",
@@ -602,7 +603,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
         await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
         connect =True ,
@@ -614,7 +615,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="private",
     help ="Makes the voice channel private.",
@@ -633,7 +634,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
         await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
         connect =False ,
@@ -646,7 +647,7 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="unprivate",
     help ="Makes the voice channel public.",
@@ -665,7 +666,7 @@ class Voice (commands .Cog ):
             embed .set_footer (text =f"Requested by: {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
-            return await ctx .reply (embed =embed )
+            return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
         await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
         connect =True ,
@@ -678,4 +679,4 @@ class Voice (commands .Cog ):
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed2 .set_thumbnail (url =emoji_url(E.MEET))
-        return await ctx .reply (embed =embed2 )
+        return await ctx.reply(view=V2.embed_to_v2(embed2))

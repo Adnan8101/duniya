@@ -9,6 +9,7 @@ from discord .ext import commands
 from ..rps import RockPaperScissors
 from ..utils import DiscordColor ,DEFAULT_COLOR ,BaseView
 from utils.emojis import E
+from core.v2 import V2
 
 class RPSButton (discord .ui .Button ["RPSView"]):
     def __init__ (self ,emoji :str ,*,style :discord .ButtonStyle )->None :
@@ -31,7 +32,7 @@ class RPSButton (discord .ui .Button ["RPSView"]):
 
         if interaction .user not in players :
             return await interaction .response .send_message (
-            "This is not your game!",ephemeral =True
+            view=V2.simple("This is not your game!"),ephemeral =True
             )
         else :
             if not game .player2 :
@@ -53,7 +54,7 @@ class RPSButton (discord .ui .Button ["RPSView"]):
             else :
                 if self .get_choice (interaction .user ):
                     return await interaction .response .send_message (
-                    "You have already chosen!",ephemeral =True
+                    view=V2.simple("You have already chosen!"),ephemeral =True
                     )
 
                 other_player_choice =self .get_choice (interaction .user ,other =True )

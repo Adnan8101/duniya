@@ -10,6 +10,7 @@ import math
 from datetime import datetime ,timezone ,timedelta
 from typing import Optional ,Dict ,List ,Tuple
 from utils.emojis import E
+from core.v2 import V2
 try :
     from PIL import Image ,ImageDraw ,ImageFont ,ImageFilter ,ImageEnhance
     PIL_AVAILABLE =True
@@ -81,7 +82,7 @@ class PlaceholdersView (discord .ui .View ):
         color =0x000000 ,
         timestamp =datetime .now (timezone .utc )
         )
-        await interaction .response .send_message (embed =embed ,ephemeral =True )
+        await interaction.response.send_message(ephemeral=True, view=V2.embed_to_v2(embed))
 
 class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuration"):
     def __init__ (self ,cog ,current_settings ):
@@ -159,7 +160,7 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
                     raise ValueError ("XP per message must be between 1 and 999")
             except ValueError as ve :
                 logger .error (f"XP validation error: {ve}")
-                await interaction .followup .send (f"{E.ERROR} Invalid XP per message value! Must be between 1 and 999.",ephemeral =True )
+                await interaction .followup .send (view=V2.simple(f"{E.ERROR} Invalid XP per message value! Must be between 1 and 999."),ephemeral =True )
                 return
 
             color_value =self .embed_color .value .strip ()
@@ -167,7 +168,7 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
                 color_value ='#'+color_value
 
             if not validate_hex_color (color_value ):
-                await interaction .followup .send (f"{E.ERROR} Invalid hex color format! Use format like #FF0000",ephemeral =True )
+                await interaction .followup .send (view=V2.simple(f"{E.ERROR} Invalid hex color format! Use format like #FF0000"),ephemeral =True )
                 return
 
             thumbnail_bool =self .thumbnail_enabled .value .lower ()in ['true','yes','1','on']
@@ -244,12 +245,12 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
             )
 
             view =PlaceholdersView ()
-            await interaction .followup .send (embed =embed ,view =view ,ephemeral =True )
+            await interaction.followup.send(ephemeral=True, view=V2.from_view(embed, view))
 
         except Exception as e :
             logger .error (f"Critical error in LevelConfigModal: {e}")
             await interaction .followup .send (
-            f"{E.ERROR} An unexpected error occurred: {str(e)}",
+            view=V2.simple(f"{E.ERROR} An unexpected error occurred: {str(e)}"),
             ephemeral =True
             )
 
@@ -629,7 +630,7 @@ class Leveling (commands .Cog ):
             embed .set_footer (text =f"Level {new_level} • {message.guild.name}")
 
             try :
-                await channel .send (embed =embed )
+                await channel.send(view=V2.embed_to_v2(embed))
                 logger .info (f"Level up message sent for {message.author} (Level {new_level}) in channel {channel.id}")
             except discord .Forbidden :
                 logger .error (f"No permission to send level up message in channel {channel.id}")
@@ -1489,18 +1490,18 @@ class Leveling (commands .Cog ):
             inline =False
             )
 
-            setup_msg =await ctx .send (embed =embed )
+            setup_msg =await ctx.send(view=V2.embed_to_v2(embed))
 
             def check (m ):
                 return m .author ==ctx .author and m .channel ==ctx .channel
 
-            await ctx .send ("💎 **How much XP should users get per message?** (1-999)\n"
-            f"Current: `{current_settings.get('xp_per_message', 20)}`")
+            await ctx .send (view=V2.simple("💎 **How much XP should users get per message?** (1-999)\n"
+            f"Current: `{current_settings.get('xp_per_message', 20)}`"))
 
             try :
                 xp_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if xp_msg .content .lower ()=='cancel':
-                    await ctx .send (f"{E.ERROR} Setup cancelled.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Setup cancelled."))
                     return
 
                 if xp_msg .content .lower ()=='skip':
@@ -1508,21 +1509,21 @@ class Leveling (commands .Cog ):
                 else :
                     xp_per_message =int (xp_msg .content )
                     if xp_per_message <1 or xp_per_message >999 :
-                        await ctx .send (f"{E.ERROR} XP must be between 1 and 999. Using current value.")
+                        await ctx .send (view=V2.simple(f"{E.ERROR} XP must be between 1 and 999. Using current value."))
                         xp_per_message =current_settings .get ('xp_per_message',20 )
             except (ValueError ,asyncio .TimeoutError ):
-                await ctx .send ("⏰ Timeout or invalid input. Using current value.")
+                await ctx .send (view=V2.simple("⏰ Timeout or invalid input. Using current value."))
                 xp_per_message =current_settings .get ('xp_per_message',20 )
 
             current_msg =current_settings .get ('level_message','Congratulations {user}! You have reached level {level}!')
-            await ctx .send ("💬 **What should the level-up message say?**\n"
+            await ctx .send (view=V2.simple("💬 **What should the level-up message say?**\n"
             f"Available placeholders: `{'{user}'}`, `{'{username}'}`, `{'{level}'}`, `{'{server}'}`\n"
-            f"Current: `{current_msg[:100]}{'...' if len(current_msg) > 100 else ''}`")
+            f"Current: `{current_msg[:100]}{'...' if len(current_msg) > 100 else ''}`"))
 
             try :
                 msg_response =await self .bot .wait_for ('message',check =check ,timeout =120 )
                 if msg_response .content .lower ()=='cancel':
-                    await ctx .send (f"{E.ERROR} Setup cancelled.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Setup cancelled."))
                     return
 
                 if msg_response .content .lower ()=='skip':
@@ -1530,20 +1531,20 @@ class Leveling (commands .Cog ):
                 else :
                     level_message =msg_response .content
                     if len (level_message )>2000 :
-                        await ctx .send (f"{E.ERROR} Message too long (max 2000 chars). Using current value.")
+                        await ctx .send (view=V2.simple(f"{E.ERROR} Message too long (max 2000 chars). Using current value."))
                         level_message =current_msg
             except asyncio .TimeoutError :
-                await ctx .send ("⏰ Timeout. Using current value.")
+                await ctx .send (view=V2.simple("⏰ Timeout. Using current value."))
                 level_message =current_msg
 
             current_color =current_settings .get ('embed_color','#000000')
-            await ctx .send ("🎨 **What color should the level-up embeds be?** (hex format like #FF0000)\n"
-            f"Current: `{current_color}`")
+            await ctx .send (view=V2.simple("🎨 **What color should the level-up embeds be?** (hex format like #FF0000)\n"
+            f"Current: `{current_color}`"))
 
             try :
                 color_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if color_msg .content .lower ()=='cancel':
-                    await ctx .send (f"{E.ERROR} Setup cancelled.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Setup cancelled."))
                     return
 
                 if color_msg .content .lower ()=='skip':
@@ -1556,20 +1557,20 @@ class Leveling (commands .Cog ):
                     if validate_hex_color (color_input ):
                         embed_color =color_input
                     else :
-                        await ctx .send (f"{E.ERROR} Invalid hex color. Using current value.")
+                        await ctx .send (view=V2.simple(f"{E.ERROR} Invalid hex color. Using current value."))
                         embed_color =current_color
             except asyncio .TimeoutError :
-                await ctx .send ("⏰ Timeout. Using current value.")
+                await ctx .send (view=V2.simple("⏰ Timeout. Using current value."))
                 embed_color =current_color
 
             current_image =current_settings .get ('level_image','')
-            await ctx .send ("🖼️ **Level-up image URL** (optional, direct image link)\n"
-            f"Current: `{'Set' if current_image else 'None'}`")
+            await ctx .send (view=V2.simple("🖼️ **Level-up image URL** (optional, direct image link)\n"
+            f"Current: `{'Set' if current_image else 'None'}`"))
 
             try :
                 image_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if image_msg .content .lower ()=='cancel':
-                    await ctx .send (f"{E.ERROR} Setup cancelled.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Setup cancelled."))
                     return
 
                 if image_msg .content .lower ()=='skip':
@@ -1577,20 +1578,20 @@ class Leveling (commands .Cog ):
                 else :
                     level_image =image_msg .content .strip ()if image_msg .content .strip ()!='none'else None
                     if level_image and len (level_image )>500 :
-                        await ctx .send (f"{E.ERROR} URL too long. Using current value.")
+                        await ctx .send (view=V2.simple(f"{E.ERROR} URL too long. Using current value."))
                         level_image =current_image
             except asyncio .TimeoutError :
-                await ctx .send ("⏰ Timeout. Using current value.")
+                await ctx .send (view=V2.simple("⏰ Timeout. Using current value."))
                 level_image =current_image
 
             current_thumb =current_settings .get ('thumbnail_enabled',True )
-            await ctx .send ("🖼️ **Show user avatar thumbnail in level-up messages?** (yes/no)\n"
-            f"Current: `{'Yes' if current_thumb else 'No'}`")
+            await ctx .send (view=V2.simple("🖼️ **Show user avatar thumbnail in level-up messages?** (yes/no)\n"
+            f"Current: `{'Yes' if current_thumb else 'No'}`"))
 
             try :
                 thumb_msg =await self .bot .wait_for ('message',check =check ,timeout =60 )
                 if thumb_msg .content .lower ()=='cancel':
-                    await ctx .send (f"{E.ERROR} Setup cancelled.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Setup cancelled."))
                     return
 
                 if thumb_msg .content .lower ()=='skip':
@@ -1598,7 +1599,7 @@ class Leveling (commands .Cog ):
                 else :
                     thumbnail_enabled =thumb_msg .content .lower ()in ['yes','y','true','1','on','enable']
             except asyncio .TimeoutError :
-                await ctx .send ("⏰ Timeout. Using current value.")
+                await ctx .send (view=V2.simple("⏰ Timeout. Using current value."))
                 thumbnail_enabled =current_thumb
 
             embed_color_int =hex_to_int (embed_color )
@@ -1676,7 +1677,7 @@ class Leveling (commands .Cog ):
             )
 
             view =PlaceholdersView ()
-            await ctx .send (embed =final_embed ,view =view )
+            await ctx.send(view=V2.from_view(final_embed, view))
 
         except Exception as e :
             logger .error (f"Error in interactive setup: {e}")
@@ -1687,7 +1688,7 @@ class Leveling (commands .Cog ):
     async def setxp (self ,ctx ,amount :int ):
         try :
             if amount <1 or amount >999 :
-                await ctx .send (f"{E.ERROR} XP per message must be between 1 and 999!")
+                await ctx .send (view=V2.simple(f"{E.ERROR} XP per message must be between 1 and 999!"))
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
@@ -1707,7 +1708,7 @@ class Leveling (commands .Cog ):
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error setting XP amount: {e}")
@@ -1718,7 +1719,7 @@ class Leveling (commands .Cog ):
     async def setmessage (self ,ctx ,*,message :str ):
         try :
             if len (message )>2000 :
-                await ctx .send (f"{E.ERROR} Level-up message must be less than 2000 characters!")
+                await ctx .send (view=V2.simple(f"{E.ERROR} Level-up message must be less than 2000 characters!"))
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
@@ -1738,7 +1739,7 @@ class Leveling (commands .Cog ):
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error setting level message: {e}")
@@ -1753,7 +1754,7 @@ class Leveling (commands .Cog ):
                 color ='#'+color
 
             if not validate_hex_color (color ):
-                await ctx .send (f"{E.ERROR} Invalid hex color format! Use format like #FF0000")
+                await ctx .send (view=V2.simple(f"{E.ERROR} Invalid hex color format! Use format like #FF0000"))
                 return
 
             color_int =hex_to_int (color )
@@ -1775,7 +1776,7 @@ class Leveling (commands .Cog ):
             color =color_int ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error setting embed color: {e}")
@@ -1787,7 +1788,7 @@ class Leveling (commands .Cog ):
         try :
             setting =setting .lower ()
             if setting not in ['on','off','true','false','yes','no','enable','disable']:
-                await ctx .send (f"{E.ERROR} Use: `on/off`, `true/false`, `yes/no`, or `enable/disable`")
+                await ctx .send (view=V2.simple(f"{E.ERROR} Use: `on/off`, `true/false`, `yes/no`, or `enable/disable`"))
                 return
 
             enabled =setting in ['on','true','yes','enable']
@@ -1809,7 +1810,7 @@ class Leveling (commands .Cog ):
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error setting thumbnail: {e}")
@@ -1820,7 +1821,7 @@ class Leveling (commands .Cog ):
     async def cooldown (self ,ctx ,seconds :int ):
         try :
             if seconds <0 or seconds >3600 :
-                await ctx .send (f"{E.ERROR} Cooldown must be between 0 and 3600 seconds (1 hour)!")
+                await ctx .send (view=V2.simple(f"{E.ERROR} Cooldown must be between 0 and 3600 seconds (1 hour)!"))
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
@@ -1840,7 +1841,7 @@ class Leveling (commands .Cog ):
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error setting cooldown: {e}")
@@ -1856,7 +1857,7 @@ class Leveling (commands .Cog ):
     async def rewards_add (self ,ctx ,level :int ,role :discord .Role ,remove_previous :bool =False ):
         try :
             if level <=0 :
-                await ctx .send ("Level must be greater than 0.")
+                await ctx .send (view=V2.simple("Level must be greater than 0."))
                 return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
@@ -1866,7 +1867,7 @@ class Leveling (commands .Cog ):
                 )
                 await db .commit ()
 
-            await ctx .send (f"Added reward {role.mention} for level {level} (Remove Previous: {remove_previous})")
+            await ctx .send (view=V2.simple(f"Added reward {role.mention} for level {level} (Remove Previous: {remove_previous})"))
         except Exception as e :
             logger .error (f"Error in rewards add command: {e}")
             pass
@@ -1882,7 +1883,7 @@ class Leveling (commands .Cog ):
                 )
                 await db .commit ()
 
-            await ctx .send (f"Removed reward for level {level}")
+            await ctx .send (view=V2.simple(f"Removed reward for level {level}"))
         except Exception as e :
             logger .error (f"Error in rewards remove command: {e}")
             pass
@@ -1899,7 +1900,7 @@ class Leveling (commands .Cog ):
                     rewards =await cursor .fetchall ()
 
             if not rewards :
-                await ctx .send ("No level rewards configured.")
+                await ctx .send (view=V2.simple("No level rewards configured."))
                 return
 
             embed =discord .Embed (title ="Level Rewards",color =0x000000 ,timestamp =datetime .now (timezone .utc ))
@@ -1908,7 +1909,7 @@ class Leveling (commands .Cog ):
                 role_name =role .mention if role else "Role not found"
                 embed .add_field (name =f"Level {level}",value =f"Role: {role_name} (Remove Previous: {remove_previous})",inline =False )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error in rewards list command: {e}")
             pass
@@ -1923,11 +1924,11 @@ class Leveling (commands .Cog ):
     async def multiplier_add (self ,ctx ,target_type :str ,target :str ,multiplier :float ):
         try :
             if target_type not in ["role","channel"]:
-                await ctx .send ("Invalid target type. Must be 'role' or 'channel'.")
+                await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
             if multiplier <=0 :
-                await ctx .send ("Multiplier must be greater than 0.")
+                await ctx .send (view=V2.simple("Multiplier must be greater than 0."))
                 return
 
             if target_type =="role":
@@ -1935,14 +1936,14 @@ class Leveling (commands .Cog ):
                     role_id =int (target )
                     target_id =ctx .guild .get_role (role_id ).id
                 except :
-                    await ctx .send ("Invalid role ID.")
+                    await ctx .send (view=V2.simple("Invalid role ID."))
                     return
             else :
                 try :
                     channel_id =int (target )
                     target_id =ctx .guild .get_channel (channel_id ).id
                 except :
-                    await ctx .send ("Invalid channel ID.")
+                    await ctx .send (view=V2.simple("Invalid channel ID."))
                     return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
@@ -1952,7 +1953,7 @@ class Leveling (commands .Cog ):
                 )
                 await db .commit ()
 
-            await ctx .send (f"Added {multiplier}x multiplier for {target_type} {target}")
+            await ctx .send (view=V2.simple(f"Added {multiplier}x multiplier for {target_type} {target}"))
         except Exception as e :
             logger .error (f"Error in multiplier add command: {e}")
             pass
@@ -1962,7 +1963,7 @@ class Leveling (commands .Cog ):
     async def multiplier_remove (self ,ctx ,target_type :str ,target :str ):
         try :
             if target_type not in ["role","channel"]:
-                await ctx .send ("Invalid target type. Must be 'role' or 'channel'.")
+                await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
             if target_type =="role":
@@ -1970,14 +1971,14 @@ class Leveling (commands .Cog ):
                     role_id =int (target )
                     target_id =ctx .guild .get_role (role_id ).id
                 except :
-                    await ctx .send ("Invalid role ID.")
+                    await ctx .send (view=V2.simple("Invalid role ID."))
                     return
             else :
                 try :
                     channel_id =int (target )
                     target_id =ctx .guild .get_channel (channel_id ).id
                 except :
-                    await ctx .send ("Invalid channel ID.")
+                    await ctx .send (view=V2.simple("Invalid channel ID."))
                     return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
@@ -1987,7 +1988,7 @@ class Leveling (commands .Cog ):
                 )
                 await db .commit ()
 
-            await ctx .send (f"Removed multiplier for {target_type} {target}")
+            await ctx .send (view=V2.simple(f"Removed multiplier for {target_type} {target}"))
         except Exception as e :
             logger .error (f"Error in multiplier remove command: {e}")
             pass
@@ -2004,7 +2005,7 @@ class Leveling (commands .Cog ):
                     multipliers =await cursor .fetchall ()
 
             if not multipliers :
-                await ctx .send ("No XP multipliers configured.")
+                await ctx .send (view=V2.simple("No XP multipliers configured."))
                 return
 
             embed =discord .Embed (title ="XP Multipliers",color =0x000000 ,timestamp =datetime .now (timezone .utc ))
@@ -2017,7 +2018,7 @@ class Leveling (commands .Cog ):
                     target_name =channel .mention if channel else "Channel not found"
                 embed .add_field (name =f"{target_type.capitalize()}: {target_name}",value =f"Multiplier: {multiplier}x",inline =False )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error in multiplier list command: {e}")
             pass
@@ -2032,7 +2033,7 @@ class Leveling (commands .Cog ):
     async def blacklist_add (self ,ctx ,target_type :str ,target :str ):
         try :
             if target_type not in ["role","channel"]:
-                await ctx .send ("Invalid target type. Must be 'role' or 'channel'.")
+                await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
             if target_type =="role":
@@ -2040,14 +2041,14 @@ class Leveling (commands .Cog ):
                     role_id =int (target )
                     target_id =ctx .guild .get_role (role_id ).id
                 except :
-                    await ctx .send ("Invalid role ID.")
+                    await ctx .send (view=V2.simple("Invalid role ID."))
                     return
             else :
                 try :
                     channel_id =int (target )
                     target_id =ctx .guild .get_channel (channel_id ).id
                 except :
-                    await ctx .send ("Invalid channel ID.")
+                    await ctx .send (view=V2.simple("Invalid channel ID."))
                     return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
@@ -2057,7 +2058,7 @@ class Leveling (commands .Cog ):
                 )
                 await db .commit ()
 
-            await ctx .send (f"Added {target_type} {target} to the leveling blacklist.")
+            await ctx .send (view=V2.simple(f"Added {target_type} {target} to the leveling blacklist."))
         except Exception as e :
             logger .error (f"Error in blacklist add command: {e}")
             pass
@@ -2067,7 +2068,7 @@ class Leveling (commands .Cog ):
     async def blacklist_remove (self ,ctx ,target_type :str ,target :str ):
         try :
             if target_type not in ["role","channel"]:
-                await ctx .send ("Invalid target type. Must be 'role' or 'channel'.")
+                await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
             if target_type =="role":
@@ -2075,14 +2076,14 @@ class Leveling (commands .Cog ):
                     role_id =int (target )
                     target_id =ctx .guild .get_role (role_id ).id
                 except :
-                    await ctx .send ("Invalid role ID.")
+                    await ctx .send (view=V2.simple("Invalid role ID."))
                     return
             else :
                 try :
                     channel_id =int (target )
                     target_id =ctx .guild .get_channel (channel_id ).id
                 except :
-                    await ctx .send ("Invalid channel ID.")
+                    await ctx .send (view=V2.simple("Invalid channel ID."))
                     return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
@@ -2092,7 +2093,7 @@ class Leveling (commands .Cog ):
                 )
                 await db .commit ()
 
-            await ctx .send (f"Removed {target_type} {target} from the leveling blacklist.")
+            await ctx .send (view=V2.simple(f"Removed {target_type} {target} from the leveling blacklist."))
         except Exception as e :
             logger .error (f"Error in blacklist remove command: {e}")
             pass
@@ -2109,7 +2110,7 @@ class Leveling (commands .Cog ):
                     blacklisted =await cursor .fetchall ()
 
             if not blacklisted :
-                await ctx .send ("The leveling blacklist is empty.")
+                await ctx .send (view=V2.simple("The leveling blacklist is empty."))
                 return
 
             embed =discord .Embed (title ="Leveling Blacklist",color =0x000000 ,timestamp =datetime .now (timezone .utc ))
@@ -2122,7 +2123,7 @@ class Leveling (commands .Cog ):
                     target_name =channel .mention if channel else "Channel not found"
                 embed .add_field (name =f"{target_type.capitalize()}: {target_name}",value ="\u200b",inline =False )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error in blacklist list command: {e}")
             pass
@@ -2153,14 +2154,14 @@ class Leveling (commands .Cog ):
     async def set_level_role (self ,ctx ,level :int ,role :discord .Role ):
         try :
             if level <=0 :
-                await ctx .send ("Level must be greater than 0.")
+                await ctx .send (view=V2.simple("Level must be greater than 0."))
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
                 await db .execute ("INSERT OR REPLACE INTO level_rewards (guild_id, level, role_id) VALUES (?, ?, ?)",(ctx .guild .id ,level ,role .id ))
                 await db .commit ()
 
-            await ctx .send (f"Set role {role.mention} for level {level}.")
+            await ctx .send (view=V2.simple(f"Set role {role.mention} for level {level}."))
         except Exception as e :
             logger .error (f"Error setting level role: {e}")
             pass
@@ -2173,7 +2174,7 @@ class Leveling (commands .Cog ):
                 await db .execute ("DELETE FROM level_rewards WHERE guild_id = ? AND level = ?",(ctx .guild .id ,level ))
                 await db .commit ()
 
-            await ctx .send (f"Removed role for level {level}.")
+            await ctx .send (view=V2.simple(f"Removed role for level {level}."))
         except Exception as e :
             logger .error (f"Error removing level role: {e}")
             pass
@@ -2187,7 +2188,7 @@ class Leveling (commands .Cog ):
                     roles =await cursor .fetchall ()
 
             if not roles :
-                await ctx .send ("No level roles set for this server.")
+                await ctx .send (view=V2.simple("No level roles set for this server."))
                 return
 
             embed =discord .Embed (title ="Level Roles",color =0x000000 ,timestamp =datetime .now (timezone .utc ))
@@ -2196,7 +2197,7 @@ class Leveling (commands .Cog ):
                 role_name =role .mention if role else "Role not found"
                 embed .add_field (name =f"Level {level}",value =f"Role: {role_name}",inline =False )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error listing level roles: {e}")
             pass
@@ -2209,7 +2210,7 @@ class Leveling (commands .Cog ):
                 await db .execute ("UPDATE user_xp SET xp = 0, level = 1 WHERE guild_id = ? AND user_id = ?",(ctx .guild .id ,member .id ))
                 await db .commit ()
 
-            await ctx .send (f"Successfully reset XP for {member.mention}.")
+            await ctx .send (view=V2.simple(f"Successfully reset XP for {member.mention}."))
         except Exception as e :
             logger .error (f"Error resetting XP: {e}")
             pass
@@ -2223,7 +2224,7 @@ class Leveling (commands .Cog ):
                 await db .execute ("UPDATE user_xp SET xp = ?, level = ? WHERE guild_id = ? AND user_id = ?",(xp ,level ,ctx .guild .id ,member .id ))
                 await db .commit ()
 
-            await ctx .send (f"Successfully set XP for {member.mention} to {xp:,}.")
+            await ctx .send (view=V2.simple(f"Successfully set XP for {member.mention} to {xp:,}."))
         except Exception as e :
             logger .error (f"Error setting XP: {e}")
             pass
@@ -2237,7 +2238,7 @@ class Leveling (commands .Cog ):
                 await db .execute ("UPDATE user_xp SET xp = ?, level = ? WHERE guild_id = ? AND user_id = ?",(xp ,level ,ctx .guild .id ,member .id ))
                 await db .commit ()
 
-            await ctx .send (f"Successfully set level for {member.mention} to {level:,}.")
+            await ctx .send (view=V2.simple(f"Successfully set level for {member.mention} to {level:,}."))
         except Exception as e :
             logger .error (f"Error setting level: {e}")
             pass
@@ -2258,7 +2259,7 @@ class Leveling (commands .Cog ):
         color =0x00BFFF ,
         timestamp =datetime .now (timezone .utc )
         )
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @level .command (name ="enable",description ="Enable the leveling system")
     @commands .has_permissions (administrator =True )
@@ -2271,7 +2272,7 @@ class Leveling (commands .Cog ):
 
                 if result :
                     if result [0 ]==1 :
-                        await ctx .send (f"{E.WARN} Leveling system is already enabled!")
+                        await ctx .send (view=V2.simple(f"{E.WARN} Leveling system is already enabled!"))
                         return
 
                     await db .execute ("UPDATE leveling_settings SET enabled = 1 WHERE guild_id = ?",(ctx .guild .id ,))
@@ -2291,7 +2292,7 @@ class Leveling (commands .Cog ):
             color =0x00FF00 ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error enabling leveling system: {e}")
@@ -2307,11 +2308,11 @@ class Leveling (commands .Cog ):
                     result =await cursor .fetchone ()
 
                 if not result :
-                    await ctx .send (f"{E.WARN} Leveling system is not configured for this server!")
+                    await ctx .send (view=V2.simple(f"{E.WARN} Leveling system is not configured for this server!"))
                     return
 
                 if result [0 ]==0 :
-                    await ctx .send (f"{E.WARN} Leveling system is already disabled!")
+                    await ctx .send (view=V2.simple(f"{E.WARN} Leveling system is already disabled!"))
                     return
 
                 await db .execute ("UPDATE leveling_settings SET enabled = 0 WHERE guild_id = ?",(ctx .guild .id ,))
@@ -2328,7 +2329,7 @@ class Leveling (commands .Cog ):
             color =0xFF0000 ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error disabling leveling system: {e}")
@@ -2442,17 +2443,17 @@ class Leveling (commands .Cog ):
 
                 file =discord .File (fp =rank_card ,filename ="rank_card.png")
                 embed .set_image (url ="attachment://rank_card.png")
-                await ctx .send (embed =embed ,file =file )
+                await ctx.send(file=file, view=V2.embed_to_v2(embed))
                 try :
                     rank_card .close ()
                 except :
                     pass
             else :
 
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
                 if isinstance (rank_card ,str ):
 
-                    await ctx .send (f"```{rank_card}```")
+                    await ctx .send (view=V2.simple(f"```{rank_card}```"))
 
         except Exception as e :
             logger .error (f"Error in level stats command: {e}")
@@ -2481,7 +2482,7 @@ class Leveling (commands .Cog ):
             color =0x00BFFF ,
             timestamp =datetime .now (timezone .utc )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error setting level channel: {e}")

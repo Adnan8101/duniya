@@ -11,6 +11,7 @@ from discord .ext import commands
 from PIL import Image ,ImageFilter ,ImageOps
 
 from .utils import *
+from core.v2 import V2
 
 class CountryGuesser :
 
@@ -152,7 +153,7 @@ class CountryGuesser :
         self .embed =self .get_embed ()
         self .embed .set_footer (text ="send your guess within 100 seconds into the chat now!")
 
-        self .message =await ctx .send (embed =self .embed ,file =file )
+        self .message =await ctx.send(file=file, view=V2.embed_to_v2(self.embed))
 
         self .accepted_length =None
         start_time =asyncio .get_event_loop ().time ()
@@ -168,7 +169,7 @@ class CountryGuesser :
             if response ==self .country :
                 elapsed_time =round (asyncio .get_event_loop ().time ()-start_time ,2 )
                 await msg .reply (
-                f"That is correct! The country was `{self.country.title()}`"
+                view=V2.simple(f"That is correct! The country was `{self.country.title()}`")
                 )
                 return await self .end_game (ctx ,msg .author ,elapsed_time )
             else :
@@ -176,10 +177,10 @@ class CountryGuesser :
 
                 if self .responses_count %10 ==0 and self .hints :
                     hint =self .get_hint ()
-                    await ctx .send (f"Hint: `{hint}`")
+                    await ctx .send (view=V2.simple(f"Hint: `{hint}`"))
 
                 await msg .reply (
-                f"That was incorrect! but you are `{acc}%` of the way there!",
+                view=V2.simple(f"That was incorrect! but you are `{acc}%` of the way there!"),
                 mention_author =False ,
                 )
 
@@ -204,7 +205,7 @@ class CountryGuesser :
         else :
             embed .description =f"Time's up! No one guessed the country. The correct answer was `{self.country.title()}`."
 
-        return await ctx .send (embed =embed )
+        return await ctx.send(view=V2.embed_to_v2(embed))
 
     async def end_game_manually (self ,ctx :commands .Context ):
         await self .end_game (ctx ,manual_end =True )

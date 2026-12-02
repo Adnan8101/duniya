@@ -4,6 +4,7 @@ from discord .ext import commands
 
 import aiosqlite
 from utils.emojis import E
+from core.v2 import V2
 
 class Unblacklist (commands .Cog ):
 
@@ -40,11 +41,11 @@ class Unblacklist (commands .Cog ):
 
         if changes :
 
-            await ctx .send (f"{E.VERIFIED} Unblacklisted guild with ID: `{guild_id}`")
+            await ctx .send (view=V2.simple(f"{E.VERIFIED} Unblacklisted guild with ID: `{guild_id}`"))
 
         else :
 
-            await ctx .send (f"{E.ERROR} No blacklisted guild found with ID: `{guild_id}`")
+            await ctx .send (view=V2.simple(f"{E.ERROR} No blacklisted guild found with ID: `{guild_id}`"))
 
 async def setup (bot ):
 

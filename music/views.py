@@ -24,6 +24,7 @@ from .player import LOOP_LABELS, MusicPlayer
 from .search import requester_id, requester_name
 from .settings import SOURCES
 from .ui import SEP, MusicView, button, card, container, select, text, track_block
+from core.v2 import V2
 
 SECONDARY = discord.ButtonStyle.secondary
 DANGER = discord.ButtonStyle.danger
@@ -816,15 +817,15 @@ class SearchView(TrackPickerView):
                 await interaction.response.defer(ephemeral=True, thinking=True)
                 artist = self.artists[index] if index < len(self.artists) else None
                 if artist is None:
-                    return await interaction.followup.send(f"**{E.cross} Artist data not found. Please try searching again.**", ephemeral=True)
+                    return await interaction.followup.send(view=V2.simple(f"**{E.cross} Artist data not found. Please try searching again.**"), ephemeral=True)
                 tracks = await self._fetch(artist.author or artist.title)
                 if not tracks:
-                    return await interaction.followup.send(f"**{E.cross} No tracks found for this artist.**", ephemeral=True)
+                    return await interaction.followup.send(view=V2.simple(f"**{E.cross} No tracks found for this artist.**"), ephemeral=True)
                 view = ArtistView(self.manager, self.player, tracks, artist.author or artist.title)
                 view.message = await interaction.followup.send(view=view, ephemeral=True, wait=True)
             except Exception:
                 try:
-                    await interaction.followup.send(f"**{E.cross} Something went wrong while loading artist tracks.**", ephemeral=True)
+                    await interaction.followup.send(view=V2.simple(f"**{E.cross} Something went wrong while loading artist tracks.**"), ephemeral=True)
                 except discord.HTTPException:
                     pass
         return callback

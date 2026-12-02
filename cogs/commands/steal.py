@@ -5,6 +5,7 @@ import aiohttp
 from io import BytesIO
 import re
 from utils.Tools import *
+from core.v2 import V2
 
 class Steal(commands.Cog):
     def __init__(self, bot):
@@ -27,7 +28,7 @@ class Steal(commands.Cog):
         if emote:
             await self.process_emoji(ctx, emote)
         else:
-            await ctx.send(embed=discord.Embed(title="Steal", description="No emoji or sticker found", color=0x000000))
+            await ctx.send(view=V2.simple('No emoji or sticker found', title='Steal', color=0))
 
     async def _download(self, url: str) -> bytes:
         async with aiohttp.ClientSession() as session:
@@ -45,31 +46,31 @@ class Steal(commands.Cog):
                 url = f"https://cdn.discordapp.com/emojis/{emoji_id}.{ext}"
                 await self.add_emoji(ctx, url, name, animated=anim)
             else:
-                await ctx.send(embed=discord.Embed(title="Steal", description="Invalid emoji", color=0x000000))
+                await ctx.send(view=V2.simple('Invalid emoji', title='Steal', color=0))
         except Exception as e:
-            await ctx.send(embed=discord.Embed(title="Steal", description=f"Failed to add emoji: {e}", color=0x000000))
+            await ctx.send(view=V2.simple(f'Failed to add emoji: {e}', title='Steal', color=0))
 
     async def add_emoji(self, ctx, url: str, name: str, animated: bool):
         try:
             if not self.has_emoji_slot(ctx.guild, animated):
-                return await ctx.send(embed=discord.Embed(title="Steal", description="No more emoji slots available", color=0x2F3136))
+                return await ctx.send(view=V2.simple('No more emoji slots available', title='Steal', color=3092790))
             sanitized_name = self.sanitize_name(name)
             img = await self._download(url)
             emote = await ctx.guild.create_custom_emoji(name=sanitized_name, image=img)
-            await ctx.send(embed=discord.Embed(title="Steal", description=f'Added emoji "**{emote}**"!', color=0x000000))
+            await ctx.send(view=V2.simple(f'Added emoji "**{emote}**"!', title='Steal', color=0))
         except Exception as e:
-            await ctx.send(embed=discord.Embed(title="Steal", description=f"Failed to add emoji: {e}", color=0x2F3136))
+            await ctx.send(view=V2.simple(f'Failed to add emoji: {e}', title='Steal', color=3092790))
 
     async def add_sticker(self, ctx, url: str, name: str):
         try:
             if len(ctx.guild.stickers) >= self.get_max_sticker_count(ctx.guild):
-                return await ctx.send(embed=discord.Embed(title="Steal", description="No more sticker slots available", color=0x000000))
+                return await ctx.send(view=V2.simple('No more sticker slots available', title='Steal', color=0))
             sanitized_name = self.sanitize_name(name)
             img = BytesIO(await self._download(url))
             await ctx.guild.create_sticker(name=sanitized_name, description="Added by bot", file=discord.File(img, filename="sticker.png"), emoji="⭐")
-            await ctx.send(embed=discord.Embed(title="Steal", description=f'Added sticker "**{sanitized_name}**"!', color=0x000000))
+            await ctx.send(view=V2.simple(f'Added sticker "**{sanitized_name}**"!', title='Steal', color=0))
         except Exception as e:
-            await ctx.send(embed=discord.Embed(title="Steal", description=f"Failed to add sticker: {e}", color=0x000000))
+            await ctx.send(view=V2.simple(f'Failed to add sticker: {e}', title='Steal', color=0))
 
     def sanitize_name(self, name: str) -> str:
         return re.sub(r"[^a-zA-Z0-9_]", "_", name)[:32]
@@ -98,13 +99,13 @@ class Steal(commands.Cog):
             @discord.ui.button(label="Steal as Emoji", style=discord.ButtonStyle.primary)
             async def steal_as_emoji(self, interaction: discord.Interaction, button: discord.ui.Button):
                 if interaction.user.id != ctx.author.id:
-                    return await interaction.response.send_message("This interaction is not for you.", ephemeral=True)
+                    return await interaction.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
                 await interaction.response.defer()
                 for sticker in stickers:
                     if sticker.format in (discord.StickerFormatType.png, discord.StickerFormatType.apng, discord.StickerFormatType.lottie):
                         await cog.add_emoji(ctx, sticker.url, sticker.name.replace(" ", "_"), animated=(sticker.format == discord.StickerFormatType.apng))
                     else:
-                        await ctx.send(embed=discord.Embed(title="Steal", description=f"Unsupported sticker format for {sticker.name}", color=0x000000))
+                        await ctx.send(view=V2.simple(f'Unsupported sticker format for {sticker.name}', title='Steal', color=0))
                 for attachment in attachments:
                     await cog.add_emoji(ctx, attachment.url, attachment.filename.split(".")[0].replace(" ", "_"), animated=False)
                 for emote in emojis:
@@ -113,7 +114,7 @@ class Steal(commands.Cog):
             @discord.ui.button(label="Steal as Sticker", style=discord.ButtonStyle.success)
             async def steal_as_sticker(self, interaction: discord.Interaction, button: discord.ui.Button):
                 if interaction.user.id != ctx.author.id:
-                    return await interaction.response.send_message("This interaction is not for you.", ephemeral=True)
+                    return await interaction.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
                 await interaction.response.defer()
                 for sticker in stickers:
                     await cog.add_sticker(ctx, sticker.url, sticker.name)
@@ -133,7 +134,7 @@ class Steal(commands.Cog):
         elif emojis:
             emoji_id = emojis[0].split(":")[2][:-1]
             embed.set_image(url=f"https://cdn.discordapp.com/emojis/{emoji_id}.png")
-        await ctx.send(embed=embed, view=StealView())
+        await ctx.send(view=V2.from_view(embed, StealView()))
 
 async def setup(bot):
     await bot.add_cog(Steal(bot))

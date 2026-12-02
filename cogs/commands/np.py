@@ -9,6 +9,7 @@ from discord import ui
 from utils.config import OWNER_IDS, SUPPORT_LINK, log_channel as get_log_channel
 from utils import Paginator, DescriptionEmbedPaginator
 from utils.emojis import E
+from core.v2 import V2
 
 def load_owner_ids():
     return OWNER_IDS
@@ -40,7 +41,7 @@ class TimeSelect(Select):
 
     async def callback(self, interaction: discord.Interaction):
         if interaction.user != self.author:
-            return await interaction.response.send_message("You can't select this option.", ephemeral=True)
+            return await interaction.response.send_message(view=V2.simple("You can't select this option."), ephemeral=True)
 
         duration_mapping = {
             "10m": timedelta(minutes=10),
@@ -79,12 +80,12 @@ class TimeSelect(Select):
                 color=0x000000
             )
             embed.set_thumbnail(url=self.user.avatar.url if self.user.avatar else self.user.default_avatar.url)
-            await log_channel.send(embed=embed)
+            await log_channel.send(view=V2.embed_to_v2(embed))
 
         embed = discord.Embed(description=f"**Added Global No Prefix**:\n{E.BULLET} **User**: **[{self.user}](https://discord.com/users/{self.user.id})**\n{E.TAG} **User Mention**: {self.user.mention}\n{E.BULLET} **User ID**: {self.user.id}\n\n__**Additional Info**__:\n **Added By**: **[{self.author.display_name}](https://discord.com/users/{self.author.id})**\n{E.BULLET} **Expiry Time:** {expiry_text}\n{E.BULLET} **Timestamp:** {expiry_timestamp}", color=0x000000)
         embed.set_author(name="Added No Prefix", icon_url="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
         embed.set_footer(text="DM will be sent to the user in case No prefix is expired.")
-        await interaction.response.edit_message(embed=embed, view=None)
+        await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed))
 
 class TimeSelectView(View):
     def __init__(self, user, db_path, author):
@@ -173,7 +174,7 @@ class NoPrefix(commands.Cog):
                             )
                             embed_log.set_thumbnail(url=user.display_avatar.url if user.avatar else user.default_avatar.url)
                             embed_log.set_footer(text="No Prefix Removal Log")
-                            await log_channel.send(embed=embed_log)
+                            await log_channel.send(view=V2.embed_to_v2(embed_log))
 
                         embed = discord.Embed(
                             description=f"{E.WARN} Your No Prefix status has **Expired**. You will now require the prefix to use commands.",
@@ -187,7 +188,7 @@ class NoPrefix(commands.Cog):
                             view.add_item(Button(label='Support', style=discord.ButtonStyle.link, url=SUPPORT_LINK))
 
                         try:
-                            await user.send(f"{user.mention}", embed=embed, view=view)
+                            await user.send(f'{user.mention}', view=V2.from_view(embed, view))
                         except discord.Forbidden:
                             pass
                         except discord.HTTPException:
@@ -244,7 +245,7 @@ class NoPrefix(commands.Cog):
             if result:
                 embed = discord.Embed(description=f"**{user}** is Already in No prefix list\n\n **Requested By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n", color=0x000000)
                 embed.set_author(name="Error")
-                await ctx.reply(embed=embed)
+                await ctx.reply(view=V2.embed_to_v2(embed))
                 return
 
         container = ui.Container(accent_color=None)
@@ -271,7 +272,7 @@ class NoPrefix(commands.Cog):
 
         async def select_callback(interaction: discord.Interaction):
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("You can't select this option.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("You can't select this option."), ephemeral=True)
 
             duration_mapping = {
                 "10m": timedelta(minutes=10),
@@ -310,7 +311,7 @@ class NoPrefix(commands.Cog):
                     color=0x000000
                 )
                 embed.set_thumbnail(url=user.avatar.url if user.avatar else user.default_avatar.url)
-                await log_channel.send(embed=embed)
+                await log_channel.send(view=V2.embed_to_v2(embed))
 
             success_container = ui.Container(
                 ui.TextDisplay(f"-# {E.BOT} Added No Prefix"),
@@ -339,7 +340,7 @@ class NoPrefix(commands.Cog):
             if not result:
                 embed = discord.Embed(description=f"**{user}** is Not in the No Prefix list\n\n{E.HAMMER} **Requested By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n", color=0x000000)
                 embed.set_author(name="Error")
-                await ctx.reply(embed=embed)
+                await ctx.reply(view=V2.embed_to_v2(embed))
                 return
 
             await db.execute("DELETE FROM np WHERE id = ?", (user.id,))
@@ -370,7 +371,7 @@ class NoPrefix(commands.Cog):
             )
             embed_log.set_thumbnail(url=user.display_avatar.url if user.avatar else user.default_avatar.url)
             embed_log.set_footer(text="No Prefix Removal Log")
-            await log_channel.send(embed=embed_log)
+            await log_channel.send(view=V2.embed_to_v2(embed_log))
 
     @_np.command(name="status", help="Check if a user is in the No Prefix list and show details.")
     @commands.check(is_owner_or_staff)
@@ -430,22 +431,22 @@ class NoPrefix(commands.Cog):
         async with aiosqlite.connect(self.db_path) as db:
             async with db.execute("SELECT 1 FROM autonp WHERE guild_id = ?", (guild_id,)) as cursor:
                 if await cursor.fetchone():
-                    await ctx.reply("Guild is already added.")
+                    await ctx.reply(view=V2.simple("Guild is already added."))
                     return
             await db.execute("INSERT INTO autonp (guild_id) VALUES (?)", (guild_id,))
             await db.commit()
-        await ctx.reply(f"Guild {guild_id} added to auto no-prefix.")
+        await ctx.reply(view=V2.simple(f"Guild {guild_id} added to auto no-prefix."))
 
     @autonp_guild.command(name="remove", help="Remove a guild from auto no-prefix.")
     async def remove_guild(self, ctx, guild_id: int):
         async with aiosqlite.connect(self.db_path) as db:
             async with db.execute("SELECT 1 FROM autonp WHERE guild_id = ?", (guild_id,)) as cursor:
                 if not await cursor.fetchone():
-                    await ctx.reply("Guild is not in auto no-prefix.")
+                    await ctx.reply(view=V2.simple("Guild is not in auto no-prefix."))
                     return
             await db.execute("DELETE FROM autonp WHERE guild_id = ?", (guild_id,))
             await db.commit()
-        await ctx.reply(f"Guild {guild_id} removed from auto no-prefix.")
+        await ctx.reply(view=V2.simple(f"Guild {guild_id} removed from auto no-prefix."))
 
     @autonp_guild.command(name="list", help="List all guilds with auto no-prefix.")
     @commands.check(is_owner_or_staff)
@@ -454,7 +455,7 @@ class NoPrefix(commands.Cog):
             async with db.execute("SELECT guild_id FROM autonp") as cursor:
                 guilds = [row[0] for row in await cursor.fetchall()]
                 if not guilds:
-                    await ctx.reply("No guilds in auto no-prefix.", mention_author=False)
+                    await ctx.reply(view=V2.simple("No guilds in auto no-prefix."), mention_author=False)
                     return
                 await ctx.reply(f"Guilds in auto no-prefix:\n" + "\n".join(str(g) for g in guilds), mention_author=False)
 
@@ -479,7 +480,7 @@ class NoPrefix(commands.Cog):
                         description=f"**User**: **[{after}](https://discord.com/users/{after.id})** (ID: {after.id})\n**Server**: {after.guild.name}",
                         color=0x00FF00
                     )
-                    message = await log_channel.send(embed=embed)
+                    message = await log_channel.send(view=V2.embed_to_v2(embed))
                     try:
                         await message.publish()
                     except Exception:
@@ -502,7 +503,7 @@ class NoPrefix(commands.Cog):
                     description=f"**User**: **[{user}](https://discord.com/users/{user.id})** (ID: {user.id})\n**Server**: {user.guild.name}",
                     color=0xFF0000
                 )
-                message = await log_channel.send(embed=embed)
+                message = await log_channel.send(view=V2.embed_to_v2(embed))
                 try:
                     await message.publish()
                 except Exception:
@@ -520,7 +521,7 @@ class NoPrefix(commands.Cog):
             color=0x000000
         )
         try:
-            await user.send(embed=embed)
+            await user.send(view=V2.embed_to_v2(embed))
         except discord.Forbidden:
             pass
         except discord.HTTPException:
@@ -542,7 +543,7 @@ class NoPrefix(commands.Cog):
                               color=0x000000)
 
         try:
-            await user.send(embed=embed)
+            await user.send(view=V2.embed_to_v2(embed))
         except discord.Forbidden:
             pass
         except discord.HTTPException:

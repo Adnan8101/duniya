@@ -5,6 +5,8 @@ import random
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 from utils.emojis import E
+from discord import ui
+from core.v2 import V2
 
 class GiveawaySecurity:
     @staticmethod
@@ -83,8 +85,7 @@ class GiveawaySecurity:
 
 class GiveawayTemplates:
     @staticmethod
-    def create_giveaway_embed(prize: str, end_timestamp: int, winners_count: int, host: discord.Member, guild: discord.Guild, custom_image: Optional[str] = None, custom_thumbnail: Optional[str] = None, description: Optional[str] = None, requirements: Optional[List[str]] = None) -> discord.Embed:
-        embed = discord.Embed(title=f"{E.WINNER} {prize} {E.WINNER}", color=0x000000)
+    def create_giveaway_embed(prize: str, end_timestamp: int, winners_count: int, host: discord.Member, guild: discord.Guild, custom_image: Optional[str] = None, custom_thumbnail: Optional[str] = None, description: Optional[str] = None, requirements: Optional[List[str]] = None) -> ui.LayoutView:
         desc_parts = []
         if description:
             desc_parts.extend([f"*{description}*", ""])
@@ -96,22 +97,20 @@ class GiveawayTemplates:
         if requirements:
             desc_parts.extend(["", "**Requirements:**"] + [f"{E.BULLET} {req}" for req in requirements])
         desc_parts.extend(["", f"{E.WINNER} **React with {E.WINNER} to enter!**"])
-        embed.description = "\n".join(desc_parts)
-        if custom_thumbnail:
-            embed.set_thumbnail(url=custom_thumbnail)
-        elif guild.icon:
-            embed.set_thumbnail(url=guild.icon.url)
-        if custom_image:
-            embed.set_image(url=custom_image)
-        embed.set_footer(text="Ends at", icon_url=host.display_avatar.url)
-        embed.timestamp = datetime.fromtimestamp(end_timestamp, tz=timezone.utc)
-        return embed
+        thumbnail = custom_thumbnail or (guild.icon.url if guild.icon else None)
+        return V2.card(
+            title=f"{E.WINNER} {prize} {E.WINNER}",
+            description="\n".join(desc_parts),
+            footer=f"Ends at \u2022 <t:{end_timestamp}:f>",
+            color=0x000000,
+            thumbnail=thumbnail,
+            image=custom_image,
+        )
 
     @staticmethod
-    def create_ended_embed(prize: str, winners: List[int], participants_count: int, host: discord.Member, guild: discord.Guild, message_url: str, ended_timestamp: Optional[int] = None) -> discord.Embed:
+    def create_ended_embed(prize: str, winners: List[int], participants_count: int, host: discord.Member, guild: discord.Guild, message_url: str, ended_timestamp: Optional[int] = None) -> ui.LayoutView:
         if ended_timestamp is None:
             ended_timestamp = int(datetime.now(timezone.utc).timestamp())
-        embed = discord.Embed(title=f"{E.WINNER} {prize} {E.WINNER}", color=0x000000)
         if winners:
             winner_mentions = ", ".join(f"<@{w}>" for w in winners)
             winner_label = "Winner" if len(winners) == 1 else "Winners"
@@ -131,26 +130,27 @@ class GiveawayTemplates:
                 "",
                 "**Not enough participants to determine a winner**",
             ]
-        embed.description = "\n".join(desc_parts)
-        if guild.icon:
-            embed.set_thumbnail(url=guild.icon.url)
-        embed.set_footer(text=f"Giveaway Ended • {guild.name}", icon_url=guild.icon.url if guild.icon else None)
-        embed.timestamp = datetime.fromtimestamp(ended_timestamp, tz=timezone.utc)
-        return embed
+        return V2.card(
+            title=f"{E.WINNER} {prize} {E.WINNER}",
+            description="\n".join(desc_parts),
+            footer=f"Giveaway Ended \u2022 {guild.name}",
+            color=0x000000,
+            thumbnail=guild.icon.url if guild.icon else None,
+        )
 
     @staticmethod
-    def create_winner_announcement_embed(prize: str, winners: List[int], host: discord.Member, message_url: str, is_reroll: bool = False) -> Tuple[str, discord.Embed]:
+    def create_winner_announcement_embed(prize: str, winners: List[int], host: discord.Member, message_url: str, is_reroll: bool = False) -> Tuple[str, ui.LayoutView]:
         winner_mentions = ", ".join(f"<@{w}>" for w in winners)
         action_text = "Reroll Winner" if is_reroll else "Giveaway Winner"
         if len(winners) > 1:
             action_text += "s"
         content = f"**Congratulations {winner_mentions}!**"
-        embed = discord.Embed(
+        layout = V2.card(
             title=f"{action_text}!",
             description=f"You won **{prize}**!\n\n{E.BULLET} **Hosted by:** {host.mention if host else 'Unknown'}\n{E.BULLET} **[Jump to Giveaway]({message_url})**\n\nContact the host to claim your prize!",
             color=0x000000,
         )
-        return content, embed
+        return content, layout
 
 class GiveawayAnalytics:
     @staticmethod
@@ -169,8 +169,7 @@ class GiveawayAnalytics:
         return f"{days}d {hours}h" if hours > 0 else f"{days} day{'s' if days != 1 else ''}"
 
     @staticmethod
-    def create_stats_embed(guild: discord.Guild, active_count: int, total_hosted: int, total_participants: int, most_popular_prize: Optional[str] = None) -> discord.Embed:
-        embed = discord.Embed(title=f"Giveaway Statistics - {guild.name}", color=0x000000)
+    def create_stats_embed(guild: discord.Guild, active_count: int, total_hosted: int, total_participants: int, most_popular_prize: Optional[str] = None) -> ui.LayoutView:
         stats_text = [
             f"**Active Giveaways:** {active_count}",
             f"**Total Hosted:** {total_hosted:,}",
@@ -180,8 +179,9 @@ class GiveawayAnalytics:
             stats_text.append(f"**Average Entries:** {total_participants / total_hosted:.1f}")
         if most_popular_prize:
             stats_text.append(f"**Most Popular Prize:** {most_popular_prize}")
-        embed.description = "\n".join(stats_text)
-        if guild.icon:
-            embed.set_thumbnail(url=guild.icon.url)
-        embed.timestamp = datetime.now(timezone.utc)
-        return embed
+        return V2.card(
+            title=f"Giveaway Statistics - {guild.name}",
+            description="\n".join(stats_text),
+            color=0x000000,
+            thumbnail=guild.icon.url if guild.icon else None,
+        )

@@ -17,6 +17,7 @@ import discord
 from discord .ext import commands
 
 from .utils import *
+from core.v2 import V2
 
 class UserData (TypedDict ):
     user :discord .User
@@ -91,7 +92,7 @@ class TypeRacer :
                     break
                 else :
                     return await ctx .reply (
-                    "Looks like no one responded",
+                    view=V2.simple("Looks like no one responded"),
                     allowed_mentions =discord .AllowedMentions .none (),
                     )
 
@@ -111,7 +112,7 @@ class TypeRacer :
             self .embed .description +=(
             self .format_line (len (winners ),winners [len (winners )-1 ])+"\n"
             )
-            await self .message .edit (embed =self .embed )
+            await self.message.edit(content=None, view=V2.embed_to_v2(self.embed))
 
             await message .add_reaction (self .EMOJI_MAP [len (winners )])
 
@@ -124,9 +125,7 @@ class TypeRacer :
         )
         embed .add_field (name ="Winners",value ="\n".join (desc ))
 
-        return await ctx .reply (
-        embed =embed ,allowed_mentions =discord .AllowedMentions .none ()
-        )
+        return await ctx.reply(allowed_mentions=discord.AllowedMentions.none(), view=V2.embed_to_v2(embed))
 
     async def start (
     self ,
@@ -184,7 +183,7 @@ class TypeRacer :
             embed .set_author (name =ctx .author .name ,icon_url =av )
 
         self .embed =embed
-        self .message =await ctx .send (embed =embed ,file =discord .File (buffer ,"tr.png"))
+        self .message =await ctx.send(file=discord.File(buffer, 'tr.png'), view=V2.embed_to_v2(embed))
 
         await self .wait_for_tr_response (
         ctx ,text ,timeout =timeout ,min_accuracy =min_accuracy

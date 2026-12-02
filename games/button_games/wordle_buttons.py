@@ -7,6 +7,7 @@ from discord .ext import commands
 
 from ..wordle import Wordle
 from ..utils import DiscordColor ,DEFAULT_COLOR ,BaseView
+from core.v2 import V2
 
 class WordInput (discord .ui .Modal ,title ="Word Input"):
     word =discord .ui .TextInput (
@@ -27,7 +28,7 @@ class WordInput (discord .ui .Modal ,title ="Word Input"):
 
         if content not in game ._valid_words :
             return await interaction .response .send_message (
-            "That is not a valid word!",ephemeral =True
+            view=V2.simple("That is not a valid word!"),ephemeral =True
             )
         else :
             won =game .parse_guess (content )
@@ -39,11 +40,11 @@ class WordInput (discord .ui .Modal ,title ="Word Input"):
 
             if won :
                 await interaction .message .reply (
-                "Game Over! You won!",mention_author =True
+                view=V2.simple("Game Over! You won!"),mention_author =True
                 )
             elif lost :=len (game .guesses )>=6 :
                 await interaction .message .reply (
-                f"Game Over! You lose, the word was: **{game.word}**",
+                view=V2.simple(f"Game Over! You lose, the word was: **{game.word}**"),
                 mention_author =True ,
                 )
 
@@ -51,9 +52,7 @@ class WordInput (discord .ui .Modal ,title ="Word Input"):
                 self .view .disable_all ()
                 self .view .stop ()
 
-            return await interaction .response .edit_message (
-            embed =embed ,attachments =[file ],view =self .view
-            )
+            return await interaction.response.edit_message(content=None, attachments=[file], view=V2.from_view(embed, self.view))
 
 class WordInputButton (discord .ui .Button ["WordleView"]):
     def __init__ (self ,*,cancel_button :bool =False ):
@@ -68,12 +67,12 @@ class WordInputButton (discord .ui .Button ["WordleView"]):
         game =self .view .game
         if interaction .user !=game .player :
             return await interaction .response .send_message (
-            "This isn't your game!",ephemeral =True
+            view=V2.simple("This isn't your game!"),ephemeral =True
             )
         else :
             if self .label =="Cancel":
                 await interaction .response .send_message (
-                f"Game Over! the word was: **{game.word}**"
+                view=V2.simple(f"Game Over! the word was: **{game.word}**")
                 )
                 await interaction .message .delete ()
                 return self .view .stop ()
@@ -106,10 +105,6 @@ class BetaWordle (Wordle ):
         embed .set_image (url ="attachment://wordle.png")
 
         self .view =WordleView (self ,timeout =timeout )
-        self .message =await ctx .send (
-        embed =embed ,
-        file =discord .File (buf ,"wordle.png"),
-        view =self .view ,
-        )
+        self .message =await ctx.send(file=discord.File(buf, 'wordle.png'), view=V2.from_view(embed, self.view))
         await self .view .wait ()
         return self .message

@@ -8,6 +8,7 @@ import asyncio
 from typing import Optional
 import time
 from utils.emojis import E
+from core.v2 import V2
 
 DB_PATH ="db/vanity.db"
 
@@ -136,7 +137,7 @@ class VanityRoles (commands .Cog ):
         )
 
         embed .set_footer (text =f"Requested by {ctx.author} | System checks every 60 seconds",icon_url =ctx .author .display_avatar .url )
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @vanityroles .command (name ="setup")
     @blacklist_check ()
@@ -153,7 +154,7 @@ class VanityRoles (commands .Cog ):
             embed .add_field (name ="Required Permission",value ="Manage Roles",inline =True )
             embed .add_field (name ="Current Status",value ="Missing",inline =True )
             embed .set_footer (text ="Please grant the required permission and try again")
-            return await ctx .send (embed =embed )
+            return await ctx.send(view=V2.embed_to_v2(embed))
 
         if role .position >=ctx .guild .me .top_role .position :
             embed =discord .Embed (
@@ -164,7 +165,7 @@ class VanityRoles (commands .Cog ):
             embed .add_field (name ="Target Role Position",value =str (role .position ),inline =True )
             embed .add_field (name ="Bot Highest Role Position",value =str (ctx .guild .me .top_role .position ),inline =True )
             embed .add_field (name ="Solution",value ="Move the bot's role above the target role",inline =False )
-            return await ctx .send (embed =embed )
+            return await ctx.send(view=V2.embed_to_v2(embed))
 
         vanity_clean =self ._clean_vanity_url (vanity )
 
@@ -196,7 +197,7 @@ class VanityRoles (commands .Cog ):
             embed .add_field (name ="Configuration Type",value ="Updated"if existing else "New",inline =True )
 
             embed .set_footer (text =f"Setup by {ctx.author} | Monitoring will begin immediately",icon_url =ctx .author .display_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             embed =discord .Embed (
@@ -206,7 +207,7 @@ class VanityRoles (commands .Cog ):
             )
             embed .add_field (name ="Error Details",value =f"```{str(e)[:100]}```",inline =False )
             embed .add_field (name ="Troubleshooting",value ="Verify permissions and try again",inline =False )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @vanityroles .command (name ="show")
     @blacklist_check ()
@@ -228,7 +229,7 @@ class VanityRoles (commands .Cog ):
                 color =0x000000
                 )
                 embed .add_field (name ="Getting Started",value ="Use `vanityroles setup` to create your first configuration",inline =False )
-                return await ctx .send (embed =embed )
+                return await ctx.send(view=V2.embed_to_v2(embed))
 
             embed =discord .Embed (
             title ="Vanity Role Configurations",
@@ -259,7 +260,7 @@ class VanityRoles (commands .Cog ):
 
             embed .set_footer (text =f"Requested by {ctx.author} | Use 'vanityroles stats' for detailed analytics",
             icon_url =ctx .author .display_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             embed =discord .Embed (
@@ -268,7 +269,7 @@ class VanityRoles (commands .Cog ):
             color =0x000000
             )
             embed .add_field (name ="Error Details",value =f"```{str(e)[:100]}```",inline =False )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @vanityroles .command (name ="reset")
     @blacklist_check ()
@@ -287,7 +288,7 @@ class VanityRoles (commands .Cog ):
                     color =0x000000
                     )
                     embed .add_field (name ="Current Status",value ="No active configurations",inline =False )
-                    return await ctx .send (embed =embed )
+                    return await ctx.send(view=V2.embed_to_v2(embed))
 
                 await db .execute ("DELETE FROM vanity_roles WHERE guild_id = ?",(ctx .guild .id ,))
                 await db .commit ()
@@ -301,7 +302,7 @@ class VanityRoles (commands .Cog ):
             embed .add_field (name ="Status",value ="System reset",inline =True )
             embed .set_footer (text =f"Reset by {ctx.author} | Use 'vanityroles setup' to create new configurations",
             icon_url =ctx .author .display_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             embed =discord .Embed (
@@ -310,7 +311,7 @@ class VanityRoles (commands .Cog ):
             color =0x000000
             )
             embed .add_field (name ="Error Details",value =f"```{str(e)[:100]}```",inline =False )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @vanityroles .command (name ="stats")
     @blacklist_check ()
@@ -374,7 +375,7 @@ class VanityRoles (commands .Cog ):
 
             embed .set_footer (text =f"Statistics requested by {ctx.author} | Updated in real-time",
             icon_url =ctx .author .display_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             embed =discord .Embed (
@@ -383,7 +384,7 @@ class VanityRoles (commands .Cog ):
             color =0x000000
             )
             embed .add_field (name ="Error Details",value =f"```{str(e)[:100]}```",inline =False )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @vanityroles .command (name ="test")
     @blacklist_check ()
@@ -397,7 +398,7 @@ class VanityRoles (commands .Cog ):
         color =0x000000
         )
         embed .add_field (name ="Status",value ="Testing...",inline =False )
-        message =await ctx .send (embed =embed )
+        message =await ctx.send(view=V2.embed_to_v2(embed))
 
         is_valid ,status_msg =await self ._test_vanity_url (vanity_clean )
 
@@ -416,7 +417,7 @@ class VanityRoles (commands .Cog ):
             embed .add_field (name ="Recommendation",value ="This vanity URL is not accessible and will not trigger role assignments",inline =False )
 
         embed .set_footer (text =f"Test performed by {ctx.author}",icon_url =ctx .author .display_avatar .url )
-        await message .edit (embed =embed )
+        await message.edit(content=None, view=V2.embed_to_v2(embed))
 
     @vanityroles .command (name ="toggle")
     @blacklist_check ()
@@ -437,7 +438,7 @@ class VanityRoles (commands .Cog ):
                     color =0x000000
                     )
                     embed .add_field (name ="Available Configurations",value ="Use `vanityroles show` to view existing configurations",inline =False )
-                    return await ctx .send (embed =embed )
+                    return await ctx.send(view=V2.embed_to_v2(embed))
 
                 current_status =result [0 ]
                 new_status =0 if current_status else 1
@@ -458,7 +459,7 @@ class VanityRoles (commands .Cog ):
 
             embed .set_footer (text =f"Updated by {ctx.author} | Changes take effect immediately",
             icon_url =ctx .author .display_avatar .url )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             embed =discord .Embed (
@@ -467,7 +468,7 @@ class VanityRoles (commands .Cog ):
             color =0x000000
             )
             embed .add_field (name ="Error Details",value =f"```{str(e)[:100]}```",inline =False )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @tasks .loop (seconds =60 )
     async def vanity_checker (self ):
@@ -555,7 +556,7 @@ class VanityRoles (commands .Cog ):
             embed .add_field (name ="Timestamp",value =f"<t:{int(time.time())}:T>",inline =True )
             embed .set_footer (text ="Automated vanity role system")
 
-            await channel .send (embed =embed )
+            await channel.send(view=V2.embed_to_v2(embed))
         except Exception :
             pass
 

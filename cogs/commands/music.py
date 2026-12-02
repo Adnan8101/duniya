@@ -52,6 +52,7 @@ from music.views import (
 from utils.Tools import get_ignore_data
 from utils.config import OWNER_IDS
 from utils.logger import logger
+from core.v2 import V2
 
 SECONDARY = discord.ButtonStyle.secondary
 BOT_PERMS = ("EmbedLinks", "Connect", "Speak")
@@ -778,7 +779,7 @@ class Music(commands.Cog, name="Music"):
         slash = ctx.interaction is not None
         if not slash and not ctx.channel.permissions_for(ctx.guild.me).send_messages:
             try:
-                await ctx.author.send(f"I don't have permission to send messages in <#{ctx.channel.id}> in **{ctx.guild.name}**")
+                await ctx.author.send(view=V2.simple(f"I don't have permission to send messages in <#{ctx.channel.id}> in **{ctx.guild.name}**"))
             except discord.HTTPException:
                 pass
             return

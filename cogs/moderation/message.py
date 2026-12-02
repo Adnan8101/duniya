@@ -16,6 +16,7 @@ import time
 from datetime import datetime ,timezone ,timedelta
 from collections import Counter
 from utils.emojis import E
+from core.v2 import V2
 
 time_regex =re .compile (r"(?:(\d{1,5})(h|s|m|d))+?")
 time_dict ={"h":3600 ,"s":1 ,"m":60 ,"d":86400 }
@@ -36,7 +37,7 @@ def convert (argument ):
 
 async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   if limit >2000 :
-      return await ctx .send (f"Too many messages to search given ({limit}/2000)")
+      return await ctx .send (view=V2.simple(f"Too many messages to search given ({limit}/2000)"))
 
   if before is None :
       before =ctx .message
@@ -49,9 +50,9 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   try :
       deleted =await ctx .channel .purge (limit =limit ,before =before ,after =after ,check =predicate )
   except discord .Forbidden as e :
-      return await ctx .send ("I do not have permissions to delete messages.")
+      return await ctx .send (view=V2.simple("I do not have permissions to delete messages."))
   except discord .HTTPException as e :
-      return await ctx .send (f"Error: {e} (try a smaller search?)")
+      return await ctx .send (view=V2.simple(f"Error: {e} (try a smaller search?)"))
 
   spammers =Counter (m .author .display_name for m in deleted )
   deleted_count =len (deleted )
@@ -129,13 +130,13 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
             amount = int(self.amount_input.value)
             if amount < 1 or amount > 2000:
                 await interaction.response.send_message(
-                    f"{E.BULLET}  Amount must be between 1 and 2000.",
+                    view=V2.simple(f"{E.BULLET}  Amount must be between 1 and 2000."),
                     ephemeral=True
                 )
                 return
         except ValueError:
             await interaction.response.send_message(
-                f"{E.BULLET}  Please enter a valid number.",
+                view=V2.simple(f"{E.BULLET}  Please enter a valid number."),
                 ephemeral=True
             )
             return
@@ -144,7 +145,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
             user_input = self.user_input.value.strip()
             if not user_input:
                 await interaction.response.send_message(
-                    f"{E.BULLET}  Please enter a user ID or mention.",
+                    view=V2.simple(f"{E.BULLET}  Please enter a user ID or mention."),
                     ephemeral=True
                 )
                 return
@@ -164,7 +165,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
 
             if not user:
                 await interaction.response.send_message(
-                    f"{E.BULLET}  User not found. Please enter a valid user ID or mention.",
+                    view=V2.simple(f"{E.BULLET}  User not found. Please enter a valid user ID or mention."),
                     ephemeral=True
                 )
                 return
@@ -173,7 +174,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
             search_text = self.text_input.value.strip()
             if len(search_text) < 3:
                 await interaction.response.send_message(
-                    f"{E.BULLET}  Search text must be at least 3 characters long.",
+                    view=V2.simple(f"{E.BULLET}  Search text must be at least 3 characters long."),
                     ephemeral=True
                 )
                 return
@@ -204,7 +205,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
             await do_removal(self.view.ctx, amount, predicate)
         elif self.purge_type == "reactions":
             if amount > 2000:
-                return await self.view.ctx.send(f"Too many messages to search for ({amount}/2000)")
+                return await self.view.ctx.send(view=V2.simple(f"Too many messages to search for ({amount}/2000)"))
 
             total_reactions = 0
             async for message in self.view.ctx.history(limit=amount, before=self.view.ctx.message):
@@ -212,7 +213,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
                     total_reactions += sum(r.count for r in message.reactions)
                     await message.clear_reactions()
 
-            await self.view.ctx.send(f"{E.VERIFIED} | Successfully removed {total_reactions} reactions.", delete_after=7)
+            await self.view.ctx.send(view=V2.simple(f"{E.VERIFIED} | Successfully removed {total_reactions} reactions."), delete_after=7)
 
         self.view.setup_completion_content()
         await interaction.edit_original_response(view=self.view)
@@ -333,7 +334,7 @@ class PurgeView(ui.LayoutView):
 
         async def back_callback(interaction):
             if interaction.user != self.ctx.author:
-                return await interaction.response.send_message("Only the command author can use this!", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("Only the command author can use this!"), ephemeral=True)
 
             self.setup_main_content()
             await interaction.response.edit_message(view=self)
@@ -345,7 +346,7 @@ class PurgeView(ui.LayoutView):
 
     async def select_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("Only the command author can use this!", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("Only the command author can use this!"), ephemeral=True)
             return
 
         values = getattr(interaction, 'data', {}).get('values', []) if hasattr(interaction, 'data') and interaction.data else []
@@ -404,16 +405,16 @@ class Message (commands .Cog ):
         if isinstance(choice, discord.Member):
             limit = amount or 5
             if limit > 2000:
-                return await ctx.send(f"Too many messages to search given ({limit}/2000)")
+                return await ctx.send(view=V2.simple(f"Too many messages to search given ({limit}/2000)"))
             if limit < 1:
-                return await ctx.send("Message limit must be at least 1")
+                return await ctx.send(view=V2.simple("Message limit must be at least 1"))
             return await do_removal(ctx, limit, lambda e: e.author == choice)
 
         elif isinstance(choice, int):
             if choice > 2000:
-                return await ctx.send(f"Too many messages to search given ({choice}/2000)")
+                return await ctx.send(view=V2.simple(f"Too many messages to search given ({choice}/2000)"))
             if choice < 1:
-                return await ctx.send("Message limit must be at least 1")
+                return await ctx.send(view=V2.simple("Message limit must be at least 1"))
             return await do_removal(ctx, choice, lambda e: True)
 
   @clear .command (help ="Clears the messages having embeds")
@@ -477,7 +478,7 @@ class Message (commands .Cog ):
 
         await ctx .message .delete ()
         if len (string )<3 :
-            await ctx .send ("The substring length must be at least 3 characters.")
+            await ctx .send (view=V2.simple("The substring length must be at least 3 characters."))
         else :
             await do_removal (ctx ,100 ,lambda e :string in e .content )
 
@@ -524,7 +525,7 @@ class Message (commands .Cog ):
         await ctx .message .delete ()
 
         if search >2000 :
-            return await ctx .send (f"Too many messages to search for ({search}/2000)")
+            return await ctx .send (view=V2.simple(f"Too many messages to search for ({search}/2000)"))
 
         total_reactions =0
         async for message in ctx .history (limit =search ,before =ctx .message ):
@@ -532,7 +533,7 @@ class Message (commands .Cog ):
                 total_reactions +=sum (r .count for r in message .reactions )
                 await message .clear_reactions ()
 
-        await ctx .send (f"{E.VERIFIED} | Successfully removed {total_reactions} reactions.")
+        await ctx .send (view=V2.simple(f"{E.VERIFIED} | Successfully removed {total_reactions} reactions."))
 
   @commands .command (name ="purgebots",
   aliases =["cleanup","pb","clearbot","clearbots"],

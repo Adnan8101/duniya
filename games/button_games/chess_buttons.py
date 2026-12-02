@@ -7,6 +7,7 @@ from discord .ext import commands
 from ..chess_game import Chess
 from .wordle_buttons import WordInputButton
 from ..utils import DiscordColor ,DEFAULT_COLOR ,BaseView
+from core.v2 import V2
 
 class ChessInput (discord .ui .Modal ,title ="Make your move"):
     def __init__ (self ,view :ChessView )->None :
@@ -46,7 +47,7 @@ class ChessInput (discord .ui .Modal ,title ="Make your move"):
 
         if not is_valid_uci :
             return await interaction .response .send_message (
-            f"Invalid coordinates for move: `{from_coord} -> {to_coord}`",
+            view=V2.simple(f"Invalid coordinates for move: `{from_coord} -> {to_coord}`"),
             ephemeral =True ,
             )
         else :
@@ -66,7 +67,7 @@ class ChessButton (WordInputButton ):
         game =self .view .game
         if interaction .user not in (game .black ,game .white ):
             return await interaction .response .send_message (
-            "You are not part of this game!",ephemeral =True
+            view=V2.simple("You are not part of this game!"),ephemeral =True
             )
         else :
             if self .label =="Cancel":
@@ -74,12 +75,12 @@ class ChessButton (WordInputButton ):
                     if hasattr (item ,"disabled"):
                         item .disabled =True
                 await interaction .message .edit (view =self .view )
-                await interaction .response .send_message (f"**Game Over!** Cancelled")
+                await interaction .response .send_message (view=V2.simple(f"**Game Over!** Cancelled"))
                 return self .view .stop ()
             else :
                 if interaction .user !=game .turn :
                     return await interaction .response .send_message (
-                    "It is not your turn yet!",ephemeral =True
+                    view=V2.simple("It is not your turn yet!"),ephemeral =True
                     )
                 else :
                     return await interaction .response .send_modal (ChessInput (self .view ))

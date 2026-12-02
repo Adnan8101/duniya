@@ -178,7 +178,7 @@ class Errors (Cog ):
                     embed.description = f"{ctx.author.mention} You are **not registered** as a bot owner.\n\nAdd your Discord ID to `OWNER_IDS` in the `.env` file and **restart** the bot."
                 else:
                     embed.description = f"{ctx.author.mention} You don't have permission to use this command."
-                await ctx.reply(embed=embed)
+                await ctx.reply(view=V2.embed_to_v2(embed))
                 return
 
             logger .error (f"Error in command {ctx.command} invoked by {ctx.author} ({ctx.author.id}): {error}",exc_info =True )
@@ -202,7 +202,7 @@ class Errors (Cog ):
                 embed .set_thumbnail (
                 url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
                 )
-                await ctx .reply (embed =embed ,delete_after =20 )
+                await ctx.reply(delete_after=20, view=V2.embed_to_v2(embed))
                 return
 
             if isinstance (error ,commands .TooManyArguments ):
@@ -236,7 +236,7 @@ class Errors (Cog ):
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
                 )
-                await ctx .reply (embed =embed ,delete_after =10 )
+                await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
                 ctx .command .reset_cooldown (ctx )
                 return
 
@@ -253,7 +253,7 @@ class Errors (Cog ):
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
                 )
-                await ctx .reply (embed =embed ,delete_after =10 )
+                await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
                 ctx .command .reset_cooldown (ctx )
                 return
 
@@ -275,7 +275,7 @@ class Errors (Cog ):
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
                 )
-                await ctx .reply (embed =embed ,delete_after =10 )
+                await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
                 return
 
             if isinstance (error ,discord .Forbidden ):
@@ -289,7 +289,7 @@ class Errors (Cog ):
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
                 )
-                await ctx .reply (embed =embed ,delete_after =10 )
+                await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
                 return
 
             if isinstance (error ,discord .HTTPException ):
@@ -303,7 +303,7 @@ class Errors (Cog ):
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
                 )
-                await ctx .reply (embed =embed ,delete_after =10 )
+                await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
                 return
 
             if "database"in str (error ).lower ()or "sqlite"in str (error ).lower ():
@@ -317,7 +317,7 @@ class Errors (Cog ):
                 text =f"Requested by {ctx.author}",
                 icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
                 )
-                await ctx .reply (embed =embed ,delete_after =10 )
+                await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
                 return
 
             embed =discord .Embed (
@@ -330,7 +330,7 @@ class Errors (Cog ):
             text =f"Requested by {ctx.author}",
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url
             )
-            await ctx .send (embed =embed ,delete_after =15 )
+            await ctx.send(delete_after=15, view=V2.embed_to_v2(embed))
 
         except Exception as send_error :
 
@@ -374,8 +374,8 @@ class Errors (Cog ):
 
         try :
             if interaction .response .is_done ():
-                await interaction .followup .send (embed =embed ,ephemeral =True )
+                await interaction.followup.send(ephemeral=True, view=V2.embed_to_v2(embed))
             else :
-                await interaction .response .send_message (embed =embed ,ephemeral =True )
+                await interaction.response.send_message(ephemeral=True, view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Failed to send slash command error message: {e}")

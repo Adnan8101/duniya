@@ -4,6 +4,7 @@ import discord
 import functools
 from typing import Optional, Any
 import asyncio
+from core.v2 import V2
 
 __all__ = ("Context",)
 
@@ -41,7 +42,7 @@ class Context(commands.Context):
     async def send(self, content: Optional[str] = None, **kwargs) -> Optional[discord.Message]:
         if not self.channel.permissions_for(self.me).send_messages:
             try:
-                await self.author.send("bot doesnt have permission to send message in that channel.")
+                await self.author.send(view=V2.simple("bot doesnt have permission to send message in that channel."))
             except discord.Forbidden:
                 pass
             return
@@ -50,7 +51,7 @@ class Context(commands.Context):
     async def reply(self, content: Optional[str] = None, **kwargs) -> Optional[discord.Message]:
         if not self.channel.permissions_for(self.me).send_messages:
             try:
-                await self.author.send("bot doesnt have permission to send message in that channel.")
+                await self.author.send(view=V2.simple("bot doesnt have permission to send message in that channel."))
             except discord.Forbidden:
                 pass
             return

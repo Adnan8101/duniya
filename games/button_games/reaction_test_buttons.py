@@ -9,6 +9,7 @@ import discord
 from discord .ext import commands
 
 from ..utils import DiscordColor ,DEFAULT_COLOR ,BaseView
+from core.v2 import V2
 
 class ReactionButton (discord .ui .Button ["ReactionView"]):
     def __init__ (self ,style :discord .ButtonStyle )->None :
@@ -22,7 +23,7 @@ class ReactionButton (discord .ui .Button ["ReactionView"]):
 
         if game .author_only and interaction .user !=game .author :
             return await interaction .response .send_message (
-            "This game is only for the author!",ephemeral =True
+            view=V2.simple("This game is only for the author!"),ephemeral =True
             )
 
         if not self .edited or self .clicked :
@@ -34,7 +35,7 @@ class ReactionButton (discord .ui .Button ["ReactionView"]):
             game .embed .description =(
             f"{interaction.user.mention} reacted first in `{elapsed:.2f}s` !"
             )
-            await interaction .response .edit_message (embed =game .embed )
+            await interaction.response.edit_message(content=None, view=V2.embed_to_v2(game.embed))
 
             self .clicked =True
             return game .finished_event .set ()
@@ -83,7 +84,7 @@ class BetaReactionGame :
         color =discord .Color .random (),
         )
         self .view =ReactionView (self ,button_style =start_button_style ,timeout =timeout )
-        self .message =await ctx .send (embed =self .embed ,view =self .view )
+        self .message =await ctx.send(view=V2.from_view(self.embed, self.view))
 
         pause =random .uniform (*pause_range )
         await asyncio .sleep (pause )
@@ -93,7 +94,7 @@ class BetaReactionGame :
         else :
             self .view .button .style =end_button_style
 
-        await self .message .edit (view =self .view )
+        await self .message .edit(content=None, view=V2.refresh(self.view))
         self .start_time =time .perf_counter ()
         self .view .button .edited =True
 

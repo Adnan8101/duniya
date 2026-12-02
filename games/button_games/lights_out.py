@@ -8,6 +8,7 @@ from discord .ext import commands
 
 from .number_slider import SlideView
 from ..utils import *
+from core.v2 import V2
 
 if TYPE_CHECKING :
     from typing_extensions import TypeAlias
@@ -34,7 +35,7 @@ class LightsOutButton (discord .ui .Button ["LightsOutView"]):
 
         if interaction .user !=game .player :
             return await interaction .response .send_message (
-            "This is not your game!",ephemeral =True
+            view=V2.simple("This is not your game!"),ephemeral =True
             )
         else :
             row ,col =self .row ,self .col

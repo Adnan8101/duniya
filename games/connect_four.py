@@ -7,6 +7,7 @@ import discord
 from discord .ext import commands
 
 from .utils import DiscordColor ,DEFAULT_COLOR
+from core.v2 import V2
 
 RED ="🔴"
 BLUE ="🔵"
@@ -142,7 +143,7 @@ class ConnectFour :
         self .embed_color =discord .Color .random ()
 
         embed =self .make_embed (status =False )
-        self .message =await ctx .send (self .board_string (),embed =embed ,**kwargs )
+        self .message =await ctx.send(self.board_string(), **kwargs, view=V2.embed_to_v2(embed))
 
         for button in self ._controls :
             await self .message .add_reaction (button )
@@ -174,9 +175,9 @@ class ConnectFour :
                 await self .message .remove_reaction (emoji ,user )
 
             embed =self .make_embed (status =False )
-            await self .message .edit (content =self .board_string (),embed =embed )
+            await self.message.edit(content=None, view=V2.with_content(V2.embed_to_v2(embed), self.board_string()))
 
         embed =self .make_embed (status =status )
-        await self .message .edit (content =self .board_string (),embed =embed )
+        await self.message.edit(content=None, view=V2.with_content(V2.embed_to_v2(embed), self.board_string()))
 
         return self .message

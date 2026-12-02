@@ -4,6 +4,7 @@ from discord import ui
 from utils .Tools import *
 from datetime import timedelta
 from utils.emojis import E, emoji_url
+from core.v2 import V2
 
 class MuteUnmuteView (ui .View ):
     def __init__ (self ,user ,author ):
@@ -14,7 +15,7 @@ class MuteUnmuteView (ui .View ):
 
     async def interaction_check (self ,interaction :discord .Interaction )->bool :
         if interaction .user !=self .author :
-            await interaction .response .send_message ("You are not allowed to interact with this!",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this!"),ephemeral =True )
             return False
         return True
 
@@ -24,7 +25,7 @@ class MuteUnmuteView (ui .View ):
                 item .disabled =True
         if self .message :
             try :
-                await self .message .edit (view =self )
+                await self .message .edit(content=None, view=V2.refresh(self))
             except Exception as e :
                 pass
 
@@ -36,7 +37,7 @@ class MuteUnmuteView (ui .View ):
         for item in self .children :
             if item .label !="Delete":
                 item .disabled =True
-        await self .message .edit (view =self )
+        await self .message .edit(content=None, view=V2.refresh(self))
 
     @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
@@ -59,7 +60,7 @@ class MuteReasonModal (ui .Modal ):
         time_seconds =self .parse_duration (time_str )
 
         if time_seconds is None :
-            await interaction .response .send_message (f"Invalid time format! Please provide in m (minutes), h (hours), or d (days).",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple(f"Invalid time format! Please provide in m (minutes), h (hours), or d (days)."),ephemeral =True )
             return
 
         try :
@@ -69,7 +70,7 @@ class MuteReasonModal (ui .Modal ):
             return
 
         try :
-            await self .user .send (f"{E.WARN} You have been muted in **{interaction.guild.name}** for {time_str}. Reason: {reason}")
+            await self .user .send (view=V2.simple(f"{E.WARN} You have been muted in **{interaction.guild.name}** for {time_str}. Reason: {reason}"))
             dm_status ="Yes"
         except discord .Forbidden :
             dm_status ="No"
@@ -86,12 +87,12 @@ class MuteReasonModal (ui .Modal ):
         success_embed .set_footer (text =f"Requested by {self.author}",icon_url =self .author .avatar .url if self .author .avatar else self .author .default_avatar .url )
         success_embed .timestamp =discord .utils .utcnow ()
 
-        await interaction .response .edit_message (embed =success_embed ,view =self .view )
+        await interaction.response.edit_message(content=None, view=V2.from_view(success_embed, self.view))
 
         for item in self .view .children :
             if item .label !="Delete":
                 item .disabled =True
-        await self .view .message .edit (view =self .view )
+        await self .view .message .edit(content=None, view=V2.refresh(self.view))
 
     def parse_duration (self ,duration_str :str )->int :
         try :
@@ -141,7 +142,7 @@ class Unmute (commands .Cog ):
             embed .set_author (name =f"{user.name} is Not Muted!",icon_url =self .get_user_avatar (user ))
             embed .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
             view =MuteUnmuteView (user =user ,author =ctx .author )
-            message =await ctx .send (embed =embed ,view =view )
+            message =await ctx.send(view=V2.from_view(embed, view))
             view .message =message
             return
 
@@ -149,7 +150,7 @@ class Unmute (commands .Cog ):
             await user .edit (timed_out_until =None )
 
             try :
-                await user .send (f"{E.VERIFIED} You have been unmuted in **{ctx.guild.name}**.")
+                await user .send (view=V2.simple(f"{E.VERIFIED} You have been unmuted in **{ctx.guild.name}**."))
                 dm_status ="Yes"
             except discord .Forbidden :
                 dm_status ="No"
@@ -160,7 +161,7 @@ class Unmute (commands .Cog ):
             error =discord .Embed (color =self .color ,description ="I can't unmute a user with higher permissions!")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
             error .set_author (name ="Error Unmuting User",icon_url =emoji_url(E.ERROR))
-            return await ctx .send (embed =error )
+            return await ctx.send(view=V2.embed_to_v2(error))
 
         embed =discord .Embed (
         description =f"** Target User:** [{user}](https://discord.com/users/{user.id})\n** User Mention:** {user.mention}\n**DM Sent:** {dm_status}",
@@ -172,5 +173,5 @@ class Unmute (commands .Cog ):
         embed .timestamp =discord .utils .utcnow ()
 
         view =MuteUnmuteView (user =user ,author =ctx .author )
-        message =await ctx .send (embed =embed ,view =view )
+        message =await ctx.send(view=V2.from_view(embed, view))
         view .message =message

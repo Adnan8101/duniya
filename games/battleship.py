@@ -12,6 +12,7 @@ from discord .ext import commands
 from PIL import Image ,ImageDraw
 
 from .utils import *
+from core.v2 import V2
 
 if TYPE_CHECKING :
     from typing_extensions import TypeAlias
@@ -274,11 +275,7 @@ class BattleShip :
 
         async def place_ship (ship :str ,size :int ,color :tuple [int ,int ,int ])->bool :
             embed ,file ,_ ,_ =await self .get_file (user )
-            await user .send (
-            f"Where do you want to place your `{ship}`?\nSend the start coordinate... e.g. (`a1`)",
-            embed =embed ,
-            file =file ,
-            )
+            await user.send(f'Where do you want to place your `{ship}`?\nSend the start coordinate... e.g. (`a1`)', file=file, view=V2.embed_to_v2(embed))
 
             def check (msg :discord .Message )->bool :
                 if not msg .guild and msg .author ==user :
@@ -291,13 +288,13 @@ class BattleShip :
                 )
             except asyncio .TimeoutError :
                 await user .send (
-                f"The timeout of {self.timeout} seconds, has been reached. Aborting..."
+                view=V2.simple(f"The timeout of {self.timeout} seconds, has been reached. Aborting...")
                 )
                 return False
 
             _ ,start =self .get_coords (message .content )
 
-            await user .send ("Do you want it to be vertical?\nSay `yes` or `no`")
+            await user .send (view=V2.simple("Do you want it to be vertical?\nSay `yes` or `no`"))
 
             def check (msg :discord .Message )->bool :
                 if not msg .guild and msg .author ==user :
@@ -310,7 +307,7 @@ class BattleShip :
                 )
             except asyncio .TimeoutError :
                 await user .send (
-                f"The timeout of {self.timeout} seconds, has been reached. Aborting..."
+                view=V2.simple(f"The timeout of {self.timeout} seconds, has been reached. Aborting...")
                 )
                 return False
 
@@ -327,20 +324,20 @@ class BattleShip :
             if board ._is_valid (new_ship ):
                 board .ships .append (new_ship )
             else :
-                await user .send ("That is a not a valid location, please try again")
+                await user .send (view=V2.simple("That is a not a valid location, please try again"))
                 await place_ship (ship ,size ,color )
 
         for ship ,(size ,color )in SHIPS .items ():
             await place_ship (ship ,size ,color )
 
-        await user .send ("All setup! (Game will soon start after the opponent finishes)")
+        await user .send (view=V2.simple("All setup! (Game will soon start after the opponent finishes)"))
         return True
 
     async def start (
     self ,ctx :commands .Context [commands .Bot ],*,timeout :Optional [float ]=None
     )->tuple [discord .Message ,discord .Message ]:
 
-        await ctx .send ("**Game Started!**\nI've setup the boards in your dms!")
+        await ctx .send (view=V2.simple("**Game Started!**\nI've setup the boards in your dms!"))
 
         if not self .random :
             await asyncio .gather (
@@ -351,8 +348,8 @@ class BattleShip :
         _ ,f1 ,_ ,f2 =await self .get_file (self .player1 )
         _ ,f3 ,_ ,f4 =await self .get_file (self .player2 )
 
-        self .message1 =await self .player1 .send ("**Game starting!**",files =[f2 ,f1 ])
-        self .message2 =await self .player2 .send ("**Game starting!**",files =[f4 ,f3 ])
+        self .message1 =await self .player1 .send (view=V2.simple("**Game starting!**"),files =[f2 ,f1 ])
+        self .message2 =await self .player2 .send (view=V2.simple("**Game starting!**"),files =[f4 ,f3 ])
         self .timeout =timeout
 
         while not ctx .bot .is_closed ():
@@ -368,14 +365,14 @@ class BattleShip :
                 )
             except asyncio .TimeoutError :
                 await ctx .send (
-                f"The timeout of {timeout} seconds, has been reached. Aborting..."
+                view=V2.simple(f"The timeout of {timeout} seconds, has been reached. Aborting...")
                 )
                 break
 
             raw ,coords =self .get_coords (message .content )
 
             if coords in self .get_board (self .turn ).moves :
-                await self .turn .send ("You've attacked this coordinate before!")
+                await self .turn .send (view=V2.simple("You've attacked this coordinate before!"))
 
             else :
                 sunk ,hit =self .place_move (self .turn ,coords )
@@ -385,18 +382,18 @@ class BattleShip :
 
                 if hit and sunk :
                     await self .turn .send (
-                    f"`{raw}` was a hit!, you also sank one of their ships! :)"
+                    view=V2.simple(f"`{raw}` was a hit!, you also sank one of their ships! :)")
                     )
                     await next_turn .send (
-                    f"They went for `{raw}`, and it was a hit!\nOne of your ships also got sunk! :("
+                    view=V2.simple(f"They went for `{raw}`, and it was a hit!\nOne of your ships also got sunk! :(")
                     )
                 elif hit :
-                    await self .turn .send (f"`{raw}` was a hit :)")
-                    await next_turn .send (f"They went for `{raw}`, and it was a hit! :(")
+                    await self .turn .send (view=V2.simple(f"`{raw}` was a hit :)"))
+                    await next_turn .send (view=V2.simple(f"They went for `{raw}`, and it was a hit! :("))
                 else :
-                    await self .turn .send (f"`{raw}` was a miss :(")
+                    await self .turn .send (view=V2.simple(f"`{raw}` was a miss :("))
                     await next_turn .send (
-                    f"They went for `{raw}`, and it was a miss! :)"
+                    view=V2.simple(f"They went for `{raw}`, and it was a miss! :)")
                     )
 
                 _ ,f1 ,_ ,f2 =await self .get_file (self .player1 )
@@ -407,10 +404,10 @@ class BattleShip :
                 self .turn =next_turn
 
                 if winner :=self .who_won ():
-                    await winner .send ("Congrats, you won! :)")
+                    await winner .send (view=V2.simple("Congrats, you won! :)"))
 
                     other =self .player2 if winner ==self .player1 else self .player1
-                    await other .send ("You lost, better luck next time :(")
+                    await other .send (view=V2.simple("You lost, better luck next time :("))
                     break
 
         return self .message1 ,self .message2

@@ -7,6 +7,7 @@ import asyncio
 from utils .Tools import *
 from typing import List ,Tuple
 from utils.emojis import E
+from core.v2 import V2
 
 DATABASE_PATH ='db/customrole.db'
 DATABASE_PATH2 ='db/np.db'
@@ -432,7 +433,7 @@ class Customrole (commands .Cog ):
             reqrole =message .guild .get_role (reqrole_id )if reqrole_id else None
 
             if reqrole is None :
-                await message .channel .send (f"{E.WARN} The required role is not set up in this server. Please set it up using `setup reqrole`.")
+                await message .channel .send (view=V2.simple(f"{E.WARN} The required role is not set up in this server. Please set it up using `setup reqrole`."))
                 return
 
             if reqrole not in message .author .roles :
@@ -445,14 +446,14 @@ class Customrole (commands .Cog ):
 
             member =message .mentions [0 ]if message .mentions else None
             if not member :
-                await message .channel .send ("Please mention a user to assign the role.")
+                await message .channel .send (view=V2.simple("Please mention a user to assign the role."))
                 return
 
             now =asyncio .get_event_loop ().time ()
             if guild_id not in self .cooldown or now -self .cooldown [guild_id ]>=10 :
                 self .cooldown [guild_id ]=now
             else :
-                await message .channel .send ("You're on a cooldown of 5 seconds. Please wait before sending another command.",delete_after =5 )
+                await message .channel .send (view=V2.simple("You're on a cooldown of 5 seconds. Please wait before sending another command."),delete_after =5 )
                 return
 
             try :
@@ -475,7 +476,7 @@ class Customrole (commands .Cog ):
                     view.add_item(container)
                     await message.channel.send(view=view)
             except discord .Forbidden as e :
-                await message .channel .send ("I do not have permission to manage this role to the given user.")
+                await message .channel .send (view=V2.simple("I do not have permission to manage this role to the given user."))
                 print (f"Error: {e}")
         else :
             return

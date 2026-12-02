@@ -3,6 +3,7 @@ from discord.ext import commands
 import aiosqlite
 from utils.Tools import *
 from utils.emojis import E
+from core.v2 import V2
 
 class Unwhitelist(commands.Cog):
     def __init__(self, bot):
@@ -25,7 +26,7 @@ class Unwhitelist(commands.Cog):
                 color=0x08FF00,
                 description=f"{E.ERROR} | Your Server Doesn't Meet My 30 Member Criteria",
             )
-            return await ctx.send(embed=embed)
+            return await ctx.send(view=V2.embed_to_v2(embed))
 
         async with self.db.execute(
             "SELECT owner_id FROM extraowners WHERE guild_id = ? AND owner_id = ?",
@@ -46,7 +47,7 @@ class Unwhitelist(commands.Cog):
                 color=0x08FF00,
                 description="Only Server Owner or Extra Owner can Run this Command!",
             )
-            return await ctx.send(embed=embed)
+            return await ctx.send(view=V2.embed_to_v2(embed))
 
         if not antinuke or not antinuke[0]:
             embed = discord.Embed(
@@ -58,7 +59,7 @@ class Unwhitelist(commands.Cog):
                     f"To enable use `{ctx.prefix}antinuke enable` **"
                 ),
             )
-            return await ctx.send(embed=embed)
+            return await ctx.send(view=V2.embed_to_v2(embed))
 
         if not member:
             embed = discord.Embed(
@@ -67,7 +68,7 @@ class Unwhitelist(commands.Cog):
                 description="**Removes user from whitelisted users which means that the antinuke module will now take actions on them if they trigger it.**",
             )
             embed.add_field(name="__**Usage**__", value=f"{E.BULLET} `{ctx.prefix}unwhitelist @user/id`\n{E.BULLET} `{ctx.prefix}unwl @user`")
-            return await ctx.send(embed=embed)
+            return await ctx.send(view=V2.embed_to_v2(embed))
 
         async with self.db.execute(
             "SELECT * FROM whitelisted_users WHERE guild_id = ? AND user_id = ?",
@@ -81,7 +82,7 @@ class Unwhitelist(commands.Cog):
                 color=0x000000,
                 description=f"<@{member.id}> is not a whitelisted member.",
             )
-            return await ctx.send(embed=embed)
+            return await ctx.send(view=V2.embed_to_v2(embed))
 
         await self.db.execute(
             "DELETE FROM whitelisted_users WHERE guild_id = ? AND user_id = ?",
@@ -94,7 +95,7 @@ class Unwhitelist(commands.Cog):
             color=0x000000,
             description=f"User <@!{member.id}> has been removed from the whitelist.",
         )
-        await ctx.send(embed=embed)
+        await ctx.send(view=V2.embed_to_v2(embed))
 
 async def setup(bot):
     await bot.add_cog(Unwhitelist(bot))

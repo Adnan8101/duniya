@@ -13,6 +13,7 @@ from utils .tickets import (
 get_ticket_channel ,get_ticket_role ,is_ticket_channel ,
 user_has_support_role ,validate_ticket_data ,get_all_support_roles
 )
+from core.v2 import V2
 
 logger =logging .getLogger ('discord')
 
@@ -186,7 +187,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     existing_columns =[col [1 ]for col in columns_info ]
 
                     required_columns =[
-                    'guild_id','channel_id','role_id','category_id','log_channel_id',
+                    'guild_id','channel_id','role_id','category_id','close_category_id','log_channel_id',
                     'ping_role_id','embed_title','embed_description','embed_footer',
                     'embed_color','embed_image','embed_thumbnail'
                     ]
@@ -204,6 +205,7 @@ class AdvancedTicketSystem (commands .Cog ):
                                 channel_id INTEGER,
                                 role_id INTEGER,
                                 category_id INTEGER,
+                                close_category_id INTEGER,
                                 log_channel_id INTEGER,
                                 ping_role_id INTEGER,
                                 embed_title TEXT DEFAULT '🎫 Create a Support Ticket',
@@ -249,6 +251,7 @@ class AdvancedTicketSystem (commands .Cog ):
                             channel_id INTEGER,
                             role_id INTEGER,
                             category_id INTEGER,
+                            close_category_id INTEGER,
                             log_channel_id INTEGER,
                             ping_role_id INTEGER,
                             embed_title TEXT DEFAULT '🎫 Create a Support Ticket',
@@ -579,12 +582,12 @@ class AdvancedTicketSystem (commands .Cog ):
                     )
 
                     view =TicketAuthorInfoView (data ['creator_id'])
-                    await log_channel .send (embed =embed ,file =transcript_file ,view =view )
+                    await log_channel.send(file=transcript_file, view=V2.from_view(embed, view))
                     return
                 else :
 
                     view =TicketAuthorInfoView (data ['creator_id'])
-                    await log_channel .send (embed =embed ,view =view )
+                    await log_channel.send(view=V2.from_view(embed, view))
                     return
 
             elif event_type =="Rated":
@@ -632,7 +635,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 )
                 embed .timestamp =discord .utils .utcnow ()
 
-            await log_channel .send (embed =embed )
+            await log_channel.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error logging ticket event: {e}")
@@ -657,20 +660,11 @@ class AdvancedTicketSystem (commands .Cog ):
                 description =f"A ticket system is already set up for {ctx.guild.name}. Use `ticket reset` to reset it or other commands to modify it.",
                 color =0x000000
                 )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
                 return
 
-            embed =self .create_branded_embed (
-            "🎮 Ticket System Setup",
-            "Please configure your ticket system using the dropdowns below:\n\n"
-            "**Step 1:** Select a panel channel\n"
-            "**Step 2:** Select a support role\n"
-            "**Step 3:** Select a log channel (optional)\n"
-            "**Step 4:** Customize your panel (optional)"
-            )
-
             view =TicketSetupView (ctx .author ,ctx .guild ,self )
-            message =await ctx .send (embed =embed ,view =view )
+            message =await ctx.send(view=view )
             view .message =message
 
         except Exception as e :
@@ -691,7 +685,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 f"{E.WARN} No Ticket System Found",
                 f"No ticket system is configured for {ctx.guild.name}. Use `ticket setup` to create one."
                 )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
                 return
 
             view =TicketResetConfirmView (ctx .author ,self ,ctx .guild )
@@ -709,7 +703,7 @@ class AdvancedTicketSystem (commands .Cog ):
             )
             embed .color =0x000000
 
-            await ctx .send (embed =embed ,view =view )
+            await ctx.send(view=V2.from_view(embed, view))
 
         except Exception as e :
             logger .error (f"Error in ticket reset: {e}")
@@ -718,33 +712,23 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="close",description ="Close the current ticket")
     async def close (self ,ctx :commands .Context ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} This command can only be used in ticket channels."))
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} You don't have permission to close this ticket.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} You don't have permission to close this ticket."))
             return
 
-        embed =self .create_branded_embed (
-        f"{E.WARN} Confirm Ticket Closure",
-        f"Are you sure you want to close this ticket?\n\n"
-        f"**Channel:** {ctx.channel.mention}\n"
-        f"**Requested by:** {ctx.author.mention}\n\n"
-        f"This action cannot be undone and the channel will be deleted."
-        )
-        embed .color =0xFF6B35
-
-        view =TicketCloseConfirmView (ctx .author ,self )
-        await ctx .send (embed =embed ,view =view ,ephemeral =True )
+        await ctx.send(view=TicketCloseConfirmView(ctx.author, self))
 
     @ticket .command (name ="transcript",description ="📄 Get ticket transcript")
     async def transcript (self ,ctx :commands .Context ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} This command can only be used in ticket channels."))
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} You don't have permission to view this ticket's transcript.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} You don't have permission to view this ticket's transcript."))
             return
 
         try :
@@ -763,7 +747,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"Transcript for {ctx.channel.mention}"
             )
 
-            await ctx .send (embed =embed ,file =transcript_file )
+            await ctx.send(file=transcript_file, view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error generating transcript: {e}")
@@ -772,11 +756,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="add",description ="➕ Add user to ticket")
     async def add (self ,ctx :commands .Context ,user :discord .Member ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} This command can only be used in ticket channels."))
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} You don't have permission to add users to this ticket.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} You don't have permission to add users to this ticket."))
             return
 
         try :
@@ -792,7 +776,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"{user.mention} has been added to this ticket"
             )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error adding user to ticket: {e}")
@@ -801,11 +785,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="remove",description ="➖ Remove user from ticket")
     async def remove (self ,ctx :commands .Context ,user :discord .Member ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} This command can only be used in ticket channels."))
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} You don't have permission to remove users from this ticket.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} You don't have permission to remove users from this ticket."))
             return
 
         try :
@@ -816,7 +800,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"{user.mention} has been removed from this ticket"
             )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error removing user from ticket: {e}")
@@ -825,11 +809,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="rename",description ="✏️ Rename the ticket channel")
     async def rename (self ,ctx :commands .Context ,*,new_name :str ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} This command can only be used in ticket channels."))
             return
 
         if not await self .can_manage_ticket (ctx .author ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} You don't have permission to rename this ticket.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} You don't have permission to rename this ticket."))
             return
 
         try :
@@ -841,7 +825,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"**Old name:** {old_name}\n**New name:** {new_name}"
             )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error renaming ticket: {e}")
@@ -850,11 +834,11 @@ class AdvancedTicketSystem (commands .Cog ):
     @ticket .command (name ="claim",description ="🤝 Claim the current ticket")
     async def claim (self ,ctx :commands .Context ):
         if not await is_ticket_channel (self .bot ,ctx .channel ):
-            await ctx .send (f"{E.ERROR} This command can only be used in ticket channels.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} This command can only be used in ticket channels."))
             return
 
         if not await user_has_support_role (self .bot ,ctx .author ):
-            await ctx .send (f"{E.ERROR} You don't have permission to claim tickets.")
+            await ctx .send (view=V2.simple(f"{E.ERROR} You don't have permission to claim tickets."))
             return
 
         try :
@@ -867,7 +851,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     result =await cursor .fetchone ()
 
                 if not result :
-                    await ctx .send (f"{E.ERROR} Could not find ticket information.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Could not find ticket information."))
                     return
 
                 is_claimed ,claimer_id ,creator_id =result
@@ -875,7 +859,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 if is_claimed and claimer_id :
                     claimer =ctx .guild .get_member (claimer_id )
                     claimer_name =claimer .mention if claimer else f"<@{claimer_id}>"
-                    await ctx .send (f"{E.ERROR} This ticket is already claimed by {claimer_name}.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} This ticket is already claimed by {claimer_name}."))
                     return
 
                 await db .execute ("""
@@ -896,7 +880,7 @@ class AdvancedTicketSystem (commands .Cog ):
             'creator_id':creator_id
             })
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error claiming ticket: {e}")
@@ -959,7 +943,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"{emoji} **{name}** has been added to ticket categories\n"
             f"Discord category created: {category_channel.mention}"
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
             await self .refresh_all_panels (ctx .guild )
 
@@ -980,7 +964,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     result =await cursor .fetchone ()
 
                 if not result :
-                    await ctx .send (f"{E.WARN} Category **{name}** not found.")
+                    await ctx .send (view=V2.simple(f"{E.WARN} Category **{name}** not found."))
                     return
 
                 if result [0 ]:
@@ -998,7 +982,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"{E.VERIFIED} Category Removed",
             f"**{name}** has been removed from ticket categories and its Discord category has been deleted"
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
             await self .refresh_all_panels (ctx .guild )
 
@@ -1034,7 +1018,7 @@ class AdvancedTicketSystem (commands .Cog ):
             else :
                 embed .description ="No categories configured. Use `ticket category-add` to add some!"
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error listing categories: {e}")
@@ -1090,7 +1074,7 @@ class AdvancedTicketSystem (commands .Cog ):
             "The following default categories have been added:\n\n"+
             "\n".join (added_categories )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
             if added_categories :
                 await self .refresh_all_panels (ctx .guild )
@@ -1114,7 +1098,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     config =await cursor .fetchone ()
 
                 if not config :
-                    await ctx .send (f"{E.ERROR} Ticket system not setup. Use `ticket setup` first.")
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Ticket system not setup. Use `ticket setup` first."))
                     return
 
             await self .remove_existing_panel (ctx .channel .id )
@@ -1126,12 +1110,65 @@ class AdvancedTicketSystem (commands .Cog ):
                 f"{E.VERIFIED} Panel Sent",
                 f"Ticket panel ({panel_type}) has been sent successfully!"
                 )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
             else :
                 pass
 
         except Exception as e :
             logger .error (f"Error sending panel: {e}")
+            pass
+
+    @ticket .command (name ="panel-edit",description ="🎨 Customize the ticket panel appearance")
+    @commands .has_permissions (manage_guild =True )
+    async def panel_edit (self ,ctx :commands .Context ):
+        try :
+
+            async with aiosqlite .connect ("db/tickets.db")as db :
+                async with db .execute ("SELECT 1 FROM tickets WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
+                    config =await cursor .fetchone ()
+
+            if not config :
+                await ctx .send (view=V2.simple(f"{E.ERROR} Ticket system not setup. Use `ticket setup` first."))
+                return
+
+            await ctx .send (view =PanelEditView (ctx .author ))
+
+        except Exception as e :
+            logger .error (f"Error opening panel editor: {e}")
+            pass
+
+    @ticket .command (name ="log-channel",description ="📋 Set the channel where ticket transcripts are logged")
+    @commands .has_permissions (manage_guild =True )
+    async def log_channel (self ,ctx :commands .Context ,channel :discord .TextChannel =None ):
+        try :
+
+            async with aiosqlite .connect ("db/tickets.db")as db :
+                async with db .execute ("SELECT 1 FROM tickets WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
+                    config =await cursor .fetchone ()
+
+                if not config :
+                    await ctx .send (view=V2.simple(f"{E.ERROR} Ticket system not setup. Use `ticket setup` first."))
+                    return
+
+                await db .execute (
+                "UPDATE tickets SET log_channel_id = ? WHERE guild_id = ?",
+                (channel .id if channel else None ,ctx .guild .id )
+                )
+                await db .commit ()
+
+            if channel :
+                await ctx .send (view=V2.simple (
+                f"Ticket transcripts will now be logged to {channel.mention}.",
+                title =f"{E.CLIPBOARD} Log Channel Set"
+                ))
+            else :
+                await ctx .send (view=V2.simple (
+                "Transcript logging is now disabled — no log channel is set.",
+                title =f"{E.CHECK} Log Channel Cleared"
+                ))
+
+        except Exception as e :
+            logger .error (f"Error setting log channel: {e}")
             pass
 
     async def can_manage_ticket (self ,user :discord .Member ,channel :discord .TextChannel )->bool :
@@ -1151,6 +1188,70 @@ class AdvancedTicketSystem (commands .Cog ):
         except Exception as e :
             logger .error (f"Error checking ticket permissions: {e}")
             return False
+
+    async def refresh_ticket_card(self, channel):
+        """Re-render the pinned ticket card so it matches the database."""
+        try:
+            info = await self.get_ticket_info(channel.id)
+            if not info:
+                return
+            card = build_ticket_card(channel.guild, info)
+            for message in await channel.pins():
+                # Only the card has components; the role ping is also pinned.
+                if message.author.id == self.bot.user.id and message.components:
+                    await message.edit(view=card)
+                    return
+
+            # No card found (e.g. it was unpinned) - post a fresh one.
+            message = await channel.send(view=card)
+            try:
+                await message.pin()
+            except discord.HTTPException:
+                pass
+        except Exception as e:
+            logger.error(f"Error refreshing ticket card: {e}")
+
+    async def claim_ticket_for(self, interaction: discord.Interaction):
+        """Shared claim logic for the card button and the staff panel button."""
+        try:
+            async with aiosqlite.connect("db/tickets.db") as db:
+                async with db.execute(
+                    "SELECT is_claimed, claimer_id FROM ticket_instances WHERE channel_id = ?",
+                    (interaction.channel.id,),
+                ) as cursor:
+                    result = await cursor.fetchone()
+
+                if not result:
+                    return False, f"{E.ERROR} Could not find ticket information."
+
+                is_claimed, claimer_id = result
+
+                if is_claimed and claimer_id:
+                    claimer = interaction.guild.get_member(claimer_id)
+                    name = claimer.mention if claimer else f"<@{claimer_id}>"
+                    return False, f"{E.ERROR} This ticket is already claimed by {name}."
+
+                await db.execute(
+                    """
+                    UPDATE ticket_instances
+                    SET claimer_id = ?, claimed_at = ?, is_claimed = 1
+                    WHERE channel_id = ?
+                    """,
+                    (interaction.user.id, datetime.datetime.utcnow().isoformat(), interaction.channel.id),
+                )
+                await db.commit()
+
+            await self.log_ticket_event(interaction.guild.id, "Claimed", {
+                'channel_id': interaction.channel.id,
+                'claimer_id': interaction.user.id,
+            })
+            await self.refresh_ticket_card(interaction.channel)
+            return True, f"{E.CLAIM} This ticket is now claimed by {interaction.user.mention}."
+
+        except Exception as e:
+            logger.error(f"Error claiming ticket: {e}")
+            return False, f"{E.ERROR} Something went wrong while claiming this ticket."
+
 
     async def get_ticket_info (self ,channel_id :int )->Optional [Dict [str ,Any ]]:
         try :
@@ -1235,7 +1336,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
             try :
 
-                rating_message =await user .send (embed =embed ,view =view )
+                rating_message =await user.send(view=V2.from_view(embed, view))
                 view .message =rating_message
                 self .bot .add_view (view ,message_id =rating_message .id )
 
@@ -1246,7 +1347,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 )
                 rating_embed .set_footer (text ="Your feedback helps us improve.")
 
-                await user .send (embed =rating_embed ,view =RatingSelectOnlyView (ticket_info ,transcript ,rating_message ))
+                await user.send(view=V2.from_view(rating_embed, RatingSelectOnlyView(ticket_info, transcript, rating_message)))
 
                 await user .send (file =transcript_file )
 
@@ -1268,14 +1369,14 @@ class AdvancedTicketSystem (commands .Cog ):
 
             if not await self .check_cooldown (interaction .user .id ,interaction .guild .id ):
                 await interaction .response .send_message (
-                "⏰ You're on cooldown! Please wait before creating another ticket.",
+                view=V2.simple("⏰ You're on cooldown! Please wait before creating another ticket."),
                 ephemeral =True
                 )
                 return
 
             if await self .has_open_ticket (interaction .user .id ,interaction .guild .id ):
                 await interaction .response .send_message (
-                f"{E.ERROR} You already have an open ticket! Please close it before creating a new one.",
+                view=V2.simple(f"{E.ERROR} You already have an open ticket! Please close it before creating a new one."),
                 ephemeral =True
                 )
                 return
@@ -1289,7 +1390,7 @@ class AdvancedTicketSystem (commands .Cog ):
                     config =await cursor .fetchone ()
 
                 if not config :
-                    await interaction .followup .send (f"{E.ERROR} Ticket system not configured.",ephemeral =True )
+                    await interaction .followup .send (view=V2.simple(f"{E.ERROR} Ticket system not configured."),ephemeral =True )
                     return
 
                 async with db .execute ("""
@@ -1301,7 +1402,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 category_id =category_result [0 ]if category_result and category_result [0 ]else config [2 ]
 
                 if not category_id :
-                    await interaction .followup .send (f"{E.ERROR} No category channel configured.",ephemeral =True )
+                    await interaction .followup .send (view=V2.simple(f"{E.ERROR} No category channel configured."),ephemeral =True )
                     return
 
                 async with db .execute ("""
@@ -1314,7 +1415,7 @@ class AdvancedTicketSystem (commands .Cog ):
             ping_role =interaction .guild .get_role (config [1 ])if config [1 ]else None
 
             if not category_channel or not support_role :
-                await interaction .followup .send (f"{E.ERROR} Ticket system configuration is invalid.",ephemeral =True )
+                await interaction .followup .send (view=V2.simple(f"{E.ERROR} Ticket system configuration is invalid."),ephemeral =True )
                 return
 
             all_support_roles =await get_all_support_roles (self .bot ,interaction .guild .id )
@@ -1391,40 +1492,17 @@ class AdvancedTicketSystem (commands .Cog ):
                 await ticket_channel .send (ping_message )
 
             created_time =datetime .datetime .utcnow ()
-            welcome_embed =discord .Embed (
-            title =f"{E.VERIFIED} Your Ticket Has Been Created!",
-            description =f"Hey {interaction.user.mention}! Thanks for opening a ticket\n"
-            f"Our team will be with you as soon as possible — hang tight! {E.LIKES}\n"
-            f"In the meantime, feel free to describe your issue in more detail",
-            color =0xFFB6C1
-            )
-
-            welcome_embed .set_author (
-            name =f"{interaction.user.display_name}",
-            icon_url =interaction .user .display_avatar .url
-            )
-            welcome_embed .set_thumbnail (url =interaction .user .display_avatar .url )
-
-            welcome_embed .add_field (name ="🎮 Category",value =category ,inline =True )
-            welcome_embed .add_field (name =f"{E.TEXT} Reason",value =reason ,inline =True )
-            welcome_embed .add_field (name =f"{E.TICKET} Opened",value =f"<t:{int(created_time.timestamp())}:f>",inline =True )
-            welcome_embed .add_field (name =f"{E.DIAMOND} Opened By",value =f"{interaction.user} ({interaction.user.id})",inline =False )
-
-            welcome_embed .add_field (
-            name ="—",
-            value =f"{E.STAR} Use the buttons below to manage your ticket.\n"
-            f"{E.BOOK} Need help fast? Mention a support staff politely.",
-            inline =False
-            )
-
-            welcome_embed .set_footer (
-            text =self .bot .user .name ,
-            icon_url =self .bot .user .avatar .url if self .bot .user .avatar else None
-            )
-            welcome_embed .timestamp =created_time
-
-            welcome_view =TicketControlView ()
-            welcome_message =await ticket_channel .send (embed =welcome_embed ,view =welcome_view )
+            ticket_info ={
+            'ticket_number':ticket_number ,
+            'creator_id':interaction .user .id ,
+            'claimer_id':None ,
+            'created_at':created_time .isoformat (),
+            'category':category ,
+            'reason':reason ,
+            'priority':'medium' ,
+            'status':'open'
+            }
+            welcome_message =await ticket_channel .send (view =build_ticket_card (interaction .guild ,ticket_info ))
 
             try :
                 await welcome_message .pin ()
@@ -1444,7 +1522,7 @@ class AdvancedTicketSystem (commands .Cog ):
             f"{E.VERIFIED} Ticket Created",
             f"Your ticket has been created: {ticket_channel.mention}"
             )
-            await interaction .followup .send (embed =embed ,ephemeral =True )
+            await interaction.followup.send(ephemeral=True, view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error creating ticket: {e}")
@@ -1579,7 +1657,7 @@ class AdvancedTicketSystem (commands .Cog ):
                 view =TicketDropdownView (categories ,channel .guild .id )
                 view .timeout =None
 
-            message =await channel .send (embed =embed ,view =view )
+            message =await channel.send(view=V2.from_view(embed, view))
 
             self .bot .add_view (view ,message_id =message .id )
             logger .info (f"Panel sent successfully to {channel.name} ({channel.id}) with message ID {message.id}")
@@ -1610,185 +1688,469 @@ class AdvancedTicketSystem (commands .Cog ):
             logger .error (f"Full traceback: {traceback.format_exc()}")
             return None
 
-class TicketSetupView (discord .ui .View ):
-    def __init__ (self ,author :discord .Member ,guild :discord .Guild ,cog ):
-        super ().__init__ (timeout =300 )
-        self .author =author
-        self .guild =guild
-        self .cog =cog
-        self .message =None
-        self .setup_data ={
-        'panel_channel':None ,
-        'support_role':None ,
-        'log_channel':None
+class TicketSetupView(discord.ui.LayoutView):
+    """Compact setup card: **one** dropdown + **two** buttons.
+
+    The dropdown is labelled *Customize your panel* and is the single entry
+    point for every setting: panel channel, support role, open category, close
+    category, log channel and the panel's own name/description.  Picking an
+    option opens a small ephemeral picker (channel select, role select or
+    modal); the card above re-renders with the new value so the operator can
+    see the whole configuration at a glance.
+
+    ``setup_data`` keeps the same keys the persistence layer already used
+    (``panel_channel`` / ``support_role`` / ``log_channel``) and adds
+    ``open_category`` / ``close_category`` / ``panel_title`` /
+    ``panel_description``.
+    """
+
+    def __init__(self, author: discord.Member, guild: discord.Guild, cog):
+        super().__init__(timeout=300)
+        self.author = author
+        self.guild = guild
+        self.cog = cog
+        self.message = None
+        self.setup_data = {
+            'panel_channel': None,
+            'support_role': None,
+            'log_channel': None,
+            'open_category': None,
+            'close_category': None,
+            'panel_title': None,
+            'panel_description': None,
         }
+        self._build()
 
-        self .add_item (ChannelSelect (author ,guild ,"panel"))
-        self .add_item (RoleSelect (author ,guild ))
-        self .add_item (ChannelSelect (author ,guild ,"log"))
+    # ------------------------------------------------------------------ render
+    def _summary(self) -> str:
+        data = self.setup_data
 
-        customize_button =discord .ui .Button (
-        label ="Customize Panel",
-        style =discord .ButtonStyle .secondary ,
-        emoji ="🎨"
+        def channel(key):
+            value = data.get(key)
+            return value.mention if value else "-# not set"
+
+        def role(key):
+            value = data.get(key)
+            return value.mention if value else "-# not set"
+
+        return (
+            f"## {E.TICKET} Ticket System Setup\n"
+            f"-# One dropdown, two buttons — done in a minute\n\n"
+            f"{E.PIN} **Panel Channel** · {channel('panel_channel')}\n"
+            f"{E.USERS} **Support Role** · {role('support_role')}\n"
+            f"{E.FOLDER} **Open Category** · {channel('open_category')}\n"
+            f"{E.LOCK} **Close Category** · {channel('close_category')}\n"
+            f"{E.CLIPBOARD} **Log Channel** · {channel('log_channel')}\n"
+            f"{E.PALETTE} **Panel Name** · {data.get('panel_title') or '-# default'}\n\n"
+            f"-# Open **Customize your panel** below to change any of these, "
+            f"then press **Finish Setup**."
         )
-        customize_button .callback =self .customize_panel
-        self .add_item (customize_button )
 
-        finish_button =discord .ui .Button (
-        label ="Finish Setup",
-        style =discord .ButtonStyle .success ,
-        emoji =E.VERIFIED
+    def _build(self):
+        self.clear_items()
+
+        finish_button = discord.ui.Button(
+            label="Finish Setup",
+            style=discord.ButtonStyle.success,
+            emoji=E.VERIFIED,
         )
-        finish_button .callback =self .finish_setup
-        self .add_item (finish_button )
+        finish_button.callback = self.finish_setup
 
-    async def customize_panel (self ,interaction :discord .Interaction ):
-        if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the command author can customize the panel.",ephemeral =True )
+        cancel_button = discord.ui.Button(
+            label="Cancel Setup",
+            style=discord.ButtonStyle.danger,
+            emoji=E.CROSS,
+        )
+        cancel_button.callback = self.cancel_setup
+
+        self.add_item(V2.container(
+            discord.ui.TextDisplay(V2._clamp(self._summary())),
+            discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+            discord.ui.ActionRow(SetupConfigSelect(self)),
+            discord.ui.ActionRow(finish_button, cancel_button),
+        ))
+
+    async def refresh(self):
+        """Re-render the card in place after a value changes."""
+        if not self.message:
             return
+        try:
+            await self.message.edit(view=self)
+        except Exception as e:
+            logger.error(f"Error refreshing setup card: {e}")
 
-        modal =PanelCustomizationModal ()
-        await interaction .response .send_modal (modal )
-
-    async def finish_setup (self ,interaction :discord .Interaction ):
-        if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the command author can finish setup.",ephemeral =True )
-            return
-
-        panel_channel =self .setup_data .get ('panel_channel')
-        support_role =self .setup_data .get ('support_role')
-        log_channel =self .setup_data .get ('log_channel')
-
-        if not panel_channel or not support_role :
-            missing =[]
-            if not panel_channel :
-                missing .append ("panel channel")
-            if not support_role :
-                missing .append ("support role")
-
-            await interaction .response .send_message (
-            f"{E.ERROR} Please select the missing items: {', '.join(missing)}",
-            ephemeral =True
+    # --------------------------------------------------------------- callbacks
+    async def cancel_setup(self, interaction: discord.Interaction):
+        if interaction.user != self.author:
+            await interaction.response.send_message(
+                view=V2.simple("Only the command author can cancel setup."), ephemeral=True
             )
             return
 
-        try :
-            await interaction .response .defer ()
+        self.stop()
 
-            main_category =discord .utils .get (self .guild .categories ,name ="🎫 Tickets")
-            if not main_category :
-                main_category =await self .guild .create_category (
-                "🎫 Tickets",
-                overwrites ={
-                self .guild .default_role :discord .PermissionOverwrite (view_channel =False ),
-                support_role :discord .PermissionOverwrite (
-                view_channel =True ,
-                manage_channels =True ,
-                manage_permissions =True
-                ),
-                self .guild .me :discord .PermissionOverwrite (
-                view_channel =True ,
-                manage_channels =True ,
-                manage_permissions =True
-                )
-                }
-                )
+        await interaction.response.edit_message(
+            content=None,
+            view=V2.simple(
+                "No channels were created and nothing was written to the database.\n"
+                "Run `ticket setup` again whenever you're ready.",
+                title=f"{E.CROSS} Setup Cancelled",
+                footer="Ticket system unchanged",
+            ),
+        )
 
-            async with aiosqlite .connect ("db/tickets.db")as db :
-                await db .execute ("""
+    async def finish_setup(self, interaction: discord.Interaction):
+        if interaction.user != self.author:
+            await interaction.response.send_message(
+                view=V2.simple("Only the command author can finish setup."), ephemeral=True
+            )
+            return
+
+        panel_channel = self.setup_data.get('panel_channel')
+        support_role = self.setup_data.get('support_role')
+        log_channel = self.setup_data.get('log_channel')
+        open_category = self.setup_data.get('open_category')
+        close_category = self.setup_data.get('close_category')
+
+        if not panel_channel or not support_role:
+            missing = []
+            if not panel_channel:
+                missing.append("panel channel")
+            if not support_role:
+                missing.append("support role")
+
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Please select the missing items: {', '.join(missing)}"),
+                ephemeral=True,
+            )
+            return
+
+        try:
+            await interaction.response.defer()
+
+            if not open_category:
+                open_category = discord.utils.get(self.guild.categories, name="🎫 Tickets")
+                if not open_category:
+                    open_category = await self.guild.create_category(
+                        "🎫 Tickets",
+                        overwrites={
+                            self.guild.default_role: discord.PermissionOverwrite(view_channel=False),
+                            support_role: discord.PermissionOverwrite(
+                                view_channel=True,
+                                manage_channels=True,
+                                manage_permissions=True,
+                            ),
+                            self.guild.me: discord.PermissionOverwrite(
+                                view_channel=True,
+                                manage_channels=True,
+                                manage_permissions=True,
+                            ),
+                        },
+                    )
+
+            if not close_category:
+                close_category = discord.utils.get(self.guild.categories, name="🎫 Closed")
+                if not close_category:
+                    close_category = await self.guild.create_category(
+                        "🎫 Closed",
+                        overwrites={
+                            self.guild.default_role: discord.PermissionOverwrite(view_channel=False),
+                            support_role: discord.PermissionOverwrite(view_channel=True),
+                            self.guild.me: discord.PermissionOverwrite(
+                                view_channel=True,
+                                manage_channels=True,
+                            ),
+                        },
+                    )
+
+            panel_title = self.setup_data.get('panel_title') or "🎫 Create a Support Ticket"
+            panel_description = self.setup_data.get('panel_description') or (
+                "Need help? Click the button below to create a ticket and our support team will assist you!"
+            )
+
+            async with aiosqlite.connect("db/tickets.db") as db:
+                await db.execute("""
                     INSERT OR REPLACE INTO tickets (
-                        guild_id, channel_id, role_id, category_id, log_channel_id,
+                        guild_id, channel_id, role_id, category_id, close_category_id, log_channel_id,
                         embed_title, embed_description, embed_footer, embed_color, embed_image, embed_thumbnail
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,(
-                self .guild .id ,
-                panel_channel .id ,
-                support_role .id ,
-                main_category .id ,
-                log_channel .id if log_channel else None ,
-                "🎫 Create a Support Ticket",
-                "Need help? Click the button below to create a ticket and our support team will assist you!",
-                None ,
-                0x000000 ,
-                None ,
-                None
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    self.guild.id,
+                    panel_channel.id,
+                    support_role.id,
+                    open_category.id,
+                    close_category.id,
+                    log_channel.id if log_channel else None,
+                    panel_title,
+                    panel_description,
+                    None,
+                    0x000000,
+                    None,
+                    None,
                 ))
 
-                await db .execute ("""
+                await db.execute("""
                     INSERT OR REPLACE INTO ticket_support_roles (guild_id, role_id)
                     VALUES (?, ?)
-                """,(self .guild .id ,support_role .id ))
+                """, (self.guild.id, support_role.id))
 
-                await db .commit ()
+                await db.commit()
 
-            embed =self .cog .create_branded_embed (
-            f"{E.VERIFIED} Ticket System Setup Complete!",
-            f"**📍 Panel Channel:** {panel_channel.mention}\n"
-            f"**👥 Support Role:** {support_role.mention}\n"
-            f"**📊 Log Channel:** {log_channel.mention if log_channel else 'None'}\n"
-            f"**📁 Main Category:** {main_category.mention}\n\n"
-            f"**Next Steps:**\n"
-            f"• Use `ticket category-add` to add categories\n"
-            f"• Use `ticket panel-send` to send the ticket panel"
+            self.stop()
+
+            await interaction.followup.edit_message(
+                content=None,
+                message_id=self.message.id,
+                view=V2.card(
+                    title=f"{E.VERIFIED} Ticket System Setup Complete",
+                    description="Everything is wired up. Members can open tickets from the panel channel.",
+                    fields=[
+                        ("Panel Channel", panel_channel.mention),
+                        ("Support Role", support_role.mention),
+                        ("Open Category", open_category.mention),
+                        ("Close Category", close_category.mention),
+                        ("Log Channel", log_channel.mention if log_channel else "Not set"),
+                    ],
+                    footer="Next: ticket panel-send · ticket category-add",
+                ),
             )
 
-            await interaction .followup .edit_message (message_id =self .message .id ,embed =embed ,view =None )
+        except Exception as e:
+            logger.error(f"Error finishing setup: {e}")
+            await interaction.followup.send(view=V2.simple(f"{E.ERROR} Setup error: {str(e)}"), ephemeral=True)
 
-        except Exception as e :
-            logger .error (f"Error finishing setup: {e}")
-            await interaction .followup .send (f"{E.ERROR} Setup error: {str(e)}",ephemeral =True )
 
-class ChannelSelect (discord .ui .ChannelSelect ):
-    def __init__ (self ,author :discord .Member ,guild :discord .Guild ,channel_type :str ):
-        self .author =author
-        self .guild =guild
-        self .channel_type =channel_type
+class SetupConfigSelect(discord.ui.Select):
+    """The single "Customize your panel" dropdown."""
 
-        placeholder ="Select panel channel"if channel_type =="panel"else "Select log channel (optional)"
-
-        super ().__init__ (
-        placeholder =placeholder ,
-        channel_types =[discord .ChannelType .text ],
-        max_values =1
+    def __init__(self, parent: TicketSetupView):
+        self.parent_view = parent
+        super().__init__(
+            placeholder="Customize your panel",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(
+                    label="Panel Channel",
+                    value="panel_channel",
+                    description="Where the ticket panel is posted",
+                    emoji=E.PIN,
+                ),
+                discord.SelectOption(
+                    label="Support Role",
+                    value="support_role",
+                    description="Who can see, claim and close tickets",
+                    emoji=E.USERS,
+                ),
+                discord.SelectOption(
+                    label="Open Category",
+                    value="open_category",
+                    description="Category new ticket channels are created in",
+                    emoji=E.FOLDER,
+                ),
+                discord.SelectOption(
+                    label="Close Category",
+                    value="close_category",
+                    description="Category closed tickets are moved to",
+                    emoji=E.LOCK,
+                ),
+                discord.SelectOption(
+                    label="Log Channel",
+                    value="log_channel",
+                    description="Where transcripts and ticket events are logged",
+                    emoji=E.CLIPBOARD,
+                ),
+                discord.SelectOption(
+                    label="Panel Name & Description",
+                    value="panel_text",
+                    description="The title and text shown on the ticket panel",
+                    emoji=E.PALETTE,
+                ),
+            ],
         )
 
-    async def callback (self ,interaction :discord .Interaction ):
-        if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the command author can select channels.",ephemeral =True )
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user != self.parent_view.author:
+            await interaction.response.send_message(
+                view=V2.simple("Only the command author can configure the ticket system."),
+                ephemeral=True,
+            )
             return
 
-        selected_channel =self .values [0 ]
-        view =self .view
+        key = self.values[0]
 
-        if self .channel_type =="panel":
-            view .setup_data ['panel_channel']=selected_channel
-            channel_name ="Panel"
-        else :
-            view .setup_data ['log_channel']=selected_channel
-            channel_name ="Log"
+        if key == "panel_text":
+            await interaction.response.send_modal(SetupPanelModal(self.parent_view))
+            return
 
-        await interaction .response .send_message (f"{E.VERIFIED} {channel_name} channel set to {selected_channel.mention}",ephemeral =True )
-
-class RoleSelect (discord .ui .RoleSelect ):
-    def __init__ (self ,author :discord .Member ,guild :discord .Guild ):
-        self .author =author
-        self .guild =guild
-
-        super ().__init__ (
-        placeholder ="Select support role",
-        max_values =1
+        await interaction.response.send_message(
+            view=SetupValueView(self.parent_view, key), ephemeral=True
         )
 
-    async def callback (self ,interaction :discord .Interaction ):
-        if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the command author can select roles.",ephemeral =True )
+
+class SetupValueView(discord.ui.LayoutView):
+    """Ephemeral picker shown after choosing an entry from the setup dropdown."""
+
+    LABELS = {
+        "panel_channel": ("Panel Channel", "Pick the text channel the ticket panel will live in."),
+        "support_role": ("Support Role", "Pick the role that should see, claim and close tickets."),
+        "open_category": ("Open Category", "Pick the category that new ticket channels are created in."),
+        "close_category": ("Close Category", "Pick the category closed tickets are moved to."),
+        "log_channel": ("Log Channel", "Pick the text channel transcripts and ticket events are logged to."),
+    }
+
+    def __init__(self, parent: TicketSetupView, key: str):
+        super().__init__(timeout=180)
+        self.parent_view = parent
+        self.key = key
+        title, hint = self.LABELS.get(key, ("Configure", "Pick a value."))
+
+        if key == "support_role":
+            component = SetupRoleSelect(parent)
+        elif key in ("open_category", "close_category"):
+            component = SetupChannelSelect(parent, key, [discord.ChannelType.category])
+        else:
+            component = SetupChannelSelect(parent, key, [discord.ChannelType.text])
+
+        self.add_item(V2.container(
+            discord.ui.TextDisplay(f"## {E.SETTINGS} {title}\n{hint}"),
+            discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+            discord.ui.ActionRow(component),
+        ))
+
+
+class SetupChannelSelect(discord.ui.ChannelSelect):
+    def __init__(self, parent: TicketSetupView, key: str, channel_types):
+        self.parent_view = parent
+        self.key = key
+        super().__init__(
+            placeholder="Select a channel",
+            channel_types=channel_types,
+            min_values=1,
+            max_values=1,
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user != self.parent_view.author:
+            await interaction.response.send_message(
+                view=V2.simple("Only the command author can select channels."), ephemeral=True
+            )
             return
 
-        selected_role =self .values [0 ]
-        self .view .setup_data ['support_role']=selected_role
+        selected = self.values[0]
+        self.parent_view.setup_data[self.key] = selected
+        await self.parent_view.refresh()
 
-        await interaction .response .send_message (f"{E.VERIFIED} Support role set to {selected_role.mention}",ephemeral =True )
+        await interaction.response.edit_message(
+            content=None,
+            view=V2.simple(
+                f"Saved as {selected.mention}.",
+                title=f"{E.CHECK} Updated",
+                footer="Change anything else from the setup card",
+            ),
+        )
+
+
+class SetupRoleSelect(discord.ui.RoleSelect):
+    def __init__(self, parent: TicketSetupView):
+        self.parent_view = parent
+        super().__init__(placeholder="Select the support role", min_values=1, max_values=1)
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user != self.parent_view.author:
+            await interaction.response.send_message(
+                view=V2.simple("Only the command author can select roles."), ephemeral=True
+            )
+            return
+
+        selected = self.values[0]
+        self.parent_view.setup_data['support_role'] = selected
+        await self.parent_view.refresh()
+
+        await interaction.response.edit_message(
+            content=None,
+            view=V2.simple(
+                f"Saved as {selected.mention}.",
+                title=f"{E.CHECK} Updated",
+                footer="Change anything else from the setup card",
+            ),
+        )
+
+
+class SetupPanelModal(discord.ui.Modal):
+    def __init__(self, parent: TicketSetupView):
+        super().__init__(title="Panel Name & Description")
+        self.parent_view = parent
+
+        self.panel_title = discord.ui.TextInput(
+            label="Panel Title",
+            placeholder="🎫 Create a Support Ticket",
+            default=parent.setup_data.get('panel_title') or "🎫 Create a Support Ticket",
+            max_length=256,
+        )
+        self.add_item(self.panel_title)
+
+        self.panel_description = discord.ui.TextInput(
+            label="Panel Description",
+            placeholder="Need help? Click the button below to create a ticket...",
+            default=parent.setup_data.get('panel_description') or (
+                "Need help? Click the button below to create a ticket and our support team will assist you!"
+            ),
+            style=discord.TextStyle.paragraph,
+            max_length=2048,
+        )
+        self.add_item(self.panel_description)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        self.parent_view.setup_data['panel_title'] = self.panel_title.value
+        self.parent_view.setup_data['panel_description'] = self.panel_description.value
+        await self.parent_view.refresh()
+
+        await interaction.response.send_message(
+            view=V2.simple(
+                "Panel title and description saved.",
+                title=f"{E.CHECK} Updated",
+                footer="Press Finish Setup on the card to apply",
+            ),
+            ephemeral=True,
+        )
+
+
+
+class PanelEditView (discord .ui .LayoutView ):
+    """Single-button card that opens :class:`PanelCustomizationModal`.
+
+    The setup card only carries the two dropdowns and the two setup buttons, so
+    panel styling moved here — reachable with ``ticket panel-edit``.
+    """
+
+    def __init__ (self ,author ):
+        super ().__init__ (timeout =120 )
+        self .author =author
+
+        edit_button =discord .ui .Button (
+        label ="Edit Panel",
+        style =discord .ButtonStyle .primary ,
+        emoji =E.PENCIL
+        )
+        edit_button .callback =self .open_editor
+
+        self .add_item (V2.container (
+        discord .ui .TextDisplay (
+        f"## {E.PALETTE} Ticket Panel Editor\n"
+        f"-# Title, description, colour, image and thumbnail\n\n"
+        f"Press the button below to open the editor."
+        ),
+        discord .ui .Separator (spacing =discord .SeparatorSpacing .small ),
+        discord .ui .ActionRow (edit_button ),
+        ))
+
+    async def open_editor (self ,interaction :discord .Interaction ):
+        if interaction .user !=self .author :
+            await interaction .response .send_message (view=V2.simple("Only the command author can edit the panel."),ephemeral =True )
+            return
+
+        await interaction .response .send_modal (PanelCustomizationModal ())
 
 class PanelCustomizationModal (discord .ui .Modal ):
     def __init__ (self ):
@@ -1842,7 +2204,7 @@ class PanelCustomizationModal (discord .ui .Modal ):
             try :
                 color_int =int (color_hex ,16 )if color_hex else 0
             except ValueError :
-                await interaction .response .send_message (f"{E.ERROR} Invalid color code. Please use a valid hex color (e.g., #FF0000 or FF0000).",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple(f"{E.ERROR} Invalid color code. Please use a valid hex color (e.g., #FF0000 or FF0000)."),ephemeral =True )
                 return
 
             async with aiosqlite .connect ("db/tickets.db")as db :
@@ -1861,7 +2223,7 @@ class PanelCustomizationModal (discord .ui .Modal ):
                 ))
                 await db .commit ()
 
-            await interaction .response .send_message (f"{E.VERIFIED} Panel customization saved successfully!",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple(f"{E.VERIFIED} Panel customization saved successfully!"),ephemeral =True )
 
         except Exception as e :
             pass
@@ -2029,152 +2391,497 @@ class TicketModal (discord .ui .Modal ):
         if cog :
             await cog .create_ticket_channel (interaction ,self .category ,self .reason .value )
 
-class TicketControlView (discord .ui .View ):
-    def __init__ (self ):
-        super ().__init__ (timeout =None )
+def _unix(value):
+    """ISO timestamp string -> unix seconds, or ``None`` when unparseable."""
+    try:
+        dt = datetime.datetime.fromisoformat(str(value))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return int(dt.timestamp())
+    except Exception:
+        return None
 
-    @discord .ui .button (label ="Close",style =discord .ButtonStyle .red ,custom_id ="ticket_control_close")
-    async def close_ticket (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        cog =interaction .client .get_cog ("AdvancedTicketSystem")
-        if not cog :
-            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
-            return
 
-        if not await is_ticket_channel (cog .bot ,interaction .channel ):
-            await interaction .response .send_message (f"{E.ERROR} This can only be used in ticket channels.",ephemeral =True )
-            return
+def build_ticket_card(guild: discord.Guild, info: Dict[str, Any]) -> discord.ui.LayoutView:
+    """The pinned card at the top of every ticket channel.
 
-        if not await cog .can_manage_ticket (interaction .user ,interaction .channel ):
-            await interaction .response .send_message (f"{E.ERROR} You don't have permission to close this ticket.",ephemeral =True )
-            return
+    Mirrors the reference layout: title, who created it, the ticket's identity
+    block, a rule, a timing/status block, a rule, a footer, then the four
+    actions — **Claim**, **Change Details**, **Staff Panel**, **Close**.
+    """
+    number = info.get('ticket_number') or 0
+    creator = guild.get_member(info.get('creator_id')) if guild else None
+    claimer = guild.get_member(info.get('claimer_id')) if guild and info.get('claimer_id') else None
+    created = _unix(info.get('created_at'))
+    category = info.get('category') or "General"
+    reason = info.get('reason') or "No reason provided"
+    priority = (info.get('priority') or "medium").title()
+    status = (info.get('status') or "open").title()
 
-        embed =cog .create_branded_embed (
-        f"{E.WARN} Confirm Ticket Closure",
-        f"Are you sure you want to close this ticket?\n\n"
-        f"**Channel:** {interaction.channel.mention}\n"
-        f"**Requested by:** {interaction.user.mention}\n\n"
-        f"This action cannot be undone and the channel will be deleted."
+    identity = (
+        f"## {E.TICKET} Support Ticket\n"
+        f"-# Created by {creator.mention if creator else 'unknown'}\n\n"
+        f"{E.CLIPBOARD} **Ticket ID** · `#{number:06d}`\n"
+        f"{E.FOLDER} **Category** · {category}\n"
+        f"{E.NOTE} **Reason** · {reason}\n"
+        f"{E.BOLT} **Priority** · {priority}\n"
+        f"{E.USER} **Claimed by** · {claimer.mention if claimer else 'Unclaimed'}"
+    )
+
+    timing = (
+        f"{E.CLOCK} Opened {f'<t:{created}:R>' if created else 'unknown'} · "
+        f"{E.CHAT} Status · {status}"
+    )
+
+    footer = f"-# {guild.name if guild else 'Ticket System'} · {E.TICKET} Ticket #{number:06d}"
+
+    container = V2.container(
+        discord.ui.TextDisplay(V2._clamp(identity)),
+        discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+        discord.ui.TextDisplay(V2._clamp(timing)),
+        discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+        discord.ui.TextDisplay(footer),
+        discord.ui.ActionRow(
+            TicketControlView.claim_button(),
+            TicketControlView.change_button(),
+            TicketControlView.staff_button(),
+            TicketControlView.close_button(),
+        ),
+    )
+
+    layout = discord.ui.LayoutView(timeout=None)
+    layout.add_item(container)
+    return layout
+
+
+class TicketControlView(discord.ui.LayoutView):
+    """Persistent action row attached to the pinned ticket card."""
+
+    def __init__(self):
+        super().__init__(timeout=None)
+        # A registered instance of the four persistent buttons, so interactions
+        # still route correctly after a restart.
+        self.add_item(discord.ui.ActionRow(
+            self.claim_button(),
+            self.change_button(),
+            self.staff_button(),
+            self.close_button(),
+        ))
+
+    # -- button factories (also used by :func:`build_ticket_card`) ----------
+    @staticmethod
+    def claim_button() -> discord.ui.Button:
+        button = discord.ui.Button(
+            label="Claim", style=discord.ButtonStyle.success,
+            emoji=E.CLAIM, custom_id="ticket_control_claim",
         )
-        embed .color =0xFF6B35
+        button.callback = TicketControlView.on_claim
+        return button
 
-        view =TicketCloseConfirmView (interaction .user ,cog )
-        await interaction .response .send_message (embed =embed ,view =view ,ephemeral =True )
-
-    @discord .ui .button (label ="Staff Panel",emoji ="🎮",style =discord .ButtonStyle .secondary ,custom_id ="ticket_control_staff_panel")
-    async def staff_panel (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        cog =interaction .client .get_cog ("AdvancedTicketSystem")
-        if not cog :
-            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
-            return
-
-        if not await is_ticket_channel (cog .bot ,interaction .channel ):
-            await interaction .response .send_message (f"{E.ERROR} This can only be used in ticket channels.",ephemeral =True )
-            return
-
-        if not await user_has_support_role (cog .bot ,interaction .user ):
-            await interaction .response .send_message (f"{E.ERROR} Only staff can access this panel.",ephemeral =True )
-            return
-
-        view =StaffPanelView ()
-        embed =cog .create_branded_embed (
-        "🛠️ Staff Panel",
-        "Choose an action to perform on this ticket:"
+    @staticmethod
+    def change_button() -> discord.ui.Button:
+        button = discord.ui.Button(
+            label="Change Details", style=discord.ButtonStyle.secondary,
+            emoji=E.REFRESH, custom_id="ticket_control_change",
         )
-        await interaction .response .send_message (embed =embed ,view =view ,ephemeral =True )
+        button.callback = TicketControlView.on_change
+        return button
 
-class StaffPanelView (discord .ui .View ):
-    def __init__ (self ):
-        super ().__init__ (timeout =None )
+    @staticmethod
+    def staff_button() -> discord.ui.Button:
+        button = discord.ui.Button(
+            label="Staff Panel", style=discord.ButtonStyle.secondary,
+            emoji=E.SETTINGS, custom_id="ticket_control_staff_panel",
+        )
+        button.callback = TicketControlView.on_staff
+        return button
 
-    @discord .ui .button (label ="Rename Ticket",emoji ="✏️",style =discord .ButtonStyle .primary ,custom_id ="staff_panel_rename_ticket")
-    async def rename_ticket (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        modal =RenameTicketModal ()
-        await interaction .response .send_modal (modal )
+    @staticmethod
+    def close_button() -> discord.ui.Button:
+        button = discord.ui.Button(
+            label="Close", style=discord.ButtonStyle.danger,
+            emoji=E.CROSS, custom_id="ticket_control_close",
+        )
+        button.callback = TicketControlView.on_close
+        return button
 
-    @discord .ui .button (label ="Claim Ticket",emoji =E.CLAIM,style =discord .ButtonStyle .success ,custom_id ="staff_panel_claim_ticket")
-    async def claim_ticket (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        cog =interaction .client .get_cog ("AdvancedTicketSystem")
-        if not cog :
-            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
+    # -- callbacks ---------------------------------------------------------
+    @staticmethod
+    async def _guard(interaction: discord.Interaction, staff_only: bool = False):
+        cog = interaction.client.get_cog("AdvancedTicketSystem")
+        if not cog:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Ticket system not available."), ephemeral=True
+            )
+            return None
+
+        if not await is_ticket_channel(cog.bot, interaction.channel):
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} This can only be used in ticket channels."), ephemeral=True
+            )
+            return None
+
+        if staff_only and not await user_has_support_role(cog.bot, interaction.user):
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Only staff can use this."), ephemeral=True
+            )
+            return None
+
+        return cog
+
+    @staticmethod
+    async def on_claim(interaction: discord.Interaction):
+        cog = await TicketControlView._guard(interaction, staff_only=True)
+        if not cog:
             return
 
-        try :
+        ok, message = await cog.claim_ticket_for(interaction)
+        await interaction.response.send_message(
+            view=V2.simple(message, title=f"{E.CLAIM} Claim Ticket" if ok else f"{E.ERROR} Cannot Claim"),
+            ephemeral=True,
+        )
 
-            async with aiosqlite .connect ("db/tickets.db")as db :
-                async with db .execute ("""
-                    SELECT is_claimed, claimer_id FROM ticket_instances
-                    WHERE channel_id = ?
-                """,(interaction .channel .id ,))as cursor :
-                    result =await cursor .fetchone ()
+    @staticmethod
+    async def on_change(interaction: discord.Interaction):
+        cog = await TicketControlView._guard(interaction)
+        if not cog:
+            return
 
-                if not result :
-                    await interaction .response .send_message (f"{E.ERROR} Could not find ticket information.",ephemeral =True )
-                    return
+        if not await cog.can_manage_ticket(interaction.user, interaction.channel):
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} You don't have permission to change this ticket."),
+                ephemeral=True,
+            )
+            return
 
-                is_claimed ,claimer_id =result
+        await interaction.response.send_message(view=ChangeDetailsView(), ephemeral=True)
 
-                if is_claimed and claimer_id :
-                    claimer =interaction .guild .get_member (claimer_id )
-                    claimer_name =claimer .mention if claimer else f"<@{claimer_id}>"
-                    await interaction .response .send_message (
-                    f"{E.ERROR} This ticket is already claimed by {claimer_name}.",
-                    ephemeral =True
-                    )
-                    return
+    @staticmethod
+    async def on_staff(interaction: discord.Interaction):
+        cog = await TicketControlView._guard(interaction, staff_only=True)
+        if not cog:
+            return
 
-                await db .execute ("""
-                    UPDATE ticket_instances
-                    SET claimer_id = ?, claimed_at = ?, is_claimed = 1
-                    WHERE channel_id = ?
-                """,(interaction .user .id ,datetime .datetime .utcnow ().isoformat (),interaction .channel .id ))
-                await db .commit ()
+        await interaction.response.send_message(view=StaffPanelView(), ephemeral=True)
 
-            embed =cog .create_branded_embed (
-            "🤝 Ticket Claimed",
-            f"This ticket has been claimed by {interaction.user.mention}"
+    @staticmethod
+    async def on_close(interaction: discord.Interaction):
+        cog = await TicketControlView._guard(interaction)
+        if not cog:
+            return
+
+        if not await cog.can_manage_ticket(interaction.user, interaction.channel):
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} You don't have permission to close this ticket."),
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.send_message(
+            view=TicketCloseConfirmView(interaction.user, cog), ephemeral=True
+        )
+
+
+class ChangeDetailsView(discord.ui.LayoutView):
+    """Ephemeral "what do you want to change?" card with one dropdown."""
+
+    def __init__(self):
+        super().__init__(timeout=180)
+        self.add_item(V2.container(
+            discord.ui.TextDisplay(
+                f"## {E.PENCIL} Change Details\n"
+                f"Choose which ticket detail you want to update."
+            ),
+            discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+            discord.ui.ActionRow(ChangeDetailSelect()),
+        ))
+
+
+class ChangeDetailSelect(discord.ui.Select):
+    def __init__(self):
+        super().__init__(
+            placeholder="Select what you want to change",
+            min_values=1,
+            max_values=1,
+            options=[
+                discord.SelectOption(
+                    label="Reason", value="reason",
+                    description="What this ticket is about", emoji=E.NOTE,
+                ),
+                discord.SelectOption(
+                    label="Category", value="category",
+                    description="Which queue this ticket belongs to", emoji=E.FOLDER,
+                ),
+                discord.SelectOption(
+                    label="Priority", value="priority",
+                    description="low / medium / high / urgent", emoji=E.BOLT,
+                ),
+            ],
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        cog = interaction.client.get_cog("AdvancedTicketSystem")
+        if not cog:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Ticket system not available."), ephemeral=True
+            )
+            return
+
+        key = self.values[0]
+        info = await cog.get_ticket_info(interaction.channel.id) or {}
+        current = str(info.get(key) or "")
+
+        await interaction.response.send_modal(ChangeDetailModal(key, current))
+
+
+class ChangeDetailModal(discord.ui.Modal):
+    LABELS = {
+        "reason": ("Reason for this ticket", 1000),
+        "category": ("Category name", 100),
+        "priority": ("Priority (low / medium / high / urgent)", 20),
+    }
+
+    def __init__(self, key: str, current: str):
+        label, limit = self.LABELS.get(key, ("New value", 100))
+        super().__init__(title=f"Change {key.title()}")
+        self.key = key
+        self.value = discord.ui.TextInput(
+            label=label,
+            default=current[:limit] or None,
+            required=True,
+            max_length=limit,
+            style=discord.TextStyle.paragraph if key == "reason" else discord.TextStyle.short,
+        )
+        self.add_item(self.value)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        cog = interaction.client.get_cog("AdvancedTicketSystem")
+        if not cog:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Ticket system not available."), ephemeral=True
+            )
+            return
+
+        value = (self.value.value or "").strip()
+
+        if self.key == "priority" and value.lower() not in ("low", "medium", "high", "urgent"):
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Priority must be one of: low, medium, high, urgent."),
+                ephemeral=True,
+            )
+            return
+
+        if not value:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} The value cannot be empty."), ephemeral=True
+            )
+            return
+
+        column = {"reason": "reason", "category": "category", "priority": "priority"}[self.key]
+
+        try:
+            async with aiosqlite.connect("db/tickets.db") as db:
+                await db.execute(
+                    f"UPDATE ticket_instances SET {column} = ? WHERE channel_id = ?",
+                    (value.lower() if self.key == "priority" else value, interaction.channel.id),
+                )
+                await db.commit()
+
+            await cog.refresh_ticket_card(interaction.channel)
+
+            await interaction.response.send_message(
+                view=V2.simple(
+                    f"**{self.key.title()}** is now `{value}`.",
+                    title=f"{E.CHECK} Ticket Updated",
+                ),
+                ephemeral=True,
             )
 
-            await cog .log_ticket_event (interaction .guild .id ,"Claimed",{
-            'channel_id':interaction .channel .id ,
-            'claimer_id':interaction .user .id
-            })
+        except Exception as e:
+            logger.error(f"Error changing ticket detail: {e}")
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Could not update the ticket."), ephemeral=True
+            )
 
-            await interaction .response .send_message (embed =embed )
 
-        except Exception as e :
-            logger .error (f"Error claiming ticket: {e}")
-            pass
+class StaffPanelView(discord.ui.LayoutView):
+    """Ephemeral staff toolbox: transcript, rename, claim, transfer, add member."""
 
-    @discord .ui .button (label ="Transfer Ticket",emoji ="🔄",style =discord .ButtonStyle .secondary ,custom_id ="staff_panel_transfer_ticket")
-    async def transfer_ticket (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        cog =interaction .client .get_cog ("AdvancedTicketSystem")
-        if not cog :
-            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
+    def __init__(self):
+        super().__init__(timeout=180)
+
+        transcript_button = discord.ui.Button(
+            label="Save Transcript", style=discord.ButtonStyle.primary,
+            emoji=E.FILE, custom_id="staff_panel_save_transcript",
+        )
+        transcript_button.callback = self.save_transcript
+
+        rename_button = discord.ui.Button(
+            label="Rename", style=discord.ButtonStyle.secondary,
+            emoji=E.PENCIL, custom_id="staff_panel_rename_ticket",
+        )
+        rename_button.callback = self.rename_ticket
+
+        claim_button = discord.ui.Button(
+            label="Claim", style=discord.ButtonStyle.success,
+            emoji=E.CLAIM, custom_id="staff_panel_claim_ticket",
+        )
+        claim_button.callback = self.claim_ticket
+
+        transfer_button = discord.ui.Button(
+            label="Transfer", style=discord.ButtonStyle.secondary,
+            emoji=E.REFRESH, custom_id="staff_panel_transfer_ticket",
+        )
+        transfer_button.callback = self.transfer_ticket
+
+        self.add_item(V2.container(
+            discord.ui.TextDisplay(
+                f"## {E.SETTINGS} Staff Panel\n"
+                f"-# Actions for this ticket\n\n"
+                f"{E.FILE} **Save Transcript** — archive the conversation\n"
+                f"{E.PENCIL} **Rename** — change the channel name\n"
+                f"{E.CLAIM} **Claim** — take ownership of this ticket\n"
+                f"{E.REFRESH} **Transfer** — hand it to another staff member\n"
+                f"{E.USER} **Add member** — give someone access below"
+            ),
+            discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+            discord.ui.ActionRow(transcript_button, rename_button, claim_button, transfer_button),
+            discord.ui.ActionRow(StaffAddUserSelect()),
+        ))
+
+    async def save_transcript(self, interaction: discord.Interaction):
+        cog = interaction.client.get_cog("AdvancedTicketSystem")
+        if not cog:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Ticket system not available."), ephemeral=True
+            )
             return
 
-        try :
+        await interaction.response.defer(ephemeral=True)
 
-            async with aiosqlite .connect ("db/tickets.db")as db :
-                async with db .execute ("""
-                    SELECT claimer_id FROM ticket_instances
-                    WHERE channel_id = ?
-                """,(interaction .channel .id ,))as cursor :
-                    result =await cursor .fetchone ()
+        try:
+            transcript = await cog.generate_transcript(interaction.channel)
+            info = await cog.get_ticket_info(interaction.channel.id) or {}
+            number = info.get('ticket_number', 'unknown')
 
-                if not result or not result [0 ]:
-                    await interaction .response .send_message (f"{E.ERROR} This ticket is not claimed.",ephemeral =True )
-                    return
+            file = discord.File(
+                io.StringIO(transcript),
+                filename=f"ticket-{number}-transcript.html",
+            )
 
-                if result [0 ]!=interaction .user .id :
-                    await interaction .response .send_message (f"{E.ERROR} You can only transfer tickets you have claimed.",ephemeral =True )
-                    return
+            async with aiosqlite.connect("db/tickets.db") as db:
+                async with db.execute(
+                    "SELECT log_channel_id FROM tickets WHERE guild_id = ?", (interaction.guild.id,)
+                ) as cursor:
+                    row = await cursor.fetchone()
 
-            view =TransferTicketView ()
-            await interaction .response .send_message ("Select a staff member to transfer this ticket to:",view =view ,ephemeral =True )
+            log_channel = interaction.guild.get_channel(row[0]) if row and row[0] else None
+            delivered = False
 
-        except Exception as e :
-            logger .error (f"Error transferring ticket: {e}")
-            pass
+            if log_channel:
+                try:
+                    await log_channel.send(
+                        file=discord.File(
+                            io.StringIO(transcript),
+                            filename=f"ticket-{number}-transcript.html",
+                        ),
+                        view=V2.simple(
+                            f"Transcript saved by {interaction.user.mention}.",
+                            title=f"{E.FILE} Ticket #{number} Transcript",
+                        ),
+                    )
+                    delivered = True
+                except Exception as e:
+                    logger.error(f"Error sending transcript to log channel: {e}")
+
+            note = (
+                f"Saved to {log_channel.mention}." if delivered
+                else "No log channel is configured, so here it is directly."
+            )
+
+            await interaction.followup.send(
+                file=file,
+                view=V2.simple(note, title=f"{E.FILE} Transcript Ready"),
+                ephemeral=True,
+            )
+
+        except Exception as e:
+            logger.error(f"Error saving transcript: {e}")
+            await interaction.followup.send(
+                view=V2.simple(f"{E.ERROR} Could not generate the transcript."), ephemeral=True
+            )
+
+    async def rename_ticket(self, interaction: discord.Interaction):
+        await interaction.response.send_modal(RenameTicketModal())
+
+    async def claim_ticket(self, interaction: discord.Interaction):
+        cog = interaction.client.get_cog("AdvancedTicketSystem")
+        if not cog:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Ticket system not available."), ephemeral=True
+            )
+            return
+
+        ok, message = await cog.claim_ticket_for(interaction)
+        await interaction.response.send_message(
+            view=V2.simple(message, title=f"{E.CLAIM} Claim Ticket" if ok else f"{E.ERROR} Cannot Claim"),
+            ephemeral=True,
+        )
+
+    async def transfer_ticket(self, interaction: discord.Interaction):
+        cog = interaction.client.get_cog("AdvancedTicketSystem")
+        if not cog:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Ticket system not available."), ephemeral=True
+            )
+            return
+
+        info = await cog.get_ticket_info(interaction.channel.id) or {}
+
+        if not info.get('claimer_id'):
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} This ticket is not claimed yet."), ephemeral=True
+            )
+            return
+
+        if info['claimer_id'] != interaction.user.id:
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} You can only transfer tickets you have claimed."),
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.send_message(view=TransferTicketView(), ephemeral=True)
+
+
+class StaffAddUserSelect(discord.ui.UserSelect):
+    def __init__(self):
+        super().__init__(placeholder="Add a member to this ticket", min_values=1, max_values=1)
+
+    async def callback(self, interaction: discord.Interaction):
+        member = self.values[0]
+
+        try:
+            await interaction.channel.set_permissions(
+                member,
+                view_channel=True,
+                send_messages=True,
+                read_message_history=True,
+            )
+            await interaction.response.send_message(
+                view=V2.simple(
+                    f"{member.mention} can now see and write in this ticket.",
+                    title=f"{E.CHECK} Member Added",
+                ),
+                ephemeral=True,
+            )
+        except Exception as e:
+            logger.error(f"Error adding member to ticket: {e}")
+            await interaction.response.send_message(
+                view=V2.simple(f"{E.ERROR} Could not add that member."), ephemeral=True
+            )
+
+
 
 class RenameTicketModal (discord .ui .Modal ):
     def __init__ (self ):
@@ -2199,7 +2906,7 @@ class RenameTicketModal (discord .ui .Modal ):
             f"**Old name:** {old_name}\n**New name:** {self.new_name.value}"
             )
 
-            await interaction .response .send_message (embed =embed )
+            await interaction.response.send_message(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error renaming ticket: {e}")
@@ -2221,13 +2928,13 @@ class TransferUserSelect (discord .ui .UserSelect ):
     async def callback (self ,interaction :discord .Interaction ):
         cog =interaction .client .get_cog ("AdvancedTicketSystem")
         if not cog :
-            await interaction .response .send_message (f"{E.ERROR} Ticket system not available.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple(f"{E.ERROR} Ticket system not available."),ephemeral =True )
             return
 
         selected_user =self .values [0 ]
 
         if not await user_has_support_role (cog .bot ,selected_user ):
-            await interaction .response .send_message (f"{E.ERROR} Selected user is not a staff member.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple(f"{E.ERROR} Selected user is not a staff member."),ephemeral =True )
             return
 
         try :
@@ -2245,7 +2952,7 @@ class TransferUserSelect (discord .ui .UserSelect ):
             f"This ticket has been transferred from {interaction.user.mention} to {selected_user.mention}"
             )
 
-            await interaction .response .send_message (embed =embed )
+            await interaction.response.send_message(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error transferring ticket: {e}")
@@ -2305,14 +3012,14 @@ class RatingSelect (discord .ui .Select ):
                 except Exception as e :
                     logger .error (f"Error getting ticket info for rating: {e}")
                     await interaction .response .send_message (
-                    f"{E.ERROR} Could not find your ticket information. Please try again later.",
+                    view=V2.simple(f"{E.ERROR} Could not find your ticket information. Please try again later."),
                     ephemeral =True
                     )
                     return
 
             if not self .ticket_info :
                 await interaction .response .send_message (
-                f"{E.ERROR} No ticket information found. This rating may have expired.",
+                view=V2.simple(f"{E.ERROR} No ticket information found. This rating may have expired."),
                 ephemeral =True
                 )
                 return
@@ -2324,7 +3031,7 @@ class RatingSelect (discord .ui .Select ):
             logger .error (f"Error handling rating selection: {e}")
             try :
                 await interaction .response .send_message (
-                f"{E.ERROR} An error occurred while processing your rating. Please try again.",
+                view=V2.simple(f"{E.ERROR} An error occurred while processing your rating. Please try again."),
                 ephemeral =True
                 )
             except :
@@ -2362,14 +3069,14 @@ class FeedbackModal (discord .ui .Modal ):
                 return
 
             if not self .ticket_info or not isinstance (self .ticket_info ,dict ):
-                await interaction .response .send_message (f"{E.ERROR} Invalid ticket information.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple(f"{E.ERROR} Invalid ticket information."),ephemeral =True )
                 return
 
             ticket_number =self .ticket_info .get ('ticket_number',0 )
             guild_id =self .ticket_info .get ('guild_id',0 )
 
             if not ticket_number or not guild_id :
-                await interaction .response .send_message (f"{E.ERROR} Missing ticket information.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple(f"{E.ERROR} Missing ticket information."),ephemeral =True )
                 return
 
             try :
@@ -2412,10 +3119,10 @@ class FeedbackModal (discord .ui .Modal ):
             thank_you_embed .set_footer (text ="We appreciate your feedback!")
 
             try :
-                await interaction .response .edit_message (embed =thank_you_embed ,view =None )
+                await interaction.response.edit_message(content=None, view=V2.embed_to_v2(thank_you_embed))
             except :
 
-                await interaction .response .send_message (embed =thank_you_embed ,ephemeral =True )
+                await interaction.response.send_message(ephemeral=True, view=V2.embed_to_v2(thank_you_embed))
 
         except discord .InteractionResponded :
             logger .warn ("Interaction already responded to in feedback modal")
@@ -2426,13 +3133,13 @@ class FeedbackModal (discord .ui .Modal ):
 
             try :
                 await interaction .response .send_message (
-                f"{E.ERROR} An error occurred while submitting your rating. Please try again.",
+                view=V2.simple(f"{E.ERROR} An error occurred while submitting your rating. Please try again."),
                 ephemeral =True
                 )
             except discord .InteractionResponded :
                 try :
                     await interaction .followup .send (
-                    f"{E.ERROR} An error occurred while submitting your rating. Please try again.",
+                    view=V2.simple(f"{E.ERROR} An error occurred while submitting your rating. Please try again."),
                     ephemeral =True
                     )
                 except :
@@ -2448,7 +3155,7 @@ class TicketResetConfirmView (discord .ui .View ):
     @discord .ui .button (label ="Confirm Reset",style =discord .ButtonStyle .danger ,emoji =E.WARN,custom_id ="ticket_reset_confirm")
     async def confirm_reset (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the command author can confirm this action.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("Only the command author can confirm this action."),ephemeral =True )
             return
 
         try :
@@ -2544,7 +3251,7 @@ class TicketResetConfirmView (discord .ui .View ):
             for item in self .children :
                 item .disabled =True
 
-            await interaction .edit_original_response (embed =embed ,view =self )
+            await interaction.edit_original_response(content=None, view=V2.from_view(embed, self))
 
         except Exception as e :
             logger .error (f"Critical error during ticket system reset: {e}")
@@ -2561,14 +3268,14 @@ class TicketResetConfirmView (discord .ui .View ):
                 item .disabled =True
 
             try :
-                await interaction .edit_original_response (embed =error_embed ,view =self )
+                await interaction.edit_original_response(content=None, view=V2.from_view(error_embed, self))
             except :
                 pass
 
     @discord .ui .button (label ="Cancel",style =discord .ButtonStyle .secondary ,custom_id ="ticket_reset_cancel")
     async def cancel_reset (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the command author can cancel this action.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("Only the command author can cancel this action."),ephemeral =True )
             return
 
         embed =self .cog .create_branded_embed (
@@ -2579,93 +3286,191 @@ class TicketResetConfirmView (discord .ui .View ):
         for item in self .children :
             item .disabled =True
 
-        await interaction .response .edit_message (embed =embed ,view =self )
+        await interaction.response.edit_message(content=None, view=V2.from_view(embed, self))
 
-class TicketCloseConfirmView (discord .ui .View ):
-    def __init__ (self ,author :discord .Member ,cog ):
-        super ().__init__ (timeout =60 )
-        self .author =author
-        self .cog =cog
+class TicketCloseConfirmView(discord.ui.LayoutView):
+    """Ephemeral confirmation card, then the "Ticket Closed" card."""
 
-    @discord .ui .button (label ="Confirm",emoji =E.VERIFIED,style =discord .ButtonStyle .danger ,custom_id ="ticket_close_confirm")
-    async def confirm_close (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the person who requested the closure can confirm.",ephemeral =True )
+    AUTO_DELETE_SECONDS = 1800
+
+    def __init__(self, author: discord.Member, cog):
+        super().__init__(timeout=60)
+        self.author = author
+        self.cog = cog
+
+        confirm = discord.ui.Button(
+            label="Confirm Close", style=discord.ButtonStyle.danger,
+            emoji=E.CROSS, custom_id="ticket_close_confirm",
+        )
+        confirm.callback = self.confirm_close
+
+        cancel = discord.ui.Button(
+            label="Cancel", style=discord.ButtonStyle.secondary,
+            custom_id="ticket_close_cancel",
+        )
+        cancel.callback = self.cancel_close
+
+        self.add_item(V2.container(
+            discord.ui.TextDisplay(f"## {E.LOCK} Close Ticket?"),
+            discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay("Are you sure you want to close this ticket?"),
+            discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay("-# Only you can see this"),
+            discord.ui.ActionRow(confirm, cancel),
+        ))
+
+    async def confirm_close(self, interaction: discord.Interaction):
+        if interaction.user != self.author:
+            await interaction.response.send_message(
+                view=V2.simple("Only the person who requested the closure can confirm."),
+                ephemeral=True,
+            )
             return
 
-        await interaction .response .defer ()
+        await interaction.response.defer()
 
-        try :
-
-            ticket_info =await self .cog .get_ticket_info (interaction .channel .id )
-            if not ticket_info :
-                await interaction .followup .send (f"{E.ERROR} Could not retrieve ticket information.",ephemeral =True )
+        try:
+            ticket_info = await self.cog.get_ticket_info(interaction.channel.id)
+            if not ticket_info:
+                await interaction.followup.send(
+                    view=V2.simple(f"{E.ERROR} Could not retrieve ticket information."),
+                    ephemeral=True,
+                )
                 return
 
-            transcript =await self .cog .generate_transcript (interaction .channel )
+            transcript = await self.cog.generate_transcript(interaction.channel)
 
-            created_at =datetime .datetime .fromisoformat (ticket_info ['created_at'])
-            duration =datetime .datetime .utcnow ()-created_at
-            duration_str =self .cog .format_duration (duration )
+            created_at = datetime.datetime.fromisoformat(ticket_info['created_at'])
+            duration = datetime.datetime.utcnow() - created_at
+            duration_str = self.cog.format_duration(duration)
+            message_count = len(transcript.split('\n')) - 1
 
-            message_count =len (transcript .split ('\n'))-1
-
-            async with aiosqlite .connect ("db/tickets.db")as db :
-                await db .execute ("""
+            async with aiosqlite.connect("db/tickets.db") as db:
+                await db.execute(
+                    """
                     UPDATE ticket_instances
                     SET status = 'closed', closer_id = ?, closed_at = ?
                     WHERE channel_id = ?
-                """,(interaction .user .id ,datetime .datetime .utcnow ().isoformat (),interaction .channel .id ))
-                await db .commit ()
+                    """,
+                    (interaction.user.id, datetime.datetime.utcnow().isoformat(), interaction.channel.id),
+                )
+                await db.commit()
 
-            await self .cog .log_ticket_event (interaction .guild .id ,"Closed",{
-            'ticket_name':interaction .channel .name ,
-            'creator_id':ticket_info ['creator_id'],
-            'closer_id':interaction .user .id ,
-            'category':ticket_info ['category'],
-            'duration':duration_str ,
-            'message_count':message_count ,
-            'transcript':transcript ,
-            'ticket_number':ticket_info ['ticket_number']
+            await self.cog.log_ticket_event(interaction.guild.id, "Closed", {
+                'ticket_name': interaction.channel.name,
+                'creator_id': ticket_info['creator_id'],
+                'closer_id': interaction.user.id,
+                'category': ticket_info['category'],
+                'duration': duration_str,
+                'message_count': message_count,
+                'transcript': transcript,
+                'ticket_number': ticket_info['ticket_number'],
             })
 
-            embed =self .cog .create_branded_embed (
-            "🔒 Ticket Closed",
-            f"This ticket has been closed by {interaction.user.mention}\n\n"
-            f"**📊 Statistics:**\n"
-            f"• Duration: {duration_str}\n"
-            f"• Messages: {message_count}\n"
-            f"• Category: {ticket_info['category']}\n\n"
-            f"*This channel will be deleted in 10 seconds...*"
+            try:
+                await self.cog.send_rating_dm(ticket_info['creator_id'], ticket_info, transcript)
+            except Exception as e:
+                logger.error(f"Error sending rating DM: {e}")
+
+            # -- where should the closed ticket live? --------------------------
+            close_category = None
+            try:
+                async with aiosqlite.connect("db/tickets.db") as db:
+                    async with db.execute(
+                        "SELECT close_category_id FROM tickets WHERE guild_id = ?",
+                        (interaction.guild.id,),
+                    ) as cursor:
+                        row = await cursor.fetchone()
+                if row and row[0]:
+                    close_category = interaction.guild.get_channel(row[0])
+            except Exception as e:
+                logger.error(f"Error reading close category: {e}")
+
+            number = ticket_info.get('ticket_number') or 0
+            now = int(discord.utils.utcnow().timestamp())
+
+            closed_card = V2.container(
+                discord.ui.TextDisplay(f"## {E.LOCK} Ticket Closed"),
+                discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+                discord.ui.TextDisplay(
+                    f"{E.TICKET} **Ticket** · `#{number:06d}`\n"
+                    f"{E.USER} **Closed by** · {interaction.user.mention}"
+                ),
+                discord.ui.Separator(spacing=discord.SeparatorSpacing.small),
+                discord.ui.TextDisplay(
+                    f"This ticket will be deleted automatically in "
+                    f"{self.AUTO_DELETE_SECONDS // 60} minutes."
+                ),
+                discord.ui.TextDisplay(
+                    f"-# {interaction.guild.name} · {E.CLOCK} <t:{now}:f>"
+                ),
             )
 
-            await interaction .followup .send (embed =embed )
+            # Replace the ephemeral confirmation with a quiet acknowledgement.
+            try:
+                await interaction.edit_original_response(
+                    view=V2.simple(
+                        f"{E.CHECK} Ticket closed. Moving it to the closed category…",
+                        title=f"{E.LOCK} Closing Ticket",
+                    )
+                )
+            except Exception:
+                pass
 
-            await self .cog .send_rating_dm (ticket_info ['creator_id'],ticket_info ,transcript )
+            await interaction.channel.send(view=closed_card)
 
-            await asyncio .sleep (10 )
-            await interaction .channel .delete (reason =f"Ticket closed by {interaction.user}")
+            # Lock the channel down so the conversation is preserved read-only.
+            try:
+                await interaction.channel.set_permissions(
+                    interaction.guild.default_role, send_messages=False, view_channel=False
+                )
+                creator = interaction.guild.get_member(ticket_info['creator_id'])
+                if creator:
+                    await interaction.channel.set_permissions(
+                        creator, send_messages=False, view_channel=True, read_message_history=True
+                    )
+            except Exception as e:
+                logger.error(f"Error locking closed ticket: {e}")
 
-        except Exception as e :
-            logger .error (f"Error closing ticket: {e}")
-            pass
+            if close_category:
+                try:
+                    await interaction.channel.edit(
+                        category=close_category,
+                        name=f"closed-{number:06d}",
+                        reason=f"Ticket closed by {interaction.user}",
+                    )
+                except Exception as e:
+                    logger.error(f"Error moving ticket to close category: {e}")
 
-    @discord .ui .button (label ="Cancel",style =discord .ButtonStyle .secondary ,custom_id ="ticket_close_cancel")
-    async def cancel_close (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the person who requested the closure can cancel.",ephemeral =True )
+            asyncio.create_task(
+                self._auto_delete(interaction.channel, self.AUTO_DELETE_SECONDS)
+            )
+
+        except Exception as e:
+            logger.error(f"Error closing ticket: {e}")
+
+    @staticmethod
+    async def _auto_delete(channel: discord.TextChannel, delay: int):
+        try:
+            await asyncio.sleep(delay)
+            await channel.delete(reason="Ticket auto-deleted after closing")
+        except Exception as e:
+            logger.error(f"Error auto-deleting closed ticket: {e}")
+
+    async def cancel_close(self, interaction: discord.Interaction):
+        if interaction.user != self.author:
+            await interaction.response.send_message(
+                view=V2.simple("Only the person who requested the closure can cancel."),
+                ephemeral=True,
+            )
             return
 
-        embed =self .cog .create_branded_embed (
-        f"{E.ERROR} Ticket Closure Cancelled",
-        "The ticket closure has been cancelled. The ticket remains open."
+        await interaction.response.edit_message(
+            view=V2.simple(
+                "The ticket closure has been cancelled. The ticket remains open.",
+                title=f"{E.CHECK} Closure Cancelled",
+            )
         )
-        embed .color =0x00FF00
-
-        for item in self .children :
-            item .disabled =True
-
-        await interaction .response .edit_message (embed =embed ,view =self )
 
 class TicketAuthorInfoView (discord .ui .View ):
     def __init__ (self ,author_id :int ):
@@ -2685,7 +3490,7 @@ class TicketAuthorInfoView (discord .ui .View ):
 
             if not user :
                 await interaction .response .send_message (
-                f"{E.ERROR} Could not find user information.",
+                view=V2.simple(f"{E.ERROR} Could not find user information."),
                 ephemeral =True
                 )
                 return
@@ -2782,12 +3587,12 @@ class TicketAuthorInfoView (discord .ui .View ):
             icon_url =interaction .client .user .avatar .url if interaction .client .user .avatar else None
             )
 
-            await interaction .response .send_message (embed =embed ,ephemeral =True )
+            await interaction.response.send_message(ephemeral=True, view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error showing author info: {e}")
             await interaction .response .send_message (
-            f"{E.ERROR} An error occurred while fetching author information.",
+            view=V2.simple(f"{E.ERROR} An error occurred while fetching author information."),
             ephemeral =True
             )
 

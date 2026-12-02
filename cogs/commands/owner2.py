@@ -5,6 +5,7 @@ from utils import Paginator, DescriptionEmbedPaginator
 from datetime import timedelta
 import asyncio
 from utils.emojis import E
+from core.v2 import V2
 
 class Global(commands.Cog):
     def __init__(self, client):
@@ -35,7 +36,7 @@ class Global(commands.Cog):
         mutual_guilds = [g for g in self.client.guilds if g.get_member(user.id)]
         mutual_count = len(mutual_guilds)
         view = ui.LayoutView()
-        container = ui.Container(accent_color=accent_color)
+        container = ui.Container(accent_color=None)
         container.add_item(ui.TextDisplay(f"# ⚠️ {title}"))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(details.format(mutual_count=mutual_count)))
@@ -51,9 +52,9 @@ class Global(commands.Cog):
 
         async def confirm_callback(interaction: discord.Interaction):
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("This interaction is not for you.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
             proc_view = ui.LayoutView()
-            proc_container = ui.Container(accent_color=accent_color)
+            proc_container = ui.Container(accent_color=None)
             proc_container.add_item(ui.TextDisplay(processing_text.format(mutual_count=mutual_count)))
             proc_view.add_item(proc_container)
             await interaction.response.edit_message(view=proc_view)
@@ -70,7 +71,7 @@ class Global(commands.Cog):
                     failure.append(guild.name)
 
             res_view = ui.LayoutView()
-            res_container = ui.Container(accent_color=0x57F287 if not failure else 0xFEE75C)
+            res_container = ui.Container(accent_color=None)
             res_container.add_item(ui.TextDisplay(f"# {E.VERIFIED} {result_title}"))
             res_container.add_item(ui.Separator())
             summary = (
@@ -88,7 +89,7 @@ class Global(commands.Cog):
 
                 async def list_s(inter: discord.Interaction):
                     if inter.user != ctx.author:
-                        return await inter.response.send_message("This interaction is not for you.", ephemeral=True)
+                        return await inter.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
                     await inter.response.defer()
                     entries = [f"{i + 1}. {n}" for i, n in enumerate(success)]
                     p = Paginator(source=DescriptionEmbedPaginator(entries=entries, description="", title=f"{success_title} [{len(success)}]", color=0x000000, per_page=10), ctx=ctx)
@@ -102,7 +103,7 @@ class Global(commands.Cog):
 
                 async def list_f(inter: discord.Interaction):
                     if inter.user != ctx.author:
-                        return await inter.response.send_message("This interaction is not for you.", ephemeral=True)
+                        return await inter.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
                     await inter.response.defer()
                     entries = [f"{i + 1}. {n}" for i, n in enumerate(failure)]
                     p = Paginator(source=DescriptionEmbedPaginator(entries=entries, description="", title=f"{failure_title} [{len(failure)}]", color=0x000000, per_page=10), ctx=ctx)
@@ -123,7 +124,7 @@ class Global(commands.Cog):
 
         async def cancel_callback(interaction: discord.Interaction):
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("This interaction is not for you.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
             await interaction.message.delete()
 
         yes_button.callback = confirm_callback
@@ -145,7 +146,7 @@ class Global(commands.Cog):
             title="Global Ban Confirmation",
             confirm_label="Confirm Ban",
             confirm_style=discord.ButtonStyle.danger,
-            accent_color=0xED4245,
+            accent_color=None,
             details=f"**Target User:** {user.display_name} ({user.mention})\n**User ID:** `{user.id}`\n**Mutual Guilds:** {{mutual_count}}\n**Reason:** {reason}\n\n**Requestor:** {ctx.author.mention}",
             warning_text="⚠️ **This action will ban the user from all mutual guilds. Are you sure?**",
             processing_text=f"# 🔄 Processing Global Ban\n\nBanning {user.display_name} from {{mutual_count}} guilds...",
@@ -164,7 +165,7 @@ class Global(commands.Cog):
             title="Global Kick Confirmation",
             confirm_label="Confirm Kick",
             confirm_style=discord.ButtonStyle.danger,
-            accent_color=0xFEE75C,
+            accent_color=None,
             details=f"**Target User:** {user.display_name} ({user.mention})\n**User ID:** `{user.id}`\n**Mutual Guilds:** {{mutual_count}}\n**Reason:** {reason}\n\n**Requestor:** {ctx.author.mention}",
             warning_text="⚠️ **This action will kick the user from all mutual guilds. Are you sure?**",
             processing_text=f"# 🔄 Processing Global Kick\n\nKicking {user.display_name} from {{mutual_count}} guilds...",
@@ -190,7 +191,7 @@ class Global(commands.Cog):
             title="Global Timeout Confirmation",
             confirm_label="Confirm Timeout",
             confirm_style=discord.ButtonStyle.danger,
-            accent_color=0xFEE75C,
+            accent_color=None,
             details=f"**Target User:** {user.display_name} ({user.mention})\n**User ID:** `{user.id}`\n**Mutual Guilds:** {{mutual_count}}\n**Timeout Duration:** 28 days\n**Reason:** {reason}\n\n**Requestor:** {ctx.author.mention}",
             warning_text="⚠️ **This action will timeout the user for 28 days in all mutual guilds. Are you sure?**",
             processing_text=f"# 🔄 Processing Global Timeout\n\nTiming out {user.display_name} in {{mutual_count}} guilds...",
@@ -204,7 +205,7 @@ class Global(commands.Cog):
     @commands.is_owner()
     async def global_nick(self, ctx: commands.Context, user: discord.User, *, name: str):
         if len(name) > 32:
-            return await ctx.send("Nickname cannot exceed 32 characters. Please provide a shorter nickname.")
+            return await ctx.send(view=V2.simple("Nickname cannot exceed 32 characters. Please provide a shorter nickname."))
 
         async def _nick_guild(g: discord.Guild):
             m = g.get_member(user.id)
@@ -217,7 +218,7 @@ class Global(commands.Cog):
             title="Global Nickname Change Confirmation",
             confirm_label="Confirm Change",
             confirm_style=discord.ButtonStyle.success,
-            accent_color=0x5865F2,
+            accent_color=None,
             details=f"**Target User:** {user.display_name} ({user.mention})\n**User ID:** `{user.id}`\n**Mutual Guilds:** {{mutual_count}}\n**New Nickname:** {name}\n\n**Requestor:** {ctx.author.mention}",
             warning_text="⚠️ **This action will change the user's nickname in all mutual guilds. Are you sure?**",
             processing_text=f"# 🔄 Processing Global Nickname Change\n\nChanging {user.display_name}'s nickname in {{mutual_count}} guilds...",
@@ -242,7 +243,7 @@ class Global(commands.Cog):
             title="Global Nickname Clear Confirmation",
             confirm_label="Confirm Clear",
             confirm_style=discord.ButtonStyle.success,
-            accent_color=0x5865F2,
+            accent_color=None,
             details=f"**Target User:** {user.display_name} ({user.mention})\n**User ID:** `{user.id}`\n**Mutual Guilds:** {{mutual_count}}\n\n**Requestor:** {ctx.author.mention}",
             warning_text="⚠️ **This action will clear the user's nickname in all mutual guilds. Are you sure?**",
             processing_text=f"# 🔄 Processing Global Nickname Clear\n\nClearing {user.display_name}'s nickname in {{mutual_count}} guilds...",
@@ -256,7 +257,7 @@ class Global(commands.Cog):
     @commands.is_owner()
     async def global_freezenick(self, ctx: commands.Context, user: discord.User, *, name: str):
         if len(name) > 32:
-            return await ctx.send("Nickname cannot exceed 32 characters. Please provide a shorter nickname.")
+            return await ctx.send(view=V2.simple("Nickname cannot exceed 32 characters. Please provide a shorter nickname."))
         if not hasattr(self.client, "frozen_nicknames"):
             self.client.frozen_nicknames = {}
 
@@ -269,9 +270,9 @@ class Global(commands.Cog):
 
         async def _stop_freeze(inter: discord.Interaction):
             if inter.user != ctx.author:
-                return await inter.response.send_message("This interaction is not for you.", ephemeral=True)
+                return await inter.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
             self.client.frozen_nicknames.pop(user.id, None)
-            await inter.response.send_message(f"Nickname freezing stopped for {user.name}.", ephemeral=True)
+            await inter.response.send_message(view=V2.simple(f"Nickname freezing stopped for {user.name}."), ephemeral=True)
 
         async def _freeze_guild(g: discord.Guild):
             m = g.get_member(user.id)
@@ -284,7 +285,7 @@ class Global(commands.Cog):
             title="Global Nickname Freeze Confirmation",
             confirm_label="Confirm Freeze",
             confirm_style=discord.ButtonStyle.success,
-            accent_color=0x5865F2,
+            accent_color=None,
             details=f"**Target User:** {user.display_name} ({user.mention})\n**User ID:** `{user.id}`\n**Mutual Guilds:** {{mutual_count}}\n**Frozen Nickname:** {name}\n\n**Requestor:** {ctx.author.mention}",
             warning_text="⚠️ **This action will freeze the user's nickname in all mutual guilds. The nickname will be automatically restored if changed. Are you sure?**",
             processing_text=f"# 🔄 Processing Global Nickname Freeze\n\nFreezing {user.display_name}'s nickname in {{mutual_count}} guilds...",
@@ -319,9 +320,9 @@ class Global(commands.Cog):
         if not hasattr(self.client, "frozen_nicknames"):
             self.client.frozen_nicknames = {}
         if user.id not in self.client.frozen_nicknames:
-            return await ctx.send(f"{E.ERROR} | {user.name}'s nickname is not being frozen.")
+            return await ctx.send(view=V2.simple(f"{E.ERROR} | {user.name}'s nickname is not being frozen."))
         del self.client.frozen_nicknames[user.id]
-        await ctx.send(f"{E.VERIFIED} | Nickname freezing stopped for {user.name}.")
+        await ctx.send(view=V2.simple(f"{E.VERIFIED} | Nickname freezing stopped for {user.name}."))
 
     @commands.command(name="freezenick", help="Freezes a member's nickname in the current server.")
     @commands.has_permissions(manage_nicknames=True)
@@ -329,13 +330,13 @@ class Global(commands.Cog):
         guild_id = ctx.guild.id
         self.local_frozen_nicks.setdefault(guild_id, {})
         if member.id in self.local_frozen_nicks[guild_id]:
-            return await ctx.send(f"{member.mention}'s nickname is already being frozen.")
+            return await ctx.send(view=V2.simple(f"{member.mention}'s nickname is already being frozen."))
         try:
             await member.edit(nick=nickname)
             self.local_frozen_nicks[guild_id][member.id] = nickname
-            await ctx.send(f"Freezing {member.mention}'s nickname as '{nickname}'.")
+            await ctx.send(view=V2.simple(f"Freezing {member.mention}'s nickname as '{nickname}'."))
         except Exception:
-            return await ctx.send(f"Could not change {member.mention}'s nickname due to insufficient permissions.")
+            return await ctx.send(view=V2.simple(f"Could not change {member.mention}'s nickname due to insufficient permissions."))
 
         async def monitor_nickname():
             while member.id in self.local_frozen_nicks.get(guild_id, {}):
@@ -345,7 +346,7 @@ class Global(commands.Cog):
                         await current_member.edit(nick=nickname)
                     except Exception:
                         self.local_frozen_nicks[guild_id].pop(member.id, None)
-                        await ctx.send(f"Stopped monitoring {member.mention}'s nickname due to insufficient permissions.")
+                        await ctx.send(view=V2.simple(f"Stopped monitoring {member.mention}'s nickname due to insufficient permissions."))
                         break
                 await asyncio.sleep(10)
             if guild_id in self.local_frozen_nicks and not self.local_frozen_nicks[guild_id]:
@@ -361,9 +362,9 @@ class Global(commands.Cog):
             self.local_frozen_nicks[guild_id].pop(member.id, None)
             if not self.local_frozen_nicks[guild_id]:
                 del self.local_frozen_nicks[guild_id]
-            await ctx.send(f"{E.VERIFIED} | Stopped freezing {member.mention}'s nickname.")
+            await ctx.send(view=V2.simple(f"{E.VERIFIED} | Stopped freezing {member.mention}'s nickname."))
         else:
-            await ctx.send(f"{E.ERROR} | {member.mention}'s nickname is not currently being frozen.")
+            await ctx.send(view=V2.simple(f"{E.ERROR} | {member.mention}'s nickname is not currently being frozen."))
 
 async def setup(client):
     await client.add_cog(Global(client))

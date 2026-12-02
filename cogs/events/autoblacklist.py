@@ -5,6 +5,7 @@ import aiosqlite
 from datetime import datetime ,timedelta
 from utils.emojis import E
 from utils.config import SUPPORT_LINK
+from core.v2 import V2
 
 
 def appeal_text() -> str:
@@ -64,7 +65,7 @@ class AutoBlacklist (Cog ):
                         ),
                         color =0x000000
                         )
-                        await channel .send (embed =embed )
+                        await channel.send(view=V2.embed_to_v2(embed))
                 elif user_id :
                     await db .execute ('''
                         INSERT OR IGNORE INTO user_blacklist (user_id, timestamp) VALUES (?, ?)
@@ -118,7 +119,7 @@ class AutoBlacklist (Cog ):
                 ),
                 color =0x000000
                 )
-                await message .channel .send (embed =embed )
+                await message.channel.send(view=V2.embed_to_v2(embed))
                 return
 
         bucket =self .spam_cd_mapping .get_bucket (message )
@@ -137,7 +138,7 @@ class AutoBlacklist (Cog ):
                     description =f"**{message.author.mention} has been blacklisted for repeatedly mentioning me. {appeal_text()}**",
                     color =0x000000
                     )
-                    await message .channel .send (embed =embed )
+                    await message.channel.send(view=V2.embed_to_v2(embed))
                     return
 
                 if message .guild :
@@ -169,4 +170,4 @@ class AutoBlacklist (Cog ):
                 description =f"**{ctx.author.mention} has been blacklisted for spamming commands. {appeal_text()}**",
                 color =0x000000
                 )
-                await ctx .reply (embed =embed )
+                await ctx.reply(view=V2.embed_to_v2(embed))

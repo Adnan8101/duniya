@@ -7,6 +7,7 @@ from discord.ext import menus
 from discord.ext.commands import Context
 from discord import Interaction, ButtonStyle
 from utils.emojis import E
+from core.v2 import V2
 
 if TYPE_CHECKING:
     from core import Bot
@@ -43,10 +44,33 @@ class Paginator(discord.ui.View):
         if isinstance(value, dict):
             return value
         if isinstance(value, str):
-            return {"content": value, "embed": None}
+            return {"content": value}
         if isinstance(value, discord.Embed):
-            return {"embed": value, "content": None}
+            # Legacy page source: bridge the embed into a CV2 container.
+            return {"view": V2.from_view(value, self)}
+        if isinstance(value, discord.ui.LayoutView):
+            return {"view": value}
         return {}
+
+    def _finalize(self, kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        """Make sure exactly one ``view`` is passed and that pagination
+        controls live inside the CV2 container rather than beside it."""
+        kwargs = dict(kwargs)
+        layout = kwargs.pop("view", None)
+        if layout is None:
+            kwargs["view"] = self
+            return kwargs
+        if isinstance(layout, discord.ui.LayoutView):
+            container = layout.children[0] if layout.children else None
+            if isinstance(container, discord.ui.Container):
+                has_row = any(isinstance(ch, discord.ui.ActionRow) for ch in container.children)
+                if not has_row and self.children:
+                    row = discord.ui.ActionRow()
+                    for child in list(self.children)[:5]:
+                        row.add_item(child)
+                    container.add_item(row)
+        kwargs["view"] = layout
+        return kwargs
 
     async def show_page(self, interaction: discord.Interaction, page_number: int) -> None:
         page = await self.source.get_page(page_number)
@@ -56,9 +80,9 @@ class Paginator(discord.ui.View):
         if kwargs:
             if interaction.response.is_done():
                 if self.message:
-                    await self.message.edit(**kwargs, view=self)
+                    await self.message.edit(**self._finalize(kwargs))
             else:
-                await interaction.response.edit_message(**kwargs, view=self)
+                await interaction.response.edit_message(**self._finalize(kwargs))
 
     def _update_labels(self, page_number: int) -> None:
         self.first_page_button.disabled = page_number == 0
@@ -89,7 +113,7 @@ class Paginator(discord.ui.View):
         owner_id = getattr(bot, "owner_id", None)
         if interaction.user and (interaction.user.id in owner_ids or interaction.user.id == owner_id or interaction.user.id == user.id):
             return True
-        await interaction.response.send_message("This menu isn't for you.", ephemeral=True)
+        await interaction.response.send_message(view=V2.simple("This menu isn't for you."), ephemeral=True)
         return False
 
     async def on_timeout(self) -> None:
@@ -98,15 +122,15 @@ class Paginator(discord.ui.View):
                 if isinstance(child, discord.ui.Button):
                     child.disabled = True
             try:
-                await self.message.edit(view=self)
+                await self.message.edit(content=None, view=V2.refresh(self))
             except Exception:
                 pass
 
     async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item) -> None:
         if interaction.response.is_done():
-            await interaction.followup.send("An unknown error occurred, sorry", ephemeral=True)
+            await interaction.followup.send(view=V2.simple("An unknown error occurred, sorry"), ephemeral=True)
         else:
-            await interaction.response.send_message("An unknown error occurred, sorry", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("An unknown error occurred, sorry"), ephemeral=True)
 
     def update_styles(self, **kwargs):
         first_button_emoji = kwargs.get("first_button_emoji") or E.FIRST
@@ -142,7 +166,7 @@ class Paginator(discord.ui.View):
             if content:
                 kw.setdefault("content", content)
             self._update_labels(0)
-            self.message = await self.ctx.response.send_message(**kw, view=self, ephemeral=ephemeral)
+            self.message = await self.ctx.response.send_message(**self._finalize(kw), ephemeral=ephemeral)
             return
         await self.source._prepare_once()
         page = await self.source.get_page(0)
@@ -150,7 +174,7 @@ class Paginator(discord.ui.View):
         if content:
             kw.setdefault("content", content)
         self._update_labels(0)
-        self.message = await self.ctx.send(**kw, view=self, ephemeral=ephemeral)
+        self.message = await self.ctx.send(**self._finalize(kw), ephemeral=ephemeral)
 
     @discord.ui.button()
     async def first_page_button(self, interaction: discord.Interaction, button: discord.ui.Button):

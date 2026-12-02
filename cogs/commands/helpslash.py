@@ -5,6 +5,7 @@ from discord import app_commands, Interaction
 from core import Cog, Bot
 from utils.Tools import getConfig
 from cogs.commands.help import HelpLayout
+from core.v2 import V2
 
 class HelpSlash(Cog, name="helpslash"):
     def __init__(self, client: Bot):
@@ -33,9 +34,9 @@ class HelpSlash(Cog, name="helpslash"):
             await interaction.edit_original_response(view=view)
         except Exception as e:
             if not interaction.response.is_done():
-                await interaction.response.send_message(f"An error occurred: {e}", ephemeral=True)
+                await interaction.response.send_message(view=V2.simple(f"An error occurred: {e}"), ephemeral=True)
             else:
-                await interaction.followup.send(f"An error occurred: {e}", ephemeral=True)
+                await interaction.followup.send(view=V2.simple(f"An error occurred: {e}"), ephemeral=True)
 
 async def setup(client):
     await client.add_cog(HelpSlash(client))

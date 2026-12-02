@@ -3,6 +3,7 @@ from discord.ext import commands
 import aiosqlite
 from datetime import timedelta
 from utils.emojis import E, emoji_url
+from core.v2 import V2
 
 class AutomodBase(commands.Cog):
     feature_name: str = ""
@@ -99,7 +100,7 @@ class AutomodBase(commands.Cog):
             simple_embed.description = f"{E.VERIFIED} | {user.mention} has been successfully **{', '.join(action_taken)}** for **{action_label or self.action_label}.**"
             simple_embed.set_thumbnail(url=emoji_url(E.AUTOMOD))
             simple_embed.set_footer(text='Use the "automod logging" command to get automod logs if it is not enabled.', icon_url=self.bot.user.display_avatar.url)
-            await channel.send(embed=simple_embed, delete_after=30)
+            await channel.send(delete_after=30, view=V2.embed_to_v2(simple_embed))
 
             if log_channel_id:
                 log_channel = guild.get_channel(log_channel_id)
@@ -113,6 +114,6 @@ class AutomodBase(commands.Cog):
                     log_embed.set_author(name=str(user), icon_url=user.display_avatar.url)
                     log_embed.set_thumbnail(url=user.display_avatar.url)
                     log_embed.timestamp = discord.utils.utcnow()
-                    await log_channel.send(embed=log_embed)
+                    await log_channel.send(view=V2.embed_to_v2(log_embed))
         except Exception:
             pass

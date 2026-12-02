@@ -9,6 +9,7 @@ import chess
 
 from .utils import DiscordColor ,DEFAULT_COLOR
 from utils.emojis import E
+from core.v2 import V2
 
 class Chess :
     BASE_URL :ClassVar [str ]="http://www.fen-to-image.com/image/64/double/coords/"
@@ -132,6 +133,6 @@ class Chess :
 
         view =await self .fetch_results ()
         await self .message .edit (view =view )
-        await ctx .send ("~ Game Over ~")
+        await ctx .send (view=V2.simple("~ Game Over ~"))
 
         return self .message

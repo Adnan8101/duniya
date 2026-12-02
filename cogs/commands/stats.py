@@ -13,6 +13,7 @@ from utils.Tools import *
 from utils.logger import logger
 from utils.emojis import E
 from utils.config import OWNER_IDS
+from core.v2 import V2
 
 class StatsLayout(ui.LayoutView):
     def __init__(self, stats_cog, ctx):
@@ -121,7 +122,7 @@ class StatsLayout(ui.LayoutView):
 
     async def select_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("You cannot interact with this menu.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
             return
 
         choice = getattr(interaction, 'data', {}).get('values', ['general'])[0] if hasattr(interaction, 'data') and interaction.data else 'general'

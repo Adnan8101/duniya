@@ -3,6 +3,7 @@ from discord .ext import commands
 import aiosqlite
 from utils import Paginator ,DescriptionEmbedPaginator
 from utils.emojis import E
+from core.v2 import V2
 
 class Block (commands .Cog ):
   def __init__ (self ,bot ):
@@ -56,7 +57,7 @@ class Block (commands .Cog ):
         description =f"{user.mention} is already blacklisted.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
       else :
         await db .execute ('INSERT INTO user_blacklist (user_id) VALUES (?)',(user .id ,))
         await db .commit ()
@@ -65,7 +66,7 @@ class Block (commands .Cog ):
         description =f"{user.mention} has been added to the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
   @user .command (name ="remove",help ="Remove a user from the blacklist.")
   @commands .is_owner ()
@@ -78,7 +79,7 @@ class Block (commands .Cog ):
         description =f"{user.mention} is not in the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
       else :
         await db .execute ('DELETE FROM user_blacklist WHERE user_id = ?',(user .id ,))
         await db .commit ()
@@ -87,7 +88,7 @@ class Block (commands .Cog ):
         description =f"{user.mention} has been removed from the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
   @user .command (name ="show",aliases =["list"],help ="Shows all Blacklisted users.")
   @commands .is_owner ()
@@ -101,7 +102,7 @@ class Block (commands .Cog ):
         description ="There are no users in the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
         return
 
       blacklist =[]
@@ -144,7 +145,7 @@ class Block (commands .Cog ):
         description =f"Guild with ID `{guild_id}` is already blacklisted.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
       else :
         await db .execute ('INSERT INTO guild_blacklist (guild_id) VALUES (?)',(guild_id ,))
         await db .commit ()
@@ -153,7 +154,7 @@ class Block (commands .Cog ):
         description =f"Guild with ID `{guild_id}` has been added to the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
   @guild .command (name ="remove",help ="Remove a guild from the blacklist.")
   @commands .is_owner ()
@@ -166,7 +167,7 @@ class Block (commands .Cog ):
         description =f"Guild with ID `{guild_id}` is not in the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
       else :
         await db .execute ('DELETE FROM guild_blacklist WHERE guild_id = ?',(guild_id ,))
         await db .commit ()
@@ -175,7 +176,7 @@ class Block (commands .Cog ):
         description =f"Guild with ID `{guild_id}` has been removed from the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
   @guild .command (name ="show",aliases =["list"],help ="Shows the list of blacklisted guilds")
   @commands .is_owner ()
@@ -189,7 +190,7 @@ class Block (commands .Cog ):
         description ="There are no guilds in the blacklist.",
         color =0x000000
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
         return
 
       blacklist =[]

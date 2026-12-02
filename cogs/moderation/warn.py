@@ -5,6 +5,7 @@ import aiosqlite
 import asyncio
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class WarnView (ui .View ):
     def __init__ (self ,user ,author ):
@@ -15,7 +16,7 @@ class WarnView (ui .View ):
 
     async def interaction_check (self ,interaction :discord .Interaction )->bool :
         if interaction .user !=self .author :
-            await interaction .response .send_message ("You are not allowed to interact with this!",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this!"),ephemeral =True )
             return False
         return True
 
@@ -24,7 +25,7 @@ class WarnView (ui .View ):
             item .disabled =True
         if self .message :
             try :
-                await self .message .edit (view =self )
+                await self .message .edit(content=None, view=V2.refresh(self))
             except Exception as e :
                 pass
 
@@ -91,23 +92,23 @@ class Warn (commands .Cog ):
 
     async def warn (self ,ctx ,user :discord .Member ,*,reason =None ):
         if user ==ctx .author :
-            return await ctx .reply ("You cannot warn yourself.")
+            return await ctx .reply (view=V2.simple("You cannot warn yourself."))
 
         if user ==ctx .bot .user :
-            return await ctx .reply ("You cannot warn me.")
+            return await ctx .reply (view=V2.simple("You cannot warn me."))
 
         if not ctx .author ==ctx .guild .owner :
             if user ==ctx .guild .owner :
-                return await ctx .reply ("I cannot warn the server owner.")
+                return await ctx .reply (view=V2.simple("I cannot warn the server owner."))
 
             if ctx .author .top_role <=user .top_role :
-                return await ctx .reply ("You cannot Warn a member with a higher or equal role.")
+                return await ctx .reply (view=V2.simple("You cannot Warn a member with a higher or equal role."))
 
         if ctx .guild .me .top_role <=user .top_role :
-            return await ctx .reply ("I cannot Warn a member with a higher or equal role.")
+            return await ctx .reply (view=V2.simple("I cannot Warn a member with a higher or equal role."))
 
         if user not in ctx .guild .members :
-            return await ctx .reply ("The user is not a member of this server.")
+            return await ctx .reply (view=V2.simple("The user is not a member of this server."))
         try :
 
             await self .add_warn (ctx .guild .id ,user .id )
@@ -115,7 +116,7 @@ class Warn (commands .Cog ):
 
             reason_to_send =reason or "No reason provided"
             try :
-                await user .send (f"You have been warned in **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason_to_send}")
+                await user .send (view=V2.simple(f"You have been warned in **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason_to_send}"))
                 dm_status ="Yes"
             except discord .Forbidden :
                 dm_status ="No"
@@ -134,7 +135,7 @@ class Warn (commands .Cog ):
             embed .timestamp =discord .utils .utcnow ()
 
             view =WarnView (user =user ,author =ctx .author )
-            message =await ctx .send (embed =embed ,view =view )
+            message =await ctx.send(view=V2.from_view(embed, view))
             view .message =message
         except Exception as e :
             pass
@@ -159,7 +160,7 @@ class Warn (commands .Cog ):
             embed .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
             embed .timestamp =discord .utils .utcnow ()
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             pass
             print (f"Error during clearwarns command: {e}")

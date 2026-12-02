@@ -4,6 +4,7 @@ import json
 import re
 import asyncio
 from discord .ext import commands
+from core.v2 import V2
 
 class greet (commands .Cog ):
     def __init__ (self ,bot ):
@@ -79,7 +80,7 @@ class greet (commands .Cog ):
             try :
                 if welcome_type =="simple"and welcome_message :
                     content =await self .safe_format (welcome_message ,placeholders )
-                    sent_message =await welcome_channel .send (content =content )
+                    sent_message =await welcome_channel .send (view=V2.simple(content or "\u200b"))
                 elif welcome_type =="embed"and embed_data :
                     embed_info =json .loads (embed_data )
                     color_value =embed_info .get ("color",None )
@@ -109,7 +110,7 @@ class greet (commands .Cog ):
                         embed .set_thumbnail (url =await self .safe_format (embed_info ["thumbnail"],placeholders ))
                     if embed_info .get ("image"):
                         embed .set_image (url =await self .safe_format (embed_info ["image"],placeholders ))
-                    sent_message =await welcome_channel .send (content =content ,embed =embed )
+                    sent_message =await welcome_channel.send(view=V2.with_content(V2.embed_to_v2(embed), content))
                 if auto_delete_duration :
                     await sent_message .delete (delay =auto_delete_duration )
             except discord .Forbidden :

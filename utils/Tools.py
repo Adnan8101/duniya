@@ -8,6 +8,7 @@ import aiosqlite
 from utils.config import OWNER_IDS, PREFIX
 from db.adminlock_db import adminlock_db
 from utils.emojis import E
+from core.v2 import V2
 
 async def setup_db():
     os.makedirs("db", exist_ok=True)
@@ -153,7 +154,7 @@ def top_check():
                     description="Your top role must be **higher** than my top role to use this command.",
                     color=0x000000,
                 )
-                await ctx.send(embed=embed)
+                await ctx.send(view=V2.embed_to_v2(embed))
                 return False
         return True
     return commands.check(predicate)

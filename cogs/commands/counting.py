@@ -16,6 +16,7 @@ from typing import Optional ,Dict ,Any ,List ,Tuple
 from sympy import symbols ,factorial ,sqrt ,pi ,I ,simplify ,latex ,parse_expr
 import sympy as sp
 from utils.emojis import E
+from core.v2 import V2
 
 logging .basicConfig (level =logging .INFO )
 logger =logging .getLogger (__name__ )
@@ -205,10 +206,10 @@ class CountingConfigModal (Modal ):
                 """,(self .guild_id ,reset_val ,alternating_val ,lang ))
                 await db .commit ()
 
-            await interaction .response .send_message (f"{E.VERIFIED} **Configuration Updated**\nSettings updated successfully!",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple(f"{E.VERIFIED} **Configuration Updated**\nSettings updated successfully!"),ephemeral =True )
 
         except Exception as e :
-            await interaction .response .send_message (f"Error updating configuration: {e}",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple(f"Error updating configuration: {e}"),ephemeral =True )
 
 class GlobalLeaderboardView (discord .ui .LayoutView ):
 
@@ -511,10 +512,10 @@ class Counting (commands .Cog ):
                 except Exception as e :
                     logger .error (f"Webhook send error: {e}")
 
-                    await message .channel .send (f"**{result}** - {message.author.mention}")
+                    await message .channel .send (view=V2.simple(f"**{result}** - {message.author.mention}"))
             else :
 
-                await message .channel .send (f"**{result}** - {message.author.mention}")
+                await message .channel .send (view=V2.simple(f"**{result}** - {message.author.mention}"))
 
             await self .update_counting_data (guild_id ,result ,message .author .id ,message .channel .id )
 
@@ -704,12 +705,12 @@ class Counting (commands .Cog ):
             async def channel_callback (interaction :discord .Interaction ):
                 try :
                     if interaction .user .id !=ctx .author .id :
-                        await interaction .response .send_message ("Only the command author can configure this.",ephemeral =True )
+                        await interaction .response .send_message (view=V2.simple("Only the command author can configure this."),ephemeral =True )
                         return
 
                     selected_values =interaction .data .get ('values',[])
                     if not selected_values :
-                        await interaction .response .send_message ("No channel selected.",ephemeral =True )
+                        await interaction .response .send_message (view=V2.simple("No channel selected."),ephemeral =True )
                         return
 
                     channel_id =int (selected_values [0 ])
@@ -717,9 +718,9 @@ class Counting (commands .Cog ):
 
                     await self .update_counting_data (ctx .guild .id ,current_count ,None ,channel_id )
 
-                    await interaction .response .send_message (f"{E.HASHTAG} **Channel Updated**\nCounting channel set to <#{channel_id}>",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple(f"{E.HASHTAG} **Channel Updated**\nCounting channel set to <#{channel_id}>"),ephemeral =True )
                 except Exception as e :
-                    await interaction .response .send_message (f"Error updating channel: {e}",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple(f"Error updating channel: {e}"),ephemeral =True )
 
             for i in range (0 ,len (all_channels ),25 ):
                 channel_batch =all_channels [i :i +25 ]
@@ -751,13 +752,13 @@ class Counting (commands .Cog ):
         async def settings_callback (interaction :discord .Interaction ):
             try :
                 if interaction .user .id !=ctx .author .id :
-                    await interaction .response .send_message ("Only the command author can configure this.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("Only the command author can configure this."),ephemeral =True )
                     return
 
                 modal =CountingConfigModal (self .bot ,ctx .guild .id ,current_settings )
                 await interaction .response .send_modal (modal )
             except Exception as e :
-                await interaction .response .send_message (f"Error opening settings: {e}",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple(f"Error opening settings: {e}"),ephemeral =True )
 
         settings_button .callback =settings_callback
         button_row =discord .ui .ActionRow (settings_button )

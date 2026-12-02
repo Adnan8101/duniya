@@ -8,6 +8,7 @@ from discord .ext import commands
 
 from ..twenty_48 import Twenty48
 from ..utils import DiscordColor ,DEFAULT_COLOR ,BaseView
+from core.v2 import V2
 
 class Twenty48_Button (discord .ui .Button ["BaseView"]):
     def __init__ (self ,game :BetaTwenty48 ,emoji :str )->None :
@@ -25,7 +26,7 @@ class Twenty48_Button (discord .ui .Button ["BaseView"]):
 
         if interaction .user !=self .game .player :
             return await interaction .response .send_message (
-            "This isn't your game!",ephemeral =True
+            view=V2.simple("This isn't your game!"),ephemeral =True
             )
 
         emoji =str (self .emoji )
@@ -61,14 +62,10 @@ class Twenty48_Button (discord .ui .Button ["BaseView"]):
 
         if self .game ._render_image :
             image =await self .game .render_image ()
-            await interaction .response .edit_message (
-            attachments =[image ],embed =self .game .embed
-            )
+            await interaction.response.edit_message(content=None, attachments=[image], view=V2.embed_to_v2(self.game.embed))
         else :
             board_string =self .game .number_to_emoji ()
-            await interaction .response .edit_message (
-            content =board_string ,embed =self .game .embed
-            )
+            await interaction.response.edit_message(content=None, view=V2.with_content(V2.embed_to_v2(self.game.embed), board_string))
 
 class BetaTwenty48 (Twenty48 ):
     view :discord .ui .View

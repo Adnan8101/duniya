@@ -16,6 +16,7 @@ Board ,
 
 from .wordle_buttons import WordInputButton
 from ..utils import DiscordColor ,DEFAULT_COLOR ,BaseView
+from core.v2 import V2
 
 class Player :
     def __init__ (self ,player :discord .User ,*,game :BetaBattleShip )->None :
@@ -67,7 +68,7 @@ class BattleshipInput (discord .ui .Modal ,title ="Input a coordinate"):
 
         if not game .inputpat .fullmatch (content ):
             return await interaction .response .send_message (
-            f"`{content}` is not a valid coordinate!",ephemeral =True
+            view=V2.simple(f"`{content}` is not a valid coordinate!"),ephemeral =True
             )
         else :
             raw ,coords =game .get_coords (content )
@@ -75,7 +76,7 @@ class BattleshipInput (discord .ui .Modal ,title ="Input a coordinate"):
 
             if coords in self .view .player_board .moves :
                 return await interaction .response .send_message (
-                "You've attacked this coordinate before!",ephemeral =True
+                view=V2.simple("You've attacked this coordinate before!"),ephemeral =True
                 )
             else :
                 await interaction .response .defer ()
@@ -101,26 +102,26 @@ class BattleshipButton (WordInputButton ):
             await interaction .response .defer ()
 
             if not other_player .approves_cancel :
-                await player .send ("- Waiting for opponent to approve cancellation -")
+                await player .send (view=V2.simple("- Waiting for opponent to approve cancellation -"))
                 await other_player .send (
-                "Opponent wants to cancel, press the `Cancel` button if you approve."
+                view=V2.simple("Opponent wants to cancel, press the `Cancel` button if you approve.")
                 )
             else :
                 game .view1 .disable_all ()
                 game .view2 .disable_all ()
 
-                await game .player1 .send ("**GAME OVER**, Cancelled")
-                await game .player2 .send ("**GAME OVER**, Cancelled")
+                await game .player1 .send (view=V2.simple("**GAME OVER**, Cancelled"))
+                await game .player2 .send (view=V2.simple("**GAME OVER**, Cancelled"))
 
-                await game .message1 .edit (view =game .view1 )
-                await game .message2 .edit (view =game .view2 )
+                await game .message1 .edit (content=None, view =V2.merge(game ._last_embeds [1 ],buttons =list (game .view1 .children ),timeout =game .view1 .timeout ))
+                await game .message2 .edit (content=None, view =V2.merge(game ._last_embeds [2 ],buttons =list (game .view2 .children ),timeout =game .view2 .timeout ))
 
                 game .view1 .stop ()
                 return game .view2 .stop ()
         else :
             if interaction .user !=game .turn .player :
                 return await interaction .response .send_message (
-                "It is not your turn yet!",ephemeral =True
+                view=V2.simple("It is not your turn yet!"),ephemeral =True
                 )
             else :
                 return await interaction .response .send_modal (BattleshipInput (self .view ))
@@ -246,12 +247,12 @@ class SetupInput (discord .ui .Modal ):
 
         if not game .inputpat .match (start ):
             return await interaction .response .send_message (
-            f"{start} is not a valid coordinate!",ephemeral =True
+            view=V2.simple(f"{start} is not a valid coordinate!"),ephemeral =True
             )
 
         if vertical not in ("y","n"):
             return await interaction .response .send_message (
-            f"Response for `vertical` must be either `y` or `n`",ephemeral =True
+            view=V2.simple(f"Response for `vertical` must be either `y` or `n`"),ephemeral =True
             )
 
         vertical =vertical =="y"
@@ -272,8 +273,8 @@ class SetupInput (discord .ui .Modal ):
 
             embed ,file ,_ ,_ =await game .get_file (interaction .user ,hide =False )
 
-            await interaction .response .edit_message (
-            attachments =[file ],embed =embed ,view =self .button .view
+            await interaction .response .edit_message (content=None, 
+            attachments =[file ],view =V2.from_view(embed ,self .button .view )
             )
 
             if all (
@@ -282,12 +283,12 @@ class SetupInput (discord .ui .Modal ):
             if isinstance (button ,discord .ui .Button )
             ):
                 await interaction .user .send (
-                "**All setup!** (Game will soon start after the opponent finishes)"
+                view=V2.simple("**All setup!** (Game will soon start after the opponent finishes)")
                 )
                 return self .button .view .stop ()
         else :
             return await interaction .response .send_message (
-            "Ship placement was detected to be invalid, please try again.",
+            view=V2.simple("Ship placement was detected to be invalid, please try again."),
             ephemeral =True ,
             )
 
@@ -358,7 +359,7 @@ class BetaBattleShip (BattleShip ):
         )
 
         view =SetupView (self ,timeout =self .timeout )
-        await user .send (file =file ,embeds =[embed ,embed1 ],view =view )
+        await user .send (file =file ,view =V2.merge([embed ,embed1 ],buttons =list (view .children ),timeout =view .timeout ))
 
         return view .wait ()
 
@@ -392,24 +393,22 @@ class BetaBattleShip (BattleShip ):
         0 ,name ="\u200b",value =f"```yml\nturn: {self.turn.player}\n```"
         )
 
-        await self .message1 .edit (
-        view =self .view1 ,
-        content ="**Battleship**",
-        embeds =[e2 ,e1 ,self .player1 .embed ],
+        self ._last_embeds [1 ]=[e2 ,e1 ,self .player1 .embed ]
+        self ._last_embeds [2 ]=[e4 ,e3 ,self .player2 .embed ]
+        await self .message1 .edit (content=None, 
+        view =V2.with_content(V2.merge([e2 ,e1 ,self .player1 .embed ],buttons =list (self .view1 .children ),timeout =self .view1 .timeout ), "**Battleship**"),
         attachments =[f2 ,f1 ],
         )
-        await self .message2 .edit (
-        view =self .view2 ,
-        content ="**Battleship**",
-        embeds =[e4 ,e3 ,self .player2 .embed ],
+        await self .message2 .edit (content=None, 
+        view =V2.with_content(V2.merge([e4 ,e3 ,self .player2 .embed ],buttons =list (self .view2 .children ),timeout =self .view2 .timeout ), "**Battleship**"),
         attachments =[f4 ,f3 ],
         )
 
         if winner :=self .who_won ():
-            await winner .send ("Congrats, you won! :)")
+            await winner .send (view=V2.simple("Congrats, you won! :)"))
 
             other =self .player2 if winner ==self .player1 else self .player1
-            await other .send ("You lost, better luck next time :(")
+            await other .send (view=V2.simple("You lost, better luck next time :("))
 
             self .view1 .stop ()
             return self .view2 .stop ()
@@ -426,7 +425,7 @@ class BetaBattleShip (BattleShip ):
         self .timeout =timeout
         self .embed_color =embed_color
 
-        await ctx .send ("**Game Started!**\nI've setup the boards in your dms!")
+        await ctx .send (view=V2.simple("**Game Started!**\nI've setup the boards in your dms!"))
 
         if not self .random :
             await asyncio .gather (
@@ -450,16 +449,13 @@ class BetaBattleShip (BattleShip ):
         name ="\u200b",value =f"```yml\nturn: {self.turn.player}\n```"
         )
 
+        self ._last_embeds ={1 :[e2 ,e1 ,self .player1 .embed ],2 :[e4 ,e3 ,self .player2 .embed ]}
         self .message1 =await self .player1 .send (
-        content ="**Game starting!**",
-        view =self .view1 ,
-        embeds =[e2 ,e1 ,self .player1 .embed ],
+        view =V2.with_content(V2.merge([e2 ,e1 ,self .player1 .embed ],buttons =list (self .view1 .children ),timeout =self .view1 .timeout ), "**Game starting!**"),
         files =[f2 ,f1 ],
         )
         self .message2 =await self .player2 .send (
-        content ="**Game starting!**",
-        view =self .view2 ,
-        embeds =[e4 ,e3 ,self .player2 .embed ],
+        view =V2.with_content(V2.merge([e4 ,e3 ,self .player2 .embed ],buttons =list (self .view2 .children ),timeout =self .view2 .timeout ), "**Game starting!**"),
         files =[f4 ,f3 ],
         )
 

@@ -5,6 +5,7 @@ from datetime import timedelta
 import re
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class TimeoutView (ui .View ):
     def __init__ (self ,user ,author ):
@@ -16,7 +17,7 @@ class TimeoutView (ui .View ):
 
     async def interaction_check (self ,interaction :discord .Interaction )->bool :
         if interaction .user !=self .author :
-            await interaction .response .send_message ("You are not allowed to interact with this!",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this!"),ephemeral =True )
             return False
         return True
 
@@ -24,7 +25,7 @@ class TimeoutView (ui .View ):
         for item in self .children :
             item .disabled =True
         if self .message :
-            await self .message .edit (view =self )
+            await self .message .edit(content=None, view=V2.refresh(self))
 
     @ui .button (label ="Unmute",style =discord .ButtonStyle .success )
     async def unmute (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
@@ -44,7 +45,7 @@ class AlreadyTimedoutView (ui .View ):
 
     async def interaction_check (self ,interaction :discord .Interaction )->bool :
         if interaction .user !=self .author :
-            await interaction .response .send_message ("You are not allowed to interact with this!",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this!"),ephemeral =True )
             return False
         return True
 
@@ -53,7 +54,7 @@ class AlreadyTimedoutView (ui .View ):
             item .disabled =True
         if self .message :
             try :
-                await self .message .edit (view =self )
+                await self .message .edit(content=None, view=V2.refresh(self))
             except Exception as e :
                 pass
 
@@ -78,7 +79,7 @@ class ReasonModal (ui .Modal ):
     async def on_submit (self ,interaction :discord .Interaction ):
         reason =self .reason_input .value or "No reason provided"
         try :
-            await self .user .send (f"You have been Unmuted in **{self.author.guild.name}** by **{self.author}**. Reason: {reason or 'No reason provided'}")
+            await self .user .send (view=V2.simple(f"You have been Unmuted in **{self.author.guild.name}** by **{self.author}**. Reason: {reason or 'No reason provided'}"))
             dm_status ="Yes"
         except discord .Forbidden :
             dm_status ="No"
@@ -92,10 +93,10 @@ class ReasonModal (ui .Modal ):
         embed .timestamp =discord .utils .utcnow ()
 
         await self .user .edit (timed_out_until =None ,reason =f"Unmute requested by {self.author}")
-        await interaction .response .edit_message (embed =embed ,view =self .view )
+        await interaction.response.edit_message(content=None, view=V2.from_view(embed, self.view))
         for item in self .view .children :
             item .disabled =True
-        await interaction .message .edit (view =self .view )
+        await interaction .message .edit(content=None, view=V2.refresh(self.view))
 
 class Mute (commands .Cog ):
     def __init__ (self ,bot ):
@@ -139,7 +140,7 @@ class Mute (commands .Cog ):
             embed .set_author (name =f"{user.name} is Already Timed Out!",icon_url =self .get_user_avatar (user ))
             embed .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
             view =AlreadyTimedoutView (user =user ,author =ctx .author )
-            message =await ctx .send (embed =embed ,view =view )
+            message =await ctx.send(view=V2.from_view(embed, view))
             view .message =message
             return
 
@@ -147,19 +148,19 @@ class Mute (commands .Cog ):
             error =discord .Embed (color =self .color ,description ="You can't timeout the Server Owner!")
             error .set_author (name ="Error Timing Out User")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
-            return await ctx .send (embed =error )
+            return await ctx.send(view=V2.embed_to_v2(error))
 
         if ctx .author !=ctx .guild .owner and user .top_role >=ctx .author .top_role :
             error =discord .Embed (color =self .color ,description ="You can't timeout users having higher or equal role than yours!")
             error .set_author (name ="Error Timing Out User")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
-            return await ctx .send (embed =error )
+            return await ctx.send(view=V2.embed_to_v2(error))
 
         if user .top_role >=ctx .guild .me .top_role :
             error =discord .Embed (color =self .color ,description ="I can't timeout users having higher or equal role than mine.")
             error .set_author (name ="Error Timing Out User")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
-            return await ctx .send (embed =error )
+            return await ctx.send(view=V2.embed_to_v2(error))
 
         time_delta ,duration_text =self .parse_time (time )if time else (timedelta (hours =24 ),"24 hours")
 
@@ -167,10 +168,10 @@ class Mute (commands .Cog ):
             error =discord .Embed (color =self .color ,description ="Invalid time format! Use `<number><m/h/d>` where `m` is minutes (max 60), `h` is hours (max 24), and `d` is days (max 28).")
             error .set_author (name ="Error Timing Out User")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
-            return await ctx .send (embed =error )
+            return await ctx.send(view=V2.embed_to_v2(error))
 
         try :
-            await user .send (f"{E.WARN} You have been muted in **{ctx.guild.name}** by **{ctx.author}** for {duration_text}. Reason: {reason or 'None'}")
+            await user .send (view=V2.simple(f"{E.WARN} You have been muted in **{ctx.guild.name}** by **{ctx.author}** for {duration_text}. Reason: {reason or 'None'}"))
             dm_status ="Yes"
         except discord .Forbidden :
             dm_status ="No"
@@ -191,5 +192,5 @@ class Mute (commands .Cog ):
         embed .timestamp =discord .utils .utcnow ()
 
         view =TimeoutView (user =user ,author =ctx .author )
-        message =await ctx .send (embed =embed ,view =view )
+        message =await ctx.send(view=V2.from_view(embed, view))
         view .message =message

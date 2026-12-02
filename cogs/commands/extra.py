@@ -21,6 +21,7 @@ import asyncio
 import aiohttp
 from utils.emojis import E
 from utils.config import log_channel as get_log_channel
+from core.v2 import V2
 
 start_time =time .time ()
 
@@ -355,7 +356,7 @@ class ServerinfoLayout(ui.LayoutView):
 
     async def select_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("You cannot interact with this menu.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
             return
 
         choice = getattr(interaction, 'data', {}).get('values', ['general'])[0] if hasattr(interaction, 'data') and interaction.data else 'general'
@@ -583,7 +584,7 @@ class Extra (commands .Cog ):
 
     async def perms_callback(interaction):
         if interaction.user.id != ctx.author.id:
-            await interaction.response.send_message("You cannot interact with this button.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this button."), ephemeral=True)
             return
 
         permissions = [perm.replace("_", " ").title() for perm, value in role.permissions if value]
@@ -858,7 +859,7 @@ class Extra (commands .Cog ):
             nonlocal current_page
 
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("You can't use these buttons.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("You can't use these buttons."), ephemeral=True)
 
             if interaction.data['custom_id'] == 'next_emojis' and current_page < (len(emojis) + 9) // 10 - 1:
                 current_page += 1
@@ -978,7 +979,7 @@ class Extra (commands .Cog ):
             nonlocal current_page
 
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("You can't use these buttons.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("You can't use these buttons."), ephemeral=True)
 
             if interaction.data['custom_id'] == 'next_roles' and current_page < total_pages - 1:
                 current_page += 1
@@ -1090,7 +1091,7 @@ class Extra (commands .Cog ):
             nonlocal current_page
 
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("You can't use these buttons.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("You can't use these buttons."), ephemeral=True)
 
             if interaction.data['custom_id'] == 'next_bots' and current_page < total_pages - 1:
                 current_page += 1
@@ -1205,7 +1206,7 @@ class Extra (commands .Cog ):
             nonlocal current_page
 
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("You can't use these buttons.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("You can't use these buttons."), ephemeral=True)
 
             if interaction.data['custom_id'] == 'next_admins' and current_page < total_pages - 1:
                 current_page += 1
@@ -1324,7 +1325,7 @@ class Extra (commands .Cog ):
             nonlocal current_page
 
             if interaction.user != ctx.author:
-                return await interaction.response.send_message("You can't use these buttons.", ephemeral=True)
+                return await interaction.response.send_message(view=V2.simple("You can't use these buttons."), ephemeral=True)
 
             if interaction.data['custom_id'] == 'next_voice_users' and current_page < total_pages - 1:
                 current_page += 1
@@ -1773,7 +1774,7 @@ class Extra (commands .Cog ):
 
     async def overwrites_callback(interaction):
         if interaction.user.id != ctx.author.id:
-            await interaction.response.send_message("You cannot interact with this button.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this button."), ephemeral=True)
             return
 
         overwrites = []

@@ -6,6 +6,7 @@ import asyncio
 import re
 import json
 from utils.emojis import E, emoji_url
+from core.v2 import V2
 
 class VariableButton (Button ):
     def __init__ (self ,author ):
@@ -14,7 +15,7 @@ class VariableButton (Button ):
 
     async def callback (self ,interaction :discord .Interaction ):
         if interaction .user !=self .author :
-            await interaction .response .send_message ("Only the command author can use this button.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("Only the command author can use this button."),ephemeral =True )
             return
 
         variables ={
@@ -41,7 +42,7 @@ class VariableButton (Button ):
             embed .add_field (name =var ,value =desc ,inline =False )
 
         embed .set_footer (text ="Add placeholders directly in the welcome message or embed fields.")
-        await interaction .response .send_message (embed =embed ,ephemeral =True )
+        await interaction.response.send_message(ephemeral=True, view=V2.embed_to_v2(embed))
 
 class Welcomer (commands .Cog ):
     def __init__ (self ,bot ):
@@ -104,7 +105,7 @@ class Welcomer (commands .Cog ):
 
             async def reconfigure_callback (interaction :discord .Interaction ):
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                     return
                 await interaction .response .defer ()
                 await interaction .message .delete ()
@@ -117,7 +118,7 @@ class Welcomer (commands .Cog ):
 
             async def view_config_callback (interaction :discord .Interaction ):
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                     return
 
                 if welcome_type =="simple":
@@ -139,11 +140,11 @@ class Welcomer (commands .Cog ):
                         preview_embed .add_field (name ="Color",value =data .get ("color","Not set"),inline =False )
 
                 preview_embed .add_field (name ="Channel",value =channel .mention if channel else "Not set",inline =False )
-                await interaction .response .send_message (embed =preview_embed ,ephemeral =True )
+                await interaction.response.send_message(ephemeral=True, view=V2.embed_to_v2(preview_embed))
 
             async def cancel_callback (interaction :discord .Interaction ):
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                     return
                 await interaction .message .delete ()
 
@@ -160,7 +161,7 @@ class Welcomer (commands .Cog ):
             setup_view .add_item (cancel_button )
 
             embed .set_footer (text ="Choose an option below to continue.")
-            return await ctx .send (embed =embed ,view =setup_view )
+            return await ctx.send(view=V2.from_view(embed, setup_view))
 
         await self ._start_setup_flow (ctx )
 
@@ -169,7 +170,7 @@ class Welcomer (commands .Cog ):
 
         async def option_callback (interaction :discord .Interaction ,button :Button ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
             await interaction .response .defer ()
 
@@ -212,7 +213,7 @@ class Welcomer (commands .Cog ):
         )
 
         embed .set_footer (text ="Click the buttons below to choose the welcome message type.",icon_url =self .bot .user .display_avatar .url )
-        await ctx .send (embed =embed ,view =options_view )
+        await ctx.send(view=V2.from_view(embed, options_view))
 
     async def simple_setup (self ,ctx ):
         setup_view =View (timeout =600 )
@@ -244,34 +245,34 @@ class Welcomer (commands .Cog ):
 
         async def submit_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
             if message_content :
                 await self ._save_welcome_data (ctx .guild .id ,"simple",message_content [0 ])
-                await interaction .response .send_message (f"{E.VERIFIED} Welcome message setup completed!")
+                await interaction .response .send_message (view=V2.simple(f"{E.VERIFIED} Welcome message setup completed!"))
                 for item in setup_view .children :
                     item .disabled =True
                 await preview_message .edit (view =setup_view )
             else :
-                await interaction .response .send_message ("No message entered to submit.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("No message entered to submit."),ephemeral =True )
 
         async def edit_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
             await interaction .response .defer ()
-            await ctx .send ("Enter the updated welcome message:")
+            await ctx .send (view=V2.simple("Enter the updated welcome message:"))
             try :
                 msg =await self .bot .wait_for ("message",timeout =600 ,check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel )
                 message_content .clear ()
                 message_content .append (msg .content )
                 await update_preview (msg .content )
             except asyncio .TimeoutError :
-                await ctx .send ("Editing timed out.")
+                await ctx .send (view=V2.simple("Editing timed out."))
 
         async def cancel_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
             await preview_message .delete ()
 
@@ -293,7 +294,7 @@ class Welcomer (commands .Cog ):
             message_content .append (msg .content )
             await update_preview (msg .content )
         except asyncio .TimeoutError :
-            await ctx .send ("Setup timed out.")
+            await ctx .send (view=V2.simple("Setup timed out."))
 
     async def _save_welcome_data (self ,guild_id ,welcome_type ,message ,embed_data =None ):
         async with aiosqlite .connect ("db/welcome.db")as db :
@@ -350,13 +351,13 @@ class Welcomer (commands .Cog ):
             if embed_data ["image"]:
                 embed .set_image (url =self .safe_format (embed_data ["image"],placeholders ))
 
-            await preview_message .edit (content ="**Embed Preview:** "+content ,embed =embed ,view =setup_view )
+            await preview_message.edit(content=None, view=V2.with_content(V2.from_view(embed, setup_view), '**Embed Preview:** ' + content))
 
-        preview_message =await ctx .send ("Configuring embed welcome message...")
+        preview_message =await ctx .send (view=V2.simple("Configuring embed welcome message..."))
 
         async def handle_selection (interaction :discord .Interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
 
             selected_option =select_menu .values [0 ]
@@ -364,47 +365,47 @@ class Welcomer (commands .Cog ):
 
             try :
                 if selected_option =="message":
-                    await ctx .send ("Enter the welcome message content:")
+                    await ctx .send (view=V2.simple("Enter the welcome message content:"))
                     msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                     embed_data ["message"]=msg .content
 
                 elif selected_option =="title":
-                    await ctx .send ("Enter the embed title:")
+                    await ctx .send (view=V2.simple("Enter the embed title:"))
                     msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                     embed_data ["title"]=msg .content
 
                 elif selected_option =="description":
-                    await ctx .send ("Enter the embed description:")
+                    await ctx .send (view=V2.simple("Enter the embed description:"))
                     msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                     embed_data ["description"]=msg .content
 
                 elif selected_option =="color":
-                    await ctx .send ("Enter a hex color (e.g., #3498db or 3498db):")
+                    await ctx .send (view=V2.simple("Enter a hex color (e.g., #3498db or 3498db):"))
                     msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                     color_code =msg .content .lstrip ("#")
                     if all (c in "0123456789abcdefABCDEF"for c in color_code )and len (color_code )in {3 ,6 }:
                         embed_data ["color"]=int (color_code .lstrip ("#"),16 )
                     else :
-                        await ctx .send ("Invalid color code. Please enter a valid hex color.")
+                        await ctx .send (view=V2.simple("Invalid color code. Please enter a valid hex color."))
 
                 elif selected_option in ["footer_text","footer_icon","author_name","author_icon","thumbnail","image"]:
-                    await ctx .send (f"Enter the URL or text for {selected_option.replace('_', ' ')}:")
+                    await ctx .send (view=V2.simple(f"Enter the URL or text for {selected_option.replace('_', ' ')}:"))
                     msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                     url_or_text =msg .content
                     if selected_option in ["footer_icon","author_icon","thumbnail","image"]:
                         if url_or_text .startswith ("http")or url_or_text in ["{avatar}","{server_icon}"]:
                             embed_data [selected_option ]=url_or_text
                         else :
-                            await ctx .send ("Invalid URL. Please enter a valid image URL or a supported placeholder ({avatar} or {server_icon}).")
+                            await ctx .send (view=V2.simple("Invalid URL. Please enter a valid image URL or a supported placeholder ({avatar} or {server_icon})."))
                     else :
                         embed_data [selected_option ]=url_or_text
 
                 await update_preview ()
-                await interaction .followup .send (f"{selected_option.capitalize()} updated.",ephemeral =True )
+                await interaction .followup .send (view=V2.simple(f"{selected_option.capitalize()} updated."),ephemeral =True )
             except asyncio .TimeoutError :
-                await ctx .send ("You took too long to respond. Please try again.")
+                await ctx .send (view=V2.simple("You took too long to respond. Please try again."))
             except Exception as e :
-                await ctx .send (f"An error occurred: {e}")
+                await ctx .send (view=V2.simple(f"An error occurred: {e}"))
 
         select_menu =Select (
         placeholder ="Choose an option to edit the Embed",
@@ -426,14 +427,14 @@ class Welcomer (commands .Cog ):
 
         async def submit_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
             if not any (embed_data [key ]for key in ["title","description"]):
-                await interaction .response .send_message ("Please provide at least a title or a description before submitting.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("Please provide at least a title or a description before submitting."),ephemeral =True )
                 return
 
             await self ._save_welcome_data (ctx .guild .id ,"embed",embed_data ["message"]or "",embed_data )
-            await interaction .response .send_message (f"{E.VERIFIED} Embed welcome message setup completed!")
+            await interaction .response .send_message (view=V2.simple(f"{E.VERIFIED} Embed welcome message setup completed!"))
 
             for item in setup_view .children :
                 item .disabled =True
@@ -446,10 +447,10 @@ class Welcomer (commands .Cog ):
 
         async def cancel_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("You cannot interact with this setup.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
             await preview_message .delete ()
-            await interaction .response .send_message ("Embed setup cancelled.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("Embed setup cancelled."),ephemeral =True )
 
         cancel_button =Button (label ="Cancel",style =discord .ButtonStyle .danger )
         cancel_button .callback =cancel_callback
@@ -469,7 +470,7 @@ class Welcomer (commands .Cog ):
         if not is_set_up :
             error =discord .Embed (description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",color =0x000000 )
             error .set_author (name ="Welcome is not configured!",icon_url =emoji_url(E.WARN))
-            return await ctx .send (embed =error )
+            return await ctx.send(view=V2.embed_to_v2(error))
 
         embed =discord .Embed (
         title ="Are you sure?",
@@ -482,7 +483,7 @@ class Welcomer (commands .Cog ):
 
         async def yes_button_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("Only the command author can confirm this action.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("Only the command author can confirm this action."),ephemeral =True )
                 return
 
             async with aiosqlite .connect ("db/welcome.db")as db :
@@ -492,17 +493,17 @@ class Welcomer (commands .Cog ):
             embed .color =discord .Color (0x000000 )
             embed .title =f"{E.VERIFIED} Success"
             embed .description ="Welcome configuration has been successfully reset."
-            await interaction .message .edit (embed =embed ,view =None )
+            await interaction.message.edit(content=None, view=V2.embed_to_v2(embed))
 
         async def no_button_callback (interaction ):
             if interaction .user !=ctx .author :
-                await interaction .response .send_message ("Only the command author can cancel this action.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("Only the command author can cancel this action."),ephemeral =True )
                 return
 
             embed .color =discord .Color (0x000000 )
             embed .title ="Cancelled"
             embed .description ="Greet Reset operation has been cancelled."
-            await interaction .message .edit (embed =embed ,view =None )
+            await interaction.message.edit(content=None, view=V2.embed_to_v2(embed))
 
         yes_button .callback =yes_button_callback
         no_button .callback =no_button_callback
@@ -511,7 +512,7 @@ class Welcomer (commands .Cog ):
         view .add_item (yes_button )
         view .add_item (no_button )
 
-        await ctx .send (embed =embed ,view =view )
+        await ctx.send(view=V2.from_view(embed, view))
 
     @greet .command (name ="channel",help ="Sets the channel where welcome messages will be sent.")
     @commands .has_permissions (administrator =True )
@@ -527,7 +528,7 @@ class Welcomer (commands .Cog ):
         if not welcome_message :
             error =discord .Embed (description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",color =0x000000 )
             error .set_author (name ="Welcome is not configured!",icon_url =emoji_url(E.WARN))
-            await ctx .send (embed =error )
+            await ctx.send(view=V2.embed_to_v2(error))
             return
 
         channels =ctx .guild .text_channels
@@ -546,7 +547,7 @@ class Welcomer (commands .Cog ):
 
             async def select_callback (interaction :discord .Interaction ):
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You are not authorized to set the welcome channel.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You are not authorized to set the welcome channel."),ephemeral =True )
                     return
 
                 selected_channel_id =int (select_menu .values [0 ])
@@ -557,8 +558,8 @@ class Welcomer (commands .Cog ):
                     await db .commit ()
 
                 embed .description =f"Current Welcome Channel: {selected_channel.mention}"
-                await interaction .response .edit_message (embed =embed ,view =None )
-                await ctx .send (f"{E.VERIFIED} Welcome channel has been set to {selected_channel.mention}")
+                await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed))
+                await ctx .send (view=V2.simple(f"{E.VERIFIED} Welcome channel has been set to {selected_channel.mention}"))
 
             select_menu .callback =select_callback
 
@@ -567,19 +568,19 @@ class Welcomer (commands .Cog ):
 
             async def next_callback (interaction :discord .Interaction ):
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You are not authorized to navigate these menus.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You are not authorized to navigate these menus."),ephemeral =True )
                     return
                 nonlocal current_page
                 current_page +=1
-                await interaction .response .edit_message (embed =embed ,view =generate_view (current_page ))
+                await interaction.response.edit_message(content=None, view=V2.from_view(embed, generate_view(current_page)))
 
             async def previous_callback (interaction :discord .Interaction ):
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You are not authorized to navigate these menus.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You are not authorized to navigate these menus."),ephemeral =True )
                     return
                 nonlocal current_page
                 current_page -=1
-                await interaction .response .edit_message (embed =embed ,view =generate_view (current_page ))
+                await interaction.response.edit_message(content=None, view=V2.from_view(embed, generate_view(current_page)))
 
             next_button .callback =next_callback
             previous_button .callback =previous_callback
@@ -597,7 +598,7 @@ class Welcomer (commands .Cog ):
         )
         embed .set_footer (text ="Use the dropdown menu to select a channel. Navigate pages if needed.")
 
-        await ctx .send (embed =embed ,view =generate_view (current_page ))
+        await ctx.send(view=V2.from_view(embed, generate_view(current_page)))
 
     @greet .command (name ="test",help ="Sends a test welcome message to preview the setup.")
     @commands .has_permissions (administrator =True )
@@ -611,7 +612,7 @@ class Welcomer (commands .Cog ):
         if row is None :
             error =discord .Embed (description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",color =0x000000 )
             error .set_author (name ="Greet is not configured!",icon_url =emoji_url(E.WARN))
-            await ctx .send (embed =error )
+            await ctx.send(view=V2.embed_to_v2(error))
             return
 
         welcome_type ,welcome_message ,channel_id ,embed_data =row
@@ -620,7 +621,7 @@ class Welcomer (commands .Cog ):
         if not welcome_channel :
             error2 =discord .Embed (description =f"Welcome channel not set or invalid. Use `{ctx.prefix}welcome channel` to set one.",color =0x000000 )
             error2 .set_author (name ="Channel not set",icon_url =emoji_url(E.WARN))
-            await ctx .send (embed =error2 )
+            await ctx.send(view=V2.embed_to_v2(error2))
             return
 
         placeholders ={
@@ -675,11 +676,11 @@ class Welcomer (commands .Cog ):
                 if embed_info .get ("image"):
                     embed .set_image (url =self .safe_format (embed_info ["image"],placeholders ))
 
-                await welcome_channel .send (content =content ,embed =embed )
+                await welcome_channel.send(view=V2.with_content(V2.embed_to_v2(embed), content))
         except discord .Forbidden :
-            await ctx .send ("Failed to send test message: Missing permissions in the welcome channel.")
+            await ctx .send (view=V2.simple("Failed to send test message: Missing permissions in the welcome channel."))
         except Exception as e :
-            await ctx .send (f"An error occurred while testing: {e}")
+            await ctx .send (view=V2.simple(f"An error occurred while testing: {e}"))
 
     @greet .command (name ="config",help ="Shows the current welcome configuration.")
     @commands .has_permissions (administrator =True )
@@ -719,14 +720,14 @@ class Welcomer (commands .Cog ):
 
             embed .add_field (name ="Welcome Channel",value =channel_display ,inline =False )
             embed .add_field (name ="Auto Delete Duration",value =auto_delete_duration ,inline =False )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
         else :
             error =discord .Embed (
             description =f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`",
             color =0x000000
             )
             error .set_author (name ="Greet is not configured!",icon_url =emoji_url(E.WARN))
-            await ctx .send (embed =error )
+            await ctx.send(view=V2.embed_to_v2(error))
 
     @greet .command (name ="autodelete",aliases =["autodel"],help ="Sets the auto-delete duration for the welcome message.")
     @commands .has_permissions (administrator =True )
@@ -738,17 +739,17 @@ class Welcomer (commands .Cog ):
             if 3 <=seconds <=300 :
                 auto_delete_duration =seconds
             else :
-                await ctx .send ("Auto delete time should be between 3 seconds and 300 seconds.")
+                await ctx .send (view=V2.simple("Auto delete time should be between 3 seconds and 300 seconds."))
                 return
         elif time .endswith ("m"):
             minutes =int (time [:-1 ])
             if 1 <=minutes <=5 :
                 auto_delete_duration =minutes *60
             else :
-                await ctx .send ("Auto delete time should be between 1 minute and 5 minutes.")
+                await ctx .send (view=V2.simple("Auto delete time should be between 1 minute and 5 minutes."))
                 return
         else :
-            await ctx .send ("Invalid time format. Please use 's' for seconds and 'm' for minutes.")
+            await ctx .send (view=V2.simple("Invalid time format. Please use 's' for seconds and 'm' for minutes."))
             return
 
         async with aiosqlite .connect ("db/welcome.db")as db :
@@ -759,7 +760,7 @@ class Welcomer (commands .Cog ):
             """,(auto_delete_duration ,ctx .guild .id ))
             await db .commit ()
 
-        await ctx .send (f"{E.VERIFIED} Auto delete duration has been set to **{auto_delete_duration}** seconds.")
+        await ctx .send (view=V2.simple(f"{E.VERIFIED} Auto delete duration has been set to **{auto_delete_duration}** seconds."))
 
     @greet .command (name ="edit",help ="Edits the current welcome settings for the server.")
     @commands .has_permissions (administrator =True )
@@ -773,7 +774,7 @@ class Welcomer (commands .Cog ):
         if row is None :
             error =discord .Embed (description =f"No welcome has been set for {ctx.guild.name}! Please set a welcome first using `{ctx.prefix}welcome setup`",color =0x000000 )
             error .set_author (name ="Greet is not configured!",icon_url =emoji_url(E.WARN))
-            await ctx .send (embed =error )
+            await ctx.send(view=V2.embed_to_v2(error))
             return
 
         welcome_type ,welcome_message ,embed_data =row
@@ -792,21 +793,21 @@ class Welcomer (commands .Cog ):
             async def cancel_button_callback (interaction ):
                 nonlocal cancel_flag
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You are not authorized to cancel the setup.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You are not authorized to cancel the setup."),ephemeral =True )
                     return
-                await interaction .response .send_message ("Setup has been canceled.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("Setup has been canceled."),ephemeral =True )
                 cancel_flag =True
                 view .clear_items ()
-                await interaction .message .edit (embed =embed ,view =view )
+                await interaction.message.edit(content=None, view=V2.from_view(embed, view))
 
             cancel_button .callback =cancel_button_callback
 
             async def edit_button_callback (interaction ):
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You are not authorized to edit the welcome.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You are not authorized to edit the welcome."),ephemeral =True )
                     return
 
-                await interaction .response .send_message ("Please provide the new welcome:",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("Please provide the new welcome:"),ephemeral =True )
                 try :
                     new_message =await self .bot .wait_for (
                     "message",
@@ -814,7 +815,7 @@ class Welcomer (commands .Cog ):
                     timeout =600
                     )
                     if cancel_flag :
-                        await ctx .send ("Setup was canceled. No changes were made.")
+                        await ctx .send (view=V2.simple("Setup was canceled. No changes were made."))
                         return
                     await new_message .delete ()
                     async with aiosqlite .connect ("db/welcome.db")as db :
@@ -824,12 +825,12 @@ class Welcomer (commands .Cog ):
                     embed .description =f"**Response Type:** Simple\n**Message Content:** {new_message.content}"
                     edit_button .disabled =True
                     cancel_button .disabled =True
-                    await interaction .message .edit (embed =embed ,view =view )
-                    await ctx .send ("Welcome has been successfully updated.")
+                    await interaction.message.edit(content=None, view=V2.from_view(embed, view))
+                    await ctx .send (view=V2.simple("Welcome has been successfully updated."))
                 except asyncio .TimeoutError :
-                    await ctx .send ("You took too long to respond.")
+                    await ctx .send (view=V2.simple("You took too long to respond."))
                 except Exception as e :
-                    await ctx .send (f"An error occurred: {e}")
+                    await ctx .send (view=V2.simple(f"An error occurred: {e}"))
 
             edit_button .callback =edit_button_callback
             view =View ()
@@ -837,7 +838,7 @@ class Welcomer (commands .Cog ):
             view .add_item (VariableButton (ctx .author ))
             view .add_item (cancel_button )
 
-            await ctx .send (embed =embed ,view =view )
+            await ctx.send(view=V2.from_view(embed, view))
 
         elif welcome_type =="embed":
             embed_data_json =json .loads (embed_data )if embed_data else {}
@@ -863,19 +864,19 @@ class Welcomer (commands .Cog ):
             async def cancel_button_callback (interaction ):
                 nonlocal cancel_flag
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You are not authorized to cancel the setup.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You are not authorized to cancel the setup."),ephemeral =True )
                     return
-                await interaction .response .send_message ("Setup has been canceled.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("Setup has been canceled."),ephemeral =True )
                 cancel_flag =True
                 view .clear_items ()
-                await interaction .message .edit (embed =embed ,view =view )
+                await interaction.message.edit(content=None, view=V2.from_view(embed, view))
 
             cancel_button .callback =cancel_button_callback
 
             async def select_callback (interaction ):
                 nonlocal cancel_flag
                 if interaction .user !=ctx .author :
-                    await interaction .response .send_message ("You are not authorized to edit this embed.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("You are not authorized to edit this embed."),ephemeral =True )
                     return
 
                 selected_option =select_menu .values [0 ]
@@ -884,39 +885,39 @@ class Welcomer (commands .Cog ):
                 while not cancel_flag :
                     try :
                         if selected_option =="message":
-                            await ctx .send ("Enter the welcome content:")
+                            await ctx .send (view=V2.simple("Enter the welcome content:"))
                             msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                             embed_data_json ["message"]=msg .content
 
                         elif selected_option =="title":
-                            await ctx .send ("Enter the embed title:")
+                            await ctx .send (view=V2.simple("Enter the embed title:"))
                             msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                             embed_data_json ["title"]=msg .content
 
                         elif selected_option =="description":
-                            await ctx .send ("Enter the embed description:")
+                            await ctx .send (view=V2.simple("Enter the embed description:"))
                             msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                             embed_data_json ["description"]=msg .content
 
                         elif selected_option =="color":
-                            await ctx .send ("Enter a hex color (e.g., #3498db or 3498db):")
+                            await ctx .send (view=V2.simple("Enter a hex color (e.g., #3498db or 3498db):"))
                             msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                             color_code =msg .content .lstrip ("#")
                             if all (c in "0123456789abcdefABCDEF"for c in color_code )and len (color_code )in {3 ,6 }:
                                 embed_data_json ["color"]=int (color_code .lstrip ("#"),16 )
                             else :
-                                await ctx .send ("Invalid color code. Please enter a valid hex color.")
+                                await ctx .send (view=V2.simple("Invalid color code. Please enter a valid hex color."))
                                 continue
 
                         elif selected_option in ["footer_text","footer_icon","author_name","author_icon","thumbnail","image"]:
-                            await ctx .send (f"Enter the URL or text for {selected_option.replace('_', ' ')}:")
+                            await ctx .send (view=V2.simple(f"Enter the URL or text for {selected_option.replace('_', ' ')}:"))
                             msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                             url_or_text =msg .content
                             if selected_option in ["footer_icon","author_icon","thumbnail","image"]:
                                 if url_or_text .startswith ("http")or url_or_text in ["{avatar}","{server_icon}"]:
                                     embed_data_json [selected_option ]=url_or_text
                                 else :
-                                    await ctx .send ("Invalid URL. Please enter a valid image URL or a supported placeholder ({avatar} or {server_icon}).")
+                                    await ctx .send (view=V2.simple("Invalid URL. Please enter a valid image URL or a supported placeholder ({avatar} or {server_icon})."))
                                     continue
                             else :
                                 embed_data_json [selected_option ]=url_or_text
@@ -927,14 +928,14 @@ class Welcomer (commands .Cog ):
 
                         formatted_embed_data ="\n".join (f"{k.replace('_', ' ').title()}: {v or 'None'}"for k ,v in embed_data_json .items ())or "None"
                         embed .description =f"**Response Type:** Embed\n**Embed Data:**\n```{formatted_embed_data}```"
-                        await interaction .message .edit (embed =embed ,view =None )
-                        await ctx .send ("Embed data has been successfully updated.")
+                        await interaction.message.edit(content=None, view=V2.embed_to_v2(embed))
+                        await ctx .send (view=V2.simple("Embed data has been successfully updated."))
                         break
                     except asyncio .TimeoutError :
-                        await ctx .send ("You took too long to respond.")
+                        await ctx .send (view=V2.simple("You took too long to respond."))
                         break
                     except Exception as e :
-                        await ctx .send (f"An error occurred: {e}")
+                        await ctx .send (view=V2.simple(f"An error occurred: {e}"))
                         break
 
             select_menu .callback =select_callback
@@ -943,4 +944,4 @@ class Welcomer (commands .Cog ):
             view .add_item (VariableButton (ctx .author ))
             view .add_item (cancel_button )
 
-            await ctx .send (embed =embed ,view =view )
+            await ctx.send(view=V2.from_view(embed, view))

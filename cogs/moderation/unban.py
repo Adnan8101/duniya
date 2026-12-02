@@ -3,6 +3,7 @@ from discord .ext import commands
 from discord import ui
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 class BanContainer(ui.Container):
     def __init__(self, user, author):
@@ -71,7 +72,7 @@ class ReasonModal(ui.Modal):
         reason = self.reason_input.value or "No reason provided"
 
         try:
-            await self.user.send(f"{E.WARN} You have been Banned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}")
+            await self.user.send(view=V2.simple(f"{E.WARN} You have been Banned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}"))
             dm_status = "Yes"
         except (discord.Forbidden, discord.HTTPException):
             dm_status = "No"
@@ -108,7 +109,7 @@ class UnbanLayoutView(ui.LayoutView):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user != self.author:
-            await interaction.response.send_message("You are not allowed to interact with this!", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You are not allowed to interact with this!"), ephemeral=True)
             return False
         return True
 
@@ -173,7 +174,7 @@ class Unban(commands.Cog):
             return
 
         try:
-            await user.send(f"{E.VERIFIED} You have been unbanned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}")
+            await user.send(view=V2.simple(f"{E.VERIFIED} You have been unbanned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}"))
             dm_status = "Yes"
         except (discord.Forbidden, discord.HTTPException):
             dm_status = "No"

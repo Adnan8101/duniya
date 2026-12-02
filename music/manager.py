@@ -29,6 +29,7 @@ from .settings import (
     MusicSettings,
 )
 from .ui import SEP, card
+from core.v2 import V2
 
 class MusicError(Exception):
     pass
@@ -252,7 +253,7 @@ class MusicManager:
             hook = discord.Webhook.from_url(self.settings.webhook_url, session=self.session())
             embed = discord.Embed(color=EMBED_COLOR, description=description)
             embed.set_author(name=title, icon_url=self.bot.user.display_avatar.url)
-            await hook.send(embed=embed)
+            await hook.send(view=V2.embed_to_v2(embed))
         except Exception:
             pass
 

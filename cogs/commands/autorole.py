@@ -7,6 +7,7 @@ from discord .ext import commands
 from typing import List ,Dict
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
 
 logging .basicConfig (
 level =logging .INFO ,
@@ -23,7 +24,7 @@ class BasicView (discord .ui .View ):
 
     async def interaction_check (self ,interaction :discord .Interaction ):
         if interaction .user .id !=self .ctx .author .id :
-            await interaction .response .send_message ("Uh oh! That message doesn't belong to you.\nYou must run this command to interact with it.",ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("Uh oh! That message doesn't belong to you.\nYou must run this command to interact with it."),ephemeral =True )
             return False
         return True
 

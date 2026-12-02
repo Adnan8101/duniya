@@ -3,6 +3,7 @@ from discord .ext import commands
 import aiosqlite
 import asyncio
 from utils.emojis import E
+from core.v2 import V2
 
 class TopCheck (commands .Cog ):
     def __init__ (self ,bot ):
@@ -61,7 +62,7 @@ class TopCheck (commands .Cog ):
         ),
         color =0x000000 )
         embed .set_footer (text =f"Requested by {ctx.author}",icon_url =ctx .author .display_avatar .url )
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @topcheck .command (
     name ="enable",
@@ -69,11 +70,11 @@ class TopCheck (commands .Cog ):
     @commands .guild_only ()
     async def topcheck_enable (self ,ctx ):
         if ctx .author .id !=ctx .guild .owner_id :
-            return await ctx .reply (f"{E.ERROR} Only the **Server Owner** can enable topcheck.")
+            return await ctx .reply (view=V2.simple(f"{E.ERROR} Only the **Server Owner** can enable topcheck."))
         if await self .is_topcheck_enabled (ctx .guild .id ):
-            return await ctx .reply (f"{E.ERROR} Topcheck is already enabled for this server.")
+            return await ctx .reply (view=V2.simple(f"{E.ERROR} Topcheck is already enabled for this server."))
         await self .enable_topcheck (ctx .guild .id )
-        await ctx .reply (f"{E.ENABLED} Topcheck has been Successfully enabled for this server.")
+        await ctx .reply (view=V2.simple(f"{E.ENABLED} Topcheck has been Successfully enabled for this server."))
 
     @topcheck .command (
     name ="disable",
@@ -81,8 +82,8 @@ class TopCheck (commands .Cog ):
     @commands .guild_only ()
     async def topcheck_disable (self ,ctx ):
         if ctx .author .id !=ctx .guild .owner_id :
-            return await ctx .reply ("Only the **Server Owner** can disable topcheck.")
+            return await ctx .reply (view=V2.simple("Only the **Server Owner** can disable topcheck."))
         if not await self .is_topcheck_enabled (ctx .guild .id ):
-            return await ctx .reply (f"{E.ERROR} Topcheck is not enabled for this server.")
+            return await ctx .reply (view=V2.simple(f"{E.ERROR} Topcheck is not enabled for this server."))
         await self .disable_topcheck (ctx .guild .id )
-        await ctx .reply (f"{E.DISABLED} Topcheck has been Successfully disabled for this server.")
+        await ctx .reply (view=V2.simple(f"{E.DISABLED} Topcheck has been Successfully disabled for this server."))

@@ -7,6 +7,7 @@ from discord .ext import commands
 
 from ..tictactoe import Tictactoe
 from ..utils import *
+from core.v2 import V2
 
 class TTTButton (discord .ui .Button ["TTTView"]):
     def __init__ (self ,label :str ,style :discord .ButtonStyle ,*,row :int ,col :int ):
@@ -24,12 +25,12 @@ class TTTButton (discord .ui .Button ["TTTView"]):
 
         if user not in (game .cross ,game .circle ):
             return await interaction .response .send_message (
-            "You are not part of this game!",ephemeral =True
+            view=V2.simple("You are not part of this game!"),ephemeral =True
             )
 
         if user !=game .turn :
             return await interaction .response .send_message (
-            "it is not your turn!",ephemeral =True
+            view=V2.simple("it is not your turn!"),ephemeral =True
             )
 
         self .label =game .player_to_emoji [user ]

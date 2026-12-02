@@ -4,6 +4,7 @@ from discord import ui
 from utils.Tools import *
 import asyncio
 from utils.emojis import E
+from core.v2 import V2
 
 class UnbanAllProgressContainer(ui.Container):
     def __init__(self, guild_name, total_bans):
@@ -72,7 +73,7 @@ class UnbanAllView(ui.LayoutView):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user != self.author:
-            await interaction.response.send_message("You are not allowed to interact with this!", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You are not allowed to interact with this!"), ephemeral=True)
             return False
         return True
 
@@ -84,7 +85,7 @@ class UnbanAllView(ui.LayoutView):
 
         if self.message and not self.confirmed:
             try:
-                await self.message.edit(view=self)
+                await self.message.edit(content=None, view=V2.refresh(self))
             except Exception:
                 pass
 
@@ -134,7 +135,7 @@ class UnbanAllView(ui.LayoutView):
         self.add_item(result_container)
 
         try:
-            await self.message.edit(view=self)
+            await self.message.edit(content=None, view=V2.refresh(self))
         except Exception:
             pass
 
@@ -165,7 +166,7 @@ class UnbanAll(commands.Cog):
                 description="There are no banned users in this server.",
                 color=self.color
             )
-            await ctx.send(embed=embed)
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         view = UnbanAllView(author=ctx.author, guild=ctx.guild, ban_list=ban_list)

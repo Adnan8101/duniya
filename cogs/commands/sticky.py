@@ -5,6 +5,7 @@ from discord import ui
 from discord.ext import commands
 from utils.Tools import *
 from utils.emojis import E
+from core.v2 import V2
 
 class StickySetupView(ui.LayoutView):
     def __init__(self, ctx, sticky_cog):
@@ -50,7 +51,7 @@ class StickySetupView(ui.LayoutView):
 
     async def container_button_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("You cannot interact with this menu.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
             return
 
         modal = ContainerModal(self.ctx, self.sticky_cog)
@@ -58,7 +59,7 @@ class StickySetupView(ui.LayoutView):
 
     async def text_button_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("You cannot interact with this menu.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
             return
 
         modal = TextModal(self.ctx, self.sticky_cog)

@@ -7,6 +7,7 @@ from utils .Tools import *
 from typing import Union
 from utils.emojis import E, emoji_url
 from utils .paginator import Paginator as aegis
+from core.v2 import V2
 
 class BlacklistWordSource (menus .ListPageSource ):
     def __init__ (self ,data ):
@@ -155,7 +156,7 @@ class Blacklist (commands .Cog ):
             if word in message .content .lower ():
                 await message .delete ()
                 warning_message =await message .channel .send (
-                f"{message.author.mention} watch your language, your message contains a blacklisted word!"
+                view=V2.simple(f"{message.author.mention} watch your language, your message contains a blacklisted word!")
                 )
                 await warning_message .delete (delay =3 )
                 break
@@ -189,14 +190,14 @@ class Blacklist (commands .Cog ):
     async def add (self ,ctx ,word :str ):
         guild_id =str (ctx .guild .id )
         if len (await self .get_blacklisted_words (guild_id ))>=30 :
-            await ctx .reply ("The blacklist is full. Maximum 30 words allowed.")
+            await ctx .reply (view=V2.simple("The blacklist is full. Maximum 30 words allowed."))
             return
         if await self .is_word_blacklisted (guild_id ,word .lower ()):
             embed =discord .Embed (title =f"{E.ERROR} Access Denied",
             description =f"`{word}` is already in the blacklist.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
             return
 
         await self .add_word_to_blacklist (guild_id ,word .lower ())
@@ -204,7 +205,7 @@ class Blacklist (commands .Cog ):
         description =f"Added `{word}` to the blacklist.",
         color =discord .Color .from_rgb (0 ,0 ,0 )
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
     @blacklistword .command (name ="remove")
     @blacklist_check ()
@@ -217,7 +218,7 @@ class Blacklist (commands .Cog ):
             embed =discord .Embed (description =f"`{word}` is not in the blacklist.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
             return
 
         await self .remove_word_from_blacklist (guild_id ,word .lower ())
@@ -225,7 +226,7 @@ class Blacklist (commands .Cog ):
         description =f"Removed `{word}` from the blacklist.",
         color =discord .Color .from_rgb (0 ,0 ,0 )
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
     @blacklistword .command (name ="reset")
     @blacklist_check ()
@@ -240,7 +241,7 @@ class Blacklist (commands .Cog ):
             embed =discord .Embed (description ="No words are currently blacklisted.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
             return
 
         await self .remove_all_words_from_blacklist (guild_id )
@@ -249,7 +250,7 @@ class Blacklist (commands .Cog ):
         description ="Cleared all blacklisted words.",
         color =discord .Color .from_rgb (0 ,0 ,0 )
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
     @blacklistword .command (name ="config")
     @blacklist_check ()
@@ -263,7 +264,7 @@ class Blacklist (commands .Cog ):
             embed =discord .Embed (description ="No words are currently blacklisted.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
             return
 
         embed =discord .Embed (
@@ -271,7 +272,7 @@ class Blacklist (commands .Cog ):
         description ="\n".join (words ),
         color =discord .Color .from_rgb (0 ,0 ,0 )
         )
-        await ctx .reply (embed =embed )
+        await ctx.reply(view=V2.embed_to_v2(embed))
 
     @blacklistword .group (name ="bypass",invoke_without_command =True )
     @blacklist_check ()
@@ -288,7 +289,7 @@ class Blacklist (commands .Cog ):
         ),
         color =discord .Color .from_rgb (0 ,0 ,0 )
         )
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @bypass .command (name ="add")
     @blacklist_check ()
@@ -299,38 +300,38 @@ class Blacklist (commands .Cog ):
         guild_id =str (ctx .guild .id )
         if isinstance (target ,discord .Member ):
             if len (await self .get_bypassed_users (guild_id ))>=30 :
-                await ctx .reply ("The bypass list for users is full. Maximum 30 users allowed.")
+                await ctx .reply (view=V2.simple("The bypass list for users is full. Maximum 30 users allowed."))
                 return
             if await self .is_user_bypassed (guild_id ,target .id ):
                 embed =discord .Embed (
                 description =f"{E.ERROR} | `{target}` is already bypassed.",
                 color =discord .Color .from_rgb (0 ,0 ,0 )
                 )
-                await ctx .reply (embed =embed )
+                await ctx.reply(view=V2.embed_to_v2(embed))
                 return
             await self .add_user_to_bypass (guild_id ,target .id )
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"Added `{target}` to the bypass list.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
 
         elif isinstance (target ,discord .Role ):
             if len (await self .get_bypassed_roles (guild_id ))>=30 :
-                await ctx .reply ("The bypass list for roles is full. Maximum 30 roles allowed.")
+                await ctx .reply (view=V2.simple("The bypass list for roles is full. Maximum 30 roles allowed."))
                 return
             if await self .is_role_bypassed (guild_id ,target .id ):
                 embed =discord .Embed (description =f"`{target}` is already bypassed.",
                 color =discord .Color .from_rgb (0 ,0 ,0 )
                 )
-                await ctx .reply (embed =embed )
+                await ctx.reply(view=V2.embed_to_v2(embed))
                 return
             await self .add_role_to_bypass (guild_id ,target .id )
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"Added `{target}` to the bypass list.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
 
     @bypass .command (name ="remove")
     @blacklist_check ()
@@ -344,28 +345,28 @@ class Blacklist (commands .Cog ):
                 embed =discord .Embed (description =f"`{target}` is not bypassed.",
                 color =discord .Color .from_rgb (0 ,0 ,0 )
                 )
-                await ctx .reply (embed =embed )
+                await ctx.reply(view=V2.embed_to_v2(embed))
                 return
             await self .remove_user_from_bypass (guild_id ,target .id )
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"Removed `{target}` from the bypass list.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
 
         elif isinstance (target ,discord .Role ):
             if not await self .is_role_bypassed (guild_id ,target .id ):
                 embed =discord .Embed (description =f"`{target}` is not bypassed.",
                 color =discord .Color .from_rgb (0 ,0 ,0 )
                 )
-                await ctx .reply (embed =embed )
+                await ctx.reply(view=V2.embed_to_v2(embed))
                 return
             await self .remove_role_from_bypass (guild_id ,target .id )
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"Removed `{target}` from the bypass list.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .reply (embed =embed )
+            await ctx.reply(view=V2.embed_to_v2(embed))
 
     @bypass .command (name ="list")
     @blacklist_check ()
@@ -381,7 +382,7 @@ class Blacklist (commands .Cog ):
             embed =discord .Embed (description ="No users or roles are currently bypassed.",
             color =discord .Color .from_rgb (0 ,0 ,0 )
             )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             return
 
         bypassed_users =[ctx .guild .get_member (user_id )for user_id in users if ctx .guild .get_member (user_id )]
@@ -397,7 +398,7 @@ class Blacklist (commands .Cog ):
         if bypassed_roles :
             embed .add_field (name ="Roles",value =", ".join ([role .name for role in bypassed_roles ]),inline =False )
 
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @add .error
     @remove .error
@@ -411,4 +412,4 @@ class Blacklist (commands .Cog ):
                 embed =discord .Embed (
                 color =discord .Color .from_rgb (0 ,0 ,0 )
                 )
-                await ctx .reply (embed =embed )
+                await ctx.reply(view=V2.embed_to_v2(embed))

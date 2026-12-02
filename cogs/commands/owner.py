@@ -1,6 +1,7 @@
 from __future__ import annotations
 from collections import Counter
 from utils.emojis import E, emoji_url
+from core.v2 import V2
 FONT_PATH = 'games/assets/font.ttf'
 from discord .ext import commands
 from discord import *
@@ -101,7 +102,7 @@ def convert_time_to_seconds (time_str ):
 
 async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   if limit >2000 :
-      return await ctx .send (f"Too many messages to search given ({limit}/2000)")
+      return await ctx .send (view=V2.simple(f"Too many messages to search given ({limit}/2000)"))
 
   if before is None :
       before =ctx .message
@@ -114,9 +115,9 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   try :
       deleted =await ctx .channel .purge (limit =limit ,before =before ,after =after ,check =predicate )
   except discord .Forbidden as e :
-      return await ctx .send ("I do not have permissions to delete messages.")
+      return await ctx .send (view=V2.simple("I do not have permissions to delete messages."))
   except discord .HTTPException as e :
-      return await ctx .send (f"Error: {e} (try a smaller search?)")
+      return await ctx .send (view=V2.simple(f"Error: {e} (try a smaller search?)"))
 
   spammers =Counter (m .author .display_name for m in deleted )
   deleted =len (deleted )
@@ -129,7 +130,7 @@ async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   to_send ="\n".join (messages )
 
   if len (to_send )>2000 :
-      await ctx .send (f"{E.VERIFIED}| Successfully removed {deleted} messages.",delete_after =3 )
+      await ctx .send (view=V2.simple(f"{E.VERIFIED}| Successfully removed {deleted} messages."),delete_after =3 )
   else :
       await ctx .send (to_send ,delete_after =3 )
 
@@ -175,34 +176,34 @@ class Owner (commands .Cog ):
     async def staff_add (self ,ctx ,user :discord .User ):
         if user .id in self .staff :
             aegis =discord .Embed (title =f"{E.WARN} Access Denied",description =f"{user} is already in the staff list.",color =0x000000 )
-            await ctx .reply (embed =aegis ,mention_author =False )
+            await ctx.reply(mention_author=False, view=V2.embed_to_v2(aegis))
         else :
             self .staff .add (user .id )
             async with aiosqlite .connect (self .db_path )as db :
                 await db .execute ('INSERT OR IGNORE INTO staff (id) VALUES (?)',(user .id ,))
                 await db .commit ()
             aegis2 =discord .Embed (title =f"{E.VERIFIED}Success",description =f"Added {user} to the staff list.",color =0x000000 )
-            await ctx .reply (embed =aegis2 ,mention_author =False )
+            await ctx.reply(mention_author=False, view=V2.embed_to_v2(aegis2))
 
     @commands .command (name ="staff_remove",aliases =["staffremove","removestaff"],help ="Removes a user from the staff list.")
     @commands .is_owner ()
     async def staff_remove (self ,ctx ,user :discord .User ):
         if user .id not in self .staff :
             aegis =discord .Embed (title =f"{E.WARN} Access Denied",description =f"{user} is not in the staff list.",color =0x000000 )
-            await ctx .reply (embed =aegis ,mention_author =False )
+            await ctx.reply(mention_author=False, view=V2.embed_to_v2(aegis))
         else :
             self .staff .remove (user .id )
             async with aiosqlite .connect (self .db_path )as db :
                 await db .execute ('DELETE FROM staff WHERE id = ?',(user .id ,))
                 await db .commit ()
                 aegis2 =discord .Embed (title =f"{E.VERIFIED}Success",description =f"Removed {user} from the staff list.",color =0x000000 )
-            await ctx .reply (embed =aegis2 ,mention_author =False )
+            await ctx.reply(mention_author=False, view=V2.embed_to_v2(aegis2))
 
     @commands .command (name ="staff_list",aliases =["stafflist","liststaff","staffs"],help ="Lists all staff members.")
     @commands .is_owner ()
     async def staff_list (self ,ctx ):
         if not self .staff :
-            await ctx .send ("The staff list is currently empty.")
+            await ctx .send (view=V2.simple("The staff list is currently empty."))
         else :
             member_list =[]
             for staff_id in self .staff :
@@ -210,7 +211,7 @@ class Owner (commands .Cog ):
                 member_list .append (f"{member.name}#{member.discriminator} (ID: {staff_id})")
             staff_display ="\n".join (member_list )
             aegis =discord .Embed (title =f"{E.VERIFIED}Quantum Staffs",description =f"\n{staff_display}",color =0x000000 )
-            await ctx .send (embed =aegis )
+            await ctx.send(view=V2.embed_to_v2(aegis))
 
     @commands .command (name ="slist")
     @commands .check (is_owner_or_staff )
@@ -252,7 +253,7 @@ class Owner (commands .Cog ):
         guild = guild or ctx.guild
 
         if not guild :
-            await ctx .send ("Invalid server.")
+            await ctx .send (view=V2.simple("Invalid server."))
             return
 
         perms_ha =guild .me .guild_permissions .view_audit_log
@@ -274,24 +275,24 @@ class Owner (commands .Cog ):
                 channel =guild .system_channel or next ((ch for ch in guild .text_channels if ch .permissions_for (guild .me ).create_instant_invite ),None )
                 if channel :
                     invite =await channel .create_invite (max_age =86400 ,max_uses =1 ,reason ="No active invites found, creating a new one.")
-                    await ctx .send (f"Created new invite: {invite.url}")
+                    await ctx .send (view=V2.simple(f"Created new invite: {invite.url}"))
                 else :
-                    await ctx .send ("No channel found.")
+                    await ctx .send (view=V2.simple("No channel found."))
             else :
-                await ctx .send ("Can't create invites.")
+                await ctx .send (view=V2.simple("Can't create invites."))
         except discord .Forbidden :
-            await ctx .send ("Forbidden.")
+            await ctx .send (view=V2.simple("Forbidden."))
 
     @commands .command (name ="S.reboot",help ="Restarts the client.")
     @commands .is_owner ()
     async def _restart (self ,ctx :Context ):
-        await ctx .reply (f"Rebooting {ctx.me.name}...")
+        await ctx .reply (view=V2.simple(f"Rebooting {ctx.me.name}..."))
         restart_program ()
 
     @commands .command (name ="sync",help ="Syncs all database.")
     @commands .is_owner ()
     async def _sync (self ,ctx ):
-        await ctx .reply ("Syncing...",mention_author =False )
+        await ctx .reply (view=V2.simple("Syncing..."),mention_author =False )
         with open ('events.json','r')as f :
             data =json .load (f )
         for guild in self .client .guilds :
@@ -314,7 +315,7 @@ class Owner (commands .Cog ):
     @commands .is_owner ()
     async def server_alert (self ,ctx ,*,message :str ):
         if not message :
-            await ctx .reply ("Please provide a message to send.",mention_author =False )
+            await ctx .reply (view=V2.simple("Please provide a message to send."),mention_author =False )
             return
 
         embed =discord .Embed (
@@ -357,7 +358,7 @@ class Owner (commands .Cog ):
                             break
 
                 if channel :
-                    await channel .send (embed =embed )
+                    await channel.send(view=V2.embed_to_v2(embed))
                     success_count +=1
                 else :
                     failed_count +=1
@@ -396,7 +397,7 @@ class Owner (commands .Cog ):
             )
 
         result_embed .set_footer (text ="Alert broadcast completed")
-        await ctx .reply (embed =result_embed ,mention_author =False )
+        await ctx.reply(mention_author=False, view=V2.embed_to_v2(result_embed))
 
     @commands .command (name ="owners")
     @commands .is_owner ()
@@ -422,9 +423,9 @@ class Owner (commands .Cog ):
     async def dm (self ,ctx ,user :discord .User ,*,message :str ):
         try :
             await user .send (message )
-            await ctx .send (f"{E.VERIFIED}| Successfully Sent a DM to **{user}**")
+            await ctx .send (view=V2.simple(f"{E.VERIFIED}| Successfully Sent a DM to **{user}**"))
         except discord .Forbidden :
-            await ctx .send ("This user might be having DMs blocked or it's a bot account...")
+            await ctx .send (view=V2.simple("This user might be having DMs blocked or it's a bot account..."))
 
     @commands .group ()
     @commands .is_owner ()
@@ -438,9 +439,9 @@ class Owner (commands .Cog ):
         try :
             await ctx .guild .me .edit (nick =name )
             if name :
-                await ctx .send (f"{E.VERIFIED}| Successfully changed nickname to **{name}**")
+                await ctx .send (view=V2.simple(f"{E.VERIFIED}| Successfully changed nickname to **{name}**"))
             else :
-                await ctx .send (f"{E.VERIFIED}| Successfully removed nickname")
+                await ctx .send (view=V2.simple(f"{E.VERIFIED}| Successfully removed nickname"))
         except Exception as e :
             await ctx .send (str (e ))
 
@@ -456,23 +457,23 @@ class Owner (commands .Cog ):
                 title ="Successfully Banned",
                 description =f"{E.VERIFIED}| **{member.name}** has been successfully banned from {ctx.guild.name} by the Bot Owner.",
                 color =0x000000 )
-                await ctx .reply (embed =embed ,mention_author =False ,delete_after =3 )
+                await ctx.reply(mention_author=False, delete_after=3, view=V2.embed_to_v2(embed))
                 await ctx .message .delete ()
             except discord .Forbidden :
                 embed =discord .Embed (
                 description =f"{E.WARN} I do not have permission to ban **{member.name}** in this guild.",
                 color =0x000000
                 )
-                await ctx .reply (embed =embed ,mention_author =False ,delete_after =5 )
+                await ctx.reply(mention_author=False, delete_after=5, view=V2.embed_to_v2(embed))
                 await ctx .message .delete ()
             except discord .HTTPException :
                 embed =discord .Embed (
                 color =0x000000
                 )
-                await ctx .reply (embed =embed ,mention_author =False ,delete_after =5 )
+                await ctx.reply(mention_author=False, delete_after=5, view=V2.embed_to_v2(embed))
                 await ctx .message .delete ()
         else :
-            await ctx .reply ("User not found in this guild.",mention_author =False ,delete_after =3 )
+            await ctx .reply (view=V2.simple("User not found in this guild."),mention_author =False ,delete_after =3 )
             await ctx .message .delete ()
 
     @commands .command (name ="ownerunban",aliases =["forceunban"])
@@ -487,20 +488,20 @@ class Owner (commands .Cog ):
                 description =f"{E.VERIFIED}| **{user.name}** has been successfully unbanned from {ctx.guild.name} by the Bot Owner.",
                 color =0x000000
                 )
-                await ctx .reply (embed =embed ,mention_author =False )
+                await ctx.reply(mention_author=False, view=V2.embed_to_v2(embed))
             except discord .Forbidden :
                 embed =discord .Embed (
                 description =f"{E.WARN} I do not have permission to unban **{user.name}** in this guild.",
                 color =0x000000
                 )
-                await ctx .reply (embed =embed ,mention_author =False )
+                await ctx.reply(mention_author=False, view=V2.embed_to_v2(embed))
             except discord .HTTPException :
                 embed =discord .Embed (
                 color =0x000000
                 )
-                await ctx .reply (embed =embed ,mention_author =False )
+                await ctx.reply(mention_author=False, view=V2.embed_to_v2(embed))
         else :
-            await ctx .reply ("User not found.",mention_author =False )
+            await ctx .reply (view=V2.simple("User not found."),mention_author =False )
 
     @commands .command (name ="globalunban")
     @commands .is_owner ()
@@ -524,68 +525,68 @@ class Owner (commands .Cog ):
         success_message =f"Successfully unbanned {user_mention} from the following guild(s):\n{',     '.join(success_guilds)}"if success_guilds else "No guilds where the user was successfully unbanned."
         error_message =f"Failed to unban {user_mention} from the following guild(s):\n{',    '.join(error_guilds)}"if error_guilds else "No errors during unbanning."
 
-        await ctx .reply (f"{success_message}\n{error_message}",mention_author =False )
+        await ctx .reply (view=V2.simple(f"{success_message}\n{error_message}"),mention_author =False )
 
     @commands .command (name ="guildban")
     @commands .is_owner ()
     async def guildban (self ,ctx :Context ,guild_id :int ,user_id :int ,*,reason :str ="No reason provided"):
         guild =self .client .get_guild (guild_id )
         if not guild :
-            await ctx .reply ("Bot is not present in the specified guild.",mention_author =False )
+            await ctx .reply (view=V2.simple("Bot is not present in the specified guild."),mention_author =False )
             return
 
         member =guild .get_member (user_id )
         if member :
             try :
                 await guild .ban (member ,reason =reason )
-                await ctx .reply (f"Successfully banned **{member.name}** from {guild.name}.",mention_author =False )
+                await ctx .reply (view=V2.simple(f"Successfully banned **{member.name}** from {guild.name}."),mention_author =False )
             except discord .Forbidden :
-                await ctx .reply (f"Missing permissions to ban **{member.name}** in {guild.name}.",mention_author =False )
+                await ctx .reply (view=V2.simple(f"Missing permissions to ban **{member.name}** in {guild.name}."),mention_author =False )
             except discord .HTTPException as e :
-                await ctx .reply (f"An error occurred while banning **{member.name}** in {guild.name}: {str(e)}",mention_author =False )
+                await ctx .reply (view=V2.simple(f"An error occurred while banning **{member.name}** in {guild.name}: {str(e)}"),mention_author =False )
         else :
-            await ctx .reply (f"User not found in the specified guild {guild.name}.",mention_author =False )
+            await ctx .reply (view=V2.simple(f"User not found in the specified guild {guild.name}."),mention_author =False )
 
     @commands .command (name ="guildunban")
     @commands .is_owner ()
     async def guildunban (self ,ctx :Context ,guild_id :int ,user_id :int ,*,reason :str ="No reason provided"):
         guild =self .client .get_guild (guild_id )
         if not guild :
-            await ctx .reply ("Bot is not present in the specified guild.",mention_author =False )
+            await ctx .reply (view=V2.simple("Bot is not present in the specified guild."),mention_author =False )
             return
 
         try :
             user =await self .client .fetch_user (user_id )
         except discord .NotFound :
-            await ctx .reply (f"User with ID {user_id} not found.",mention_author =False )
+            await ctx .reply (view=V2.simple(f"User with ID {user_id} not found."),mention_author =False )
             return
 
         user =discord .Object (id =user_id )
         try :
             await guild .unban (user ,reason =reason )
-            await ctx .reply (f"Successfully unbanned user ID {user_id} from {guild.name}.",mention_author =False )
+            await ctx .reply (view=V2.simple(f"Successfully unbanned user ID {user_id} from {guild.name}."),mention_author =False )
         except discord .Forbidden :
-            await ctx .reply (f"Missing permissions to unban user ID {user_id} in {guild.name}.",mention_author =False )
+            await ctx .reply (view=V2.simple(f"Missing permissions to unban user ID {user_id} in {guild.name}."),mention_author =False )
         except discord .HTTPException as e :
-            await ctx .reply (f"An error occurred while unbanning user ID {user_id} in {guild.name}: {str(e)}",mention_author =False )
+            await ctx .reply (view=V2.simple(f"An error occurred while unbanning user ID {user_id} in {guild.name}: {str(e)}"),mention_author =False )
 
     @commands .command (name ="leaveguild",aliases =["leavesv"])
     @commands .is_owner ()
     async def leave_guild (self ,ctx ,guild_id :int ):
         guild =self .client .get_guild (guild_id )
         if guild is None :
-            await ctx .send (f"Guild with ID {guild_id} not found.")
+            await ctx .send (view=V2.simple(f"Guild with ID {guild_id} not found."))
             return
 
         await guild .leave ()
-        await ctx .send (f"Left the guild: {guild.name} ({guild.id})")
+        await ctx .send (view=V2.simple(f"Left the guild: {guild.name} ({guild.id})"))
 
     @commands .command (name ="guildinfo")
     @commands .check (is_owner_or_staff )
     async def guild_info (self ,ctx ,guild_id :int ):
         guild =self .client .get_guild (guild_id )
         if guild is None :
-            await ctx .send (f"Guild with ID {guild_id} not found.")
+            await ctx .send (view=V2.simple(f"Guild with ID {guild_id} not found."))
             return
 
         embed =discord .Embed (
@@ -602,7 +603,7 @@ class Owner (commands .Cog ):
                 embed .set_thumbnail (url =guild .icon .url )
         embed .set_footer (text =f"Created at: {guild.created_at}")
 
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
     @commands .command ()
     @commands .is_owner ()
@@ -610,17 +611,17 @@ class Owner (commands .Cog ):
         guild =ctx .guild
 
         if time_in_seconds >3600 :
-            await ctx .send ("Time cannot be greater than 3600 seconds (1 hour).")
+            await ctx .send (view=V2.simple("Time cannot be greater than 3600 seconds (1 hour)."))
             return
 
         if not member .voice :
-            await ctx .send (f"{member.display_name} is not in a voice channel.")
+            await ctx .send (view=V2.simple(f"{member.display_name} is not in a voice channel."))
             return
 
         voice_channels =[ch for ch in guild .voice_channels if ch .permissions_for (guild .me ).move_members ]
 
         if len (voice_channels )<2 :
-            await ctx .send ("Not enough voice channels to move the user.")
+            await ctx .send (view=V2.simple("Not enough voice channels to move the user."))
             return
 
         self .stop_tour =False
@@ -633,10 +634,10 @@ class Owner (commands .Cog ):
             @discord .ui .button (label ="Stop",style =discord .ButtonStyle .danger )
             async def stop_button (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
                 if interaction .user .id not in self .outer_self .bot_owner_ids :
-                    await interaction .response .send_message ("Only the bot owner can stop this process.",ephemeral =True )
+                    await interaction .response .send_message (view=V2.simple("Only the bot owner can stop this process."),ephemeral =True )
                     return
                 self .outer_self .stop_tour =True
-                await interaction .response .send_message ("Server tour has been stopped.",ephemeral =True )
+                await interaction .response .send_message (view=V2.simple("Server tour has been stopped."),ephemeral =True )
                 self .stop ()
 
         view =StopButton (self )
@@ -647,16 +648,16 @@ class Owner (commands .Cog ):
         while asyncio .get_event_loop ().time ()<end_time and not self .stop_tour :
             for ch in voice_channels :
                 if self .stop_tour :
-                    await ctx .send ("Tour stopped.")
+                    await ctx .send (view=V2.simple("Tour stopped."))
                     return
                 if not member .voice :
-                    await ctx .send (f"{member.display_name} left the voice channel.")
+                    await ctx .send (view=V2.simple(f"{member.display_name} left the voice channel."))
                     return
                 try :
                     await member .move_to (ch )
                     await asyncio .sleep (5 )
                 except Forbidden :
-                    await ctx .send (f"Missing permissions to move {member.display_name}.")
+                    await ctx .send (view=V2.simple(f"Missing permissions to move {member.display_name}."))
                     return
                 except Exception as e :
                     pass
@@ -673,7 +674,7 @@ class Owner (commands .Cog ):
     async def bdg (self ,ctx ):
         if ctx .invoked_subcommand is None :
             embed =discord .Embed (description ='Invalid `bdg` command passed. Use `add` or `remove`.',color =0x000000 )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @bdg .command ()
     @commands .check (is_owner_or_staff )
@@ -689,17 +690,17 @@ class Owner (commands .Cog ):
                     add_badge (user_id ,b )
                 add_badge (user_id ,'bug')
                 embed =discord .Embed (description =f"All badges added to {member.mention}.",color =0x000000 )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
             else :
                 success =add_badge (user_id ,badge )
                 if success :
                     embed =discord .Embed (description =f"Badge `{badge}` added to {member.mention}.",color =0x000000 )
                 else :
                     embed =discord .Embed (description =f"{member.mention} already has the badge `{badge}`.",color =0x000000 )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
         else :
             embed =discord .Embed (description =f"Invalid badge: `{badge}`",color =0x000000 )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @bdg .command ()
     @commands .check (is_owner_or_staff )
@@ -715,17 +716,17 @@ class Owner (commands .Cog ):
                     remove_badge (user_id ,b )
                 remove_badge (user_id ,'bug')
                 embed =discord .Embed (description =f"All badges removed from {member.mention}.",color =0x000000 )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
             else :
                 success =remove_badge (user_id ,badge )
                 if success :
                     embed =discord .Embed (description =f"Badge `{badge}` removed from {member.mention}.",color =0x000000 )
                 else :
                     embed =discord .Embed (description =f"{member.mention} does not have the badge `{badge}`.",color =0x000000 )
-                await ctx .send (embed =embed )
+                await ctx.send(view=V2.embed_to_v2(embed))
         else :
             embed =discord .Embed (description =f"Invalid badge: `{badge}`",color =0x000000 )
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
 
     @commands .command (name ="forcepurgebots",
     aliases =["fpb"],
@@ -762,7 +763,7 @@ class Owner (commands .Cog ):
         description ="Bot is restarting...",
         color =0xff0000
         )
-        await ctx .send (embed =embed )
+        await ctx.send(view=V2.embed_to_v2(embed))
 
         try :
 
@@ -832,7 +833,7 @@ class Badges (commands .Cog ):
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
     async def badges (self ,ctx ,member :discord .Member =None ):
 
-        processing_message =await ctx .send (f"{E.LOADING} Loading your profile...")
+        processing_message =await ctx .send (view=V2.simple(f"{E.LOADING} Loading your profile..."))
 
         member =member or ctx .author
         user_id =member .id
@@ -954,7 +955,7 @@ class Badges (commands .Cog ):
             embed .set_footer (text =f"Requested by {ctx.author} | Nitro badge if banner/animated avatar; Booster badge if boosting a mutual guild with bot.",icon_url =ctx .author .avatar .url
             if ctx .author .avatar else ctx .author .default_avatar .url )
 
-            await ctx .send (embed =embed ,file =file )
+            await ctx.send(file=file, view=V2.embed_to_v2(embed))
             await processing_message .delete ()
         else :
             embed =discord .Embed (title =f"{member.display_name}'s Profile",color =0x000000 )
@@ -1014,5 +1015,5 @@ class Badges (commands .Cog ):
             embed .set_footer (text =f"Requested by {ctx.author} | Nitro badge if banner/animated avatar; Booster badge if boosting a mutual guild with bot.",icon_url =ctx .author .avatar .url
             if ctx .author .avatar else ctx .author .default_avatar .url )
 
-            await ctx .send (embed =embed )
+            await ctx.send(view=V2.embed_to_v2(embed))
             await processing_message .delete ()

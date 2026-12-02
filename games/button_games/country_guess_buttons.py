@@ -7,6 +7,7 @@ from discord .ext import commands
 
 from ..country_guess import CountryGuesser
 from ..utils import DiscordColor ,DEFAULT_COLOR ,BaseView
+from core.v2 import V2
 
 class CountryInput (discord .ui .Modal ,title ="Input your guess!"):
     def __init__ (self ,view :CountryView )->None :
@@ -29,12 +30,12 @@ class CountryInput (discord .ui .Modal ,title ="Input your guess!"):
         if guess ==game .country :
             game .update_guesslog ("+ GAME OVER, you won! +")
             await interaction .response .send_message (
-            f"That is correct! The country was `{game.country.title()}`"
+            view=V2.simple(f"That is correct! The country was `{game.country.title()}`")
             )
 
             self .view .disable_all ()
             game .embed .description =f"```fix\n{game.country.title()}\n```"
-            await interaction .message .edit (view =self .view ,embed =game .embed )
+            await interaction.message.edit(content=None, view=V2.from_view(game.embed, self.view))
             return self .view .stop ()
         else :
             game .guesses -=1
@@ -43,9 +44,9 @@ class CountryInput (discord .ui .Modal ,title ="Input your guess!"):
                 self .view .disable_all ()
                 game .update_guesslog ("- GAME OVER, you lost -")
 
-                await interaction .message .edit (embed =game .embed ,view =self .view )
+                await interaction.message.edit(content=None, view=V2.from_view(game.embed, self.view))
                 await interaction .response .send_message (
-                f"Game Over! you lost, The country was `{game.country.title()}`"
+                view=V2.simple(f"Game Over! you lost, The country was `{game.country.title()}`")
                 )
                 return self .view .stop ()
             else :
@@ -55,7 +56,7 @@ class CountryInput (discord .ui .Modal ,title ="Input your guess!"):
                 f"+ You have {game.guesses} guesses left.\n"
                 )
 
-                await interaction .response .edit_message (embed =game .embed )
+                await interaction.response.edit_message(content=None, view=V2.embed_to_v2(game.embed))
 
 class CountryView (BaseView ):
     def __init__ (
@@ -69,7 +70,7 @@ class CountryView (BaseView ):
     async def interaction_check (self ,interaction :discord .Interaction )->bool :
         if interaction .user !=self .user :
             await interaction .response .send_message (
-            f"This is not your game!",ephemeral =True
+            view=V2.simple(f"This is not your game!"),ephemeral =True
             )
             return False
         else :
@@ -86,12 +87,12 @@ class CountryView (BaseView ):
         hint =self .game .get_hint ()
         self .game .hints -=1
         await interaction .response .send_message (
-        f"Here is your hint: `{hint}`",ephemeral =True
+        view=V2.simple(f"Here is your hint: `{hint}`"),ephemeral =True
         )
 
         if not self .game .hints :
             button .disabled =True
-            await interaction .message .edit (view =self )
+            await interaction .message .edit(content=None, view=V2.refresh(self))
 
     @discord .ui .button (label ="Cancel",style =discord .ButtonStyle .red )
     async def cancel_button (self ,interaction :discord .Interaction ,_ )->None :
@@ -101,9 +102,9 @@ class CountryView (BaseView ):
         self .game .update_guesslog ("- GAME OVER, CANCELLED -")
 
         await interaction .response .send_message (
-        f"Game Over! The country was `{self.game.country.title()}`"
+        view=V2.simple(f"Game Over! The country was `{self.game.country.title()}`")
         )
-        await interaction .message .edit (view =self ,embed =self .game .embed )
+        await interaction.message.edit(content=None, view=V2.from_view(self.game.embed, self))
         return self .stop ()
 
 class BetaCountryGuesser (CountryGuesser ):
@@ -134,7 +135,7 @@ class BetaCountryGuesser (CountryGuesser ):
         )
 
         self .view =CountryView (self ,user =ctx .author ,timeout =timeout )
-        self .message =await ctx .send (embed =self .embed ,file =file ,view =self .view )
+        self .message =await ctx.send(file=file, view=V2.from_view(self.embed, self.view))
 
         await self .view .wait ()
         return self .message

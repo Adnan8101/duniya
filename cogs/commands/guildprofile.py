@@ -4,6 +4,7 @@ from discord import ui
 import discord
 from core import Cog, Bot, Context
 from utils.Tools import *
+from core.v2 import V2
 
 class GuildProfile(Cog):
 
@@ -19,12 +20,12 @@ class GuildProfile(Cog):
     async def setguildavatar(self, ctx: Context):
 
         if not ctx.message.attachments:
-            return await ctx.send("Please attach an image while using this command.")
+            return await ctx.send(view=V2.simple("Please attach an image while using this command."))
 
         attachment = ctx.message.attachments[0]
 
         if not attachment.content_type or not attachment.content_type.startswith('image/'):
-            return await ctx.send("Please attach a valid image file.")
+            return await ctx.send(view=V2.simple("Please attach a valid image file."))
 
         try:
             avatar_bytes = await attachment.read()
@@ -39,9 +40,9 @@ class GuildProfile(Cog):
             await ctx.send(view=ui.LayoutView().add_item(container))
 
         except discord.HTTPException as e:
-            await ctx.send(f"Failed to update avatar: {str(e)}")
+            await ctx.send(view=V2.simple(f"Failed to update avatar: {str(e)}"))
         except Exception as e:
-            await ctx.send(f"An error occurred: {str(e)}")
+            await ctx.send(view=V2.simple(f"An error occurred: {str(e)}"))
 
     @commands.command(
         name="setguildbanner",
@@ -51,12 +52,12 @@ class GuildProfile(Cog):
     async def setguildbanner(self, ctx: Context):
 
         if not ctx.message.attachments:
-            return await ctx.send("Please attach an image while using this command.")
+            return await ctx.send(view=V2.simple("Please attach an image while using this command."))
 
         attachment = ctx.message.attachments[0]
 
         if not attachment.content_type or not attachment.content_type.startswith('image/'):
-            return await ctx.send("Please attach a valid image file.")
+            return await ctx.send(view=V2.simple("Please attach a valid image file."))
 
         try:
             banner_bytes = await attachment.read()
@@ -71,9 +72,9 @@ class GuildProfile(Cog):
             await ctx.send(view=ui.LayoutView().add_item(container))
 
         except discord.HTTPException as e:
-            await ctx.send(f"Failed to update banner: {str(e)}")
+            await ctx.send(view=V2.simple(f"Failed to update banner: {str(e)}"))
         except Exception as e:
-            await ctx.send(f"An error occurred: {str(e)}")
+            await ctx.send(view=V2.simple(f"An error occurred: {str(e)}"))
 
     @commands.command(
         name="setguildbio",
@@ -83,7 +84,7 @@ class GuildProfile(Cog):
     async def setguildbio(self, ctx: Context, *, bio: str):
 
         if len(bio) > 190:
-            return await ctx.send("Bio must be 190 characters or less.")
+            return await ctx.send(view=V2.simple("Bio must be 190 characters or less."))
 
         try:
             await ctx.guild.me.edit(bio=bio)
@@ -96,9 +97,9 @@ class GuildProfile(Cog):
             await ctx.send(view=ui.LayoutView().add_item(container))
 
         except discord.HTTPException as e:
-            await ctx.send(f"Failed to update bio: {str(e)}")
+            await ctx.send(view=V2.simple(f"Failed to update bio: {str(e)}"))
         except Exception as e:
-            await ctx.send(f"An error occurred: {str(e)}")
+            await ctx.send(view=V2.simple(f"An error occurred: {str(e)}"))
 
     @commands.command(
         name="setguildname",
@@ -109,7 +110,7 @@ class GuildProfile(Cog):
     async def setguildname(self, ctx: Context, *, nickname: str):
 
         if len(nickname) > 32:
-            return await ctx.send("Nickname must be 32 characters or less.")
+            return await ctx.send(view=V2.simple("Nickname must be 32 characters or less."))
 
         try:
             await ctx.guild.me.edit(nick=nickname)
@@ -122,9 +123,9 @@ class GuildProfile(Cog):
             await ctx.send(view=ui.LayoutView().add_item(container))
 
         except discord.HTTPException as e:
-            await ctx.send(f"Failed to update nickname: {str(e)}")
+            await ctx.send(view=V2.simple(f"Failed to update nickname: {str(e)}"))
         except Exception as e:
-            await ctx.send(f"An error occurred: {str(e)}")
+            await ctx.send(view=V2.simple(f"An error occurred: {str(e)}"))
 
     @commands.command(
         name="setguildclear",
@@ -145,6 +146,6 @@ class GuildProfile(Cog):
             await ctx.send(view=ui.LayoutView().add_item(container))
 
         except discord.HTTPException as e:
-            await ctx.send(f"Failed to reset profile: {str(e)}")
+            await ctx.send(view=V2.simple(f"Failed to reset profile: {str(e)}"))
         except Exception as e:
-            await ctx.send(f"An error occurred: {str(e)}")
+            await ctx.send(view=V2.simple(f"An error occurred: {str(e)}"))

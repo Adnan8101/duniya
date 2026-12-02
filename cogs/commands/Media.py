@@ -6,6 +6,7 @@ from utils .Tools import blacklist_check ,ignore_check
 from collections import defaultdict
 import time
 from utils.emojis import E
+from core.v2 import V2
 
 class Media (commands .Cog ):
     def __init__ (self ,client ):
@@ -337,7 +338,7 @@ class Media (commands .Cog ):
             if not message .attachments :
                 try :
                     await message .delete ()
-                    await message .channel .send (f"{message.author.mention} This channel is configured for Media only. Please send only media files.",
+                    await message .channel .send (view=V2.simple(f"{message.author.mention} This channel is configured for Media only. Please send only media files."),
                     delete_after =5
                     )
                 except discord .Forbidden :
@@ -369,5 +370,5 @@ class Media (commands .Cog ):
                     ),
                     color =0x000000
                     )
-                    await message .channel .send (f"{message.author.mention}",embed =embed )
+                    await message.channel.send(f'{message.author.mention}', view=V2.embed_to_v2(embed))
                     del self .infractions [message .author .id ]

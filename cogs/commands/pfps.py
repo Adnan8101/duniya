@@ -7,6 +7,7 @@ import asyncio
 from utils.logger import logger
 from utils.Tools import *
 from utils.emojis import E
+from core.v2 import V2
 
 class ProfilePictures(commands.Cog):
     def __init__(self, bot):
@@ -33,7 +34,7 @@ class ProfilePictures(commands.Cog):
 
     async def _paginate_pfps(self, ctx, title: str, pool: list, is_pair: bool = False):
         if not pool:
-            return await ctx.send(f"No {title.lower()} available.")
+            return await ctx.send(view=V2.simple(f"No {title.lower()} available."))
         shuffled = random.sample(pool, len(pool))
         current_index = 0
 

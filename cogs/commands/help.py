@@ -16,12 +16,13 @@ from utils .Tools import *
 from discord import ui
 from utils.logger import logger
 from utils.emojis import E
+from core.v2 import V2
 
 color =0x000000
 
 # One icon per help category, used for both the picker and the section heading.
 CATEGORY_EMOJI = {
-    "home": E.HOME, "music": E.PLAY, "welcomer": E.GREET, "security": E.ANTINUKE,
+    "home": E.HOME, "music": E.GHOST_MUSIC, "welcomer": E.GREET, "security": E.ANTINUKE,
     "automod": E.AUTOMOD, "counting": E.INPUT, "utility": E.SETTINGS, "fun": E.STAR,
     "giveaway": E.WINNER, "tickets": E.TICKET, "leveling": E.BOOST, "guildprofile": E.BOT,
     "voice": E.MEET, "ignore": E.IGNORE, "stickynotes": E.TEXT, "general": E.BOOK,
@@ -243,7 +244,7 @@ class HelpLayout(ui.LayoutView):
 
     async def main_category_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("You cannot interact with this menu.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
             return
 
         choice = getattr(interaction, 'data', {}).get('values', ['home'])[0] if hasattr(interaction, 'data') and interaction.data else 'home'
@@ -274,11 +275,11 @@ class HelpLayout(ui.LayoutView):
         elif choice == "guildprofile":
             await self.show_guildprofile_content(interaction)
         else:
-            await interaction.response.send_message("Category not found.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("Category not found."), ephemeral=True)
 
     async def extra_category_callback(self, interaction: discord.Interaction):
         if interaction.user != self.ctx.author:
-            await interaction.response.send_message("You cannot interact with this menu.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
             return
 
         choice = getattr(interaction, 'data', {}).get('values', ['home'])[0] if hasattr(interaction, 'data') and interaction.data else 'home'
@@ -303,7 +304,7 @@ class HelpLayout(ui.LayoutView):
         elif choice == "pfps":
             await self.show_pfps_content(interaction)
         else:
-            await interaction.response.send_message("Category not found.", ephemeral=True)
+            await interaction.response.send_message(view=V2.simple("Category not found."), ephemeral=True)
 
     async def show_music_content(self, interaction: discord.Interaction):
         try:
@@ -365,7 +366,7 @@ class HelpLayout(ui.LayoutView):
             if not interaction.response.is_done():
                 try:
                     await interaction.response.send_message(
-                        "An error occurred while loading welcomer content.", ephemeral=True
+                        view=V2.simple("An error occurred while loading welcomer content."), ephemeral=True
                     )
                 except:
                     pass
@@ -405,7 +406,7 @@ class HelpLayout(ui.LayoutView):
             if not interaction.response.is_done():
                 try:
                     await interaction.response.send_message(
-                        "An error occurred while loading security content.", ephemeral=True
+                        view=V2.simple("An error occurred while loading security content."), ephemeral=True
                     )
                 except:
                     pass
@@ -445,7 +446,7 @@ class HelpLayout(ui.LayoutView):
             if not interaction.response.is_done():
                 try:
                     await interaction.response.send_message(
-                        "An error occurred while loading automod content.", ephemeral=True
+                        view=V2.simple("An error occurred while loading automod content."), ephemeral=True
                     )
                 except:
                     pass
@@ -474,7 +475,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_counting_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading counting content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading counting content."), ephemeral=True)
                 except:
                     pass
 
@@ -502,7 +503,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_utility_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading utility content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading utility content."), ephemeral=True)
                 except:
                     pass
 
@@ -530,7 +531,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_fun_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading fun content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading fun content."), ephemeral=True)
                 except:
                     pass
 
@@ -558,7 +559,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_giveaway_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading giveaway content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading giveaway content."), ephemeral=True)
                 except:
                     pass
 
@@ -586,7 +587,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_tickets_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading tickets content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading tickets content."), ephemeral=True)
                 except:
                     pass
 
@@ -614,7 +615,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_leveling_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading leveling content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading leveling content."), ephemeral=True)
                 except:
                     pass
 
@@ -642,7 +643,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_voice_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading voice content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading voice content."), ephemeral=True)
                 except:
                     pass
 
@@ -670,7 +671,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_ignore_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading ignore content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading ignore content."), ephemeral=True)
                 except:
                     pass
 
@@ -698,7 +699,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_stickynotes_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading stickynotes content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading stickynotes content."), ephemeral=True)
                 except:
                     pass
 
@@ -726,7 +727,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_general_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading general content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading general content."), ephemeral=True)
                 except:
                     pass
 
@@ -754,7 +755,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_tracking_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading tracking content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading tracking content."), ephemeral=True)
                 except:
                     pass
 
@@ -782,7 +783,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_server_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading server content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading server content."), ephemeral=True)
                 except:
                     pass
 
@@ -810,7 +811,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_roleplay_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading roleplay content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading roleplay content."), ephemeral=True)
                 except:
                     pass
 
@@ -836,7 +837,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_guildprofile_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading guildprofile content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading guildprofile content."), ephemeral=True)
                 except:
                     pass
 
@@ -886,7 +887,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_guildtag_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading guildtag content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading guildtag content."), ephemeral=True)
                 except:
                     pass
 
@@ -912,7 +913,7 @@ class HelpLayout(ui.LayoutView):
             logger.error("HELP", f"Error in show_pfps_content: {e}")
             if not interaction.response.is_done():
                 try:
-                    await interaction.response.send_message("An error occurred while loading pfps content.", ephemeral=True)
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading pfps content."), ephemeral=True)
                 except:
                     pass
 
@@ -930,14 +931,14 @@ class HelpLayout(ui.LayoutView):
             if interaction.user != self.ctx.author:
                 if not interaction.response.is_done():
                     await interaction.response.send_message(
-                        "You must run this command to interact with it.", ephemeral=True
+                        view=V2.simple("You must run this command to interact with it."), ephemeral=True
                     )
                 return
 
             if not interaction.data or 'values' not in interaction.data:
                 if not interaction.response.is_done():
                     await interaction.response.send_message(
-                        "Invalid interaction data.", ephemeral=True
+                        view=V2.simple("Invalid interaction data."), ephemeral=True
                     )
                 return
 
@@ -959,7 +960,7 @@ class HelpLayout(ui.LayoutView):
             else:
                 if not interaction.response.is_done():
                     await interaction.response.send_message(
-                        "Category not found.", ephemeral=True
+                        view=V2.simple("Category not found."), ephemeral=True
                     )
         except discord.NotFound:
             pass
@@ -970,7 +971,7 @@ class HelpLayout(ui.LayoutView):
             if not interaction.response.is_done():
                 try:
                     await interaction.response.send_message(
-                        "An error occurred while processing your selection.", ephemeral=True
+                        view=V2.simple("An error occurred while processing your selection."), ephemeral=True
                     )
                 except:
                     pass
@@ -1032,16 +1033,10 @@ class HelpLayout(ui.LayoutView):
                 ui.TextDisplay(commands_text)
             )
 
-            embed = discord.Embed(
-                title="Help - Category Details",
-                description="",
-                color=0x000000
-            )
-
             if not interaction.response.is_done():
-                await interaction.response.edit_message(embed=embed, view=self)
+                await interaction.response.edit_message(view=self)
             else:
-                await interaction.edit_original_response(embed=embed, view=self)
+                await interaction.edit_original_response(view=self)
 
         except discord.NotFound:
             pass
@@ -1052,7 +1047,7 @@ class HelpLayout(ui.LayoutView):
             if not interaction.response.is_done():
                 try:
                     await interaction.response.send_message(
-                        "An error occurred while loading category content.", ephemeral=True
+                        view=V2.simple("An error occurred while loading category content."), ephemeral=True
                     )
                 except:
                     pass
@@ -1062,11 +1057,11 @@ class HelpCommand (commands .HelpCommand ):
   async def send_ignore_message (self ,ctx ,ignore_type :str ):
 
     if ignore_type =="channel":
-      await ctx .reply (f"This channel is ignored.",mention_author =False )
+      await ctx .reply (view=V2.simple(f"This channel is ignored."),mention_author =False )
     elif ignore_type =="command":
-      await ctx .reply (f"{ctx.author.mention} This Command, Channel, or You have been ignored here.",delete_after =6 )
+      await ctx .reply (view=V2.simple(f"{ctx.author.mention} This Command, Channel, or You have been ignored here."),delete_after =6 )
     elif ignore_type =="user":
-      await ctx .reply (f"You are ignored.",mention_author =False )
+      await ctx .reply (view=V2.simple(f"You are ignored."),mention_author =False )
 
   async def on_help_command_error (self ,ctx ,error ):
     if isinstance (error ,commands .CommandNotFound ):
@@ -1076,10 +1071,10 @@ class HelpCommand (commands .HelpCommand ):
       )
       embed .set_author (name ="Command Not Found",icon_url =ctx .bot .user .display_avatar .url )
       embed .set_footer (text =f"Use {ctx.prefix}help to see all commands")
-      await ctx .reply (embed =embed ,delete_after =10 )
+      await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
     else :
 
-      await ctx .reply ("An error occurred while processing the help command.",delete_after =10 )
+      await ctx .reply (view=V2.simple("An error occurred while processing the help command."),delete_after =10 )
 
   def command_not_found (self ,string :str )->str :
     return f"No command called `{string}` found."
