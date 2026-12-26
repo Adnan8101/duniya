@@ -51,12 +51,18 @@ def getIgnore(guild_id):
 def updateignore(guild_id, data):
     update_guild_config("ignore.json", guild_id, data)
 
+_prefix_cache = {}
+_np_users = None
+
 async def getConfig(guildID):
+    if guildID in _prefix_cache:
+        return {"prefix": _prefix_cache[guildID]}
     async with aiosqlite.connect("db/prefix.db") as db:
         await db.execute("CREATE TABLE IF NOT EXISTS prefixes (guild_id INTEGER PRIMARY KEY, prefix TEXT NOT NULL)")
         async with db.execute("SELECT prefix FROM prefixes WHERE guild_id = ?", (guildID,)) as cursor:
             row = await cursor.fetchone()
             if row:
+                _prefix_cache[guildID] = row[0]
                 return {"prefix": row[0]}
             defaultConfig = {"prefix": PREFIX}
             await updateConfig(guildID, defaultConfig)
@@ -67,6 +73,22 @@ async def updateConfig(guildID, data):
         await db.execute("CREATE TABLE IF NOT EXISTS prefixes (guild_id INTEGER PRIMARY KEY, prefix TEXT NOT NULL)")
         await db.execute("INSERT OR REPLACE INTO prefixes (guild_id, prefix) VALUES (?, ?)", (guildID, data["prefix"]))
         await db.commit()
+    _prefix_cache[guildID] = data["prefix"]
+
+async def get_np_users() -> set:
+    """User ids with no-prefix access. Cached: it is read for every message."""
+    global _np_users
+    if _np_users is None:
+        async with aiosqlite.connect("db/np.db") as db:
+            await db.execute("CREATE TABLE IF NOT EXISTS np (id INTEGER PRIMARY KEY, expiry_time TEXT NULL)")
+            async with db.execute("SELECT id FROM np") as cursor:
+                _np_users = {row[0] for row in await cursor.fetchall()}
+    return _np_users
+
+def invalidate_np_users():
+    """Call after every write to the np table."""
+    global _np_users
+    _np_users = None
 
 def restart_program():
     python = sys.executable
@@ -110,12 +132,12 @@ def ignore_check():
             return True
         if str(ctx.channel.id) in data["channel"] or str(ctx.author.id) in data["user"]:
             return False
-        if ctx.command and ctx.command.name.lower() in data["command"]:
-            return False
-        if ctx.command:
-            for alias in ctx.command.aliases:
-                if alias.lower() in data["command"]:
-                    return False
+        if ctx.command and data["command"]:
+            # Resolve the stored names, so an alias or a full subcommand path matches
+            # the right command, and ignoring a group also covers its subcommands.
+            ignored = {ctx.bot.get_command(name) for name in data["command"]}
+            if ctx.command in ignored or any(parent in ignored for parent in ctx.command.parents):
+                return False
         return True
     return commands.check(predicate)
 

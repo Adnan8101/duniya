@@ -3,14 +3,14 @@ from discord.ext import commands
 import discord
 import aiohttp
 import asyncio
+import traceback
 import typing
 from typing import List
-import aiosqlite
 from utils.config import OWNER_IDS, PREFIX
-from utils import getConfig, updateConfig, setup_db
+from utils import getConfig
 from .Context import Context
 from colorama import Fore, Style, init
-from utils.Tools import getIgnore
+from utils.Tools import get_np_users
 from db.adminlock_db import adminlock_db
 from utils.modrole import modrole
 
@@ -35,9 +35,6 @@ class Bot(commands.AutoShardedBot):
             # Commands that intentionally need a ping must pass
             # allowed_mentions=discord.AllowedMentions(roles=True, ...) explicitly.
             allowed_mentions=discord.AllowedMentions(everyone=False, replied_user=False, roles=False),
-            sync_commands_debug=True,
-            sync_commands=True,
-            shard_count=2,
         )
         self.status_rotation_task = None
         self.current_status_index = 0
@@ -71,18 +68,13 @@ class Bot(commands.AutoShardedBot):
             return False
         return True
 
-    async def setup_hook(self):
-        await setup_db()
-        await adminlock_db.init_db()
-        await self.load_extensions()
-        self.status_rotation_task = asyncio.create_task(self.rotate_status())
-
     async def load_extensions(self):
         for extension in extensions:
             try:
                 await self.load_extension(extension)
             except Exception as e:
                 print(f"{Fore.RED}{Style.BRIGHT}Failed to load extension {extension}. {e}{Style.RESET_ALL}")
+                traceback.print_exc()
 
     async def rotate_status(self):
         await self.wait_until_ready()
@@ -109,35 +101,19 @@ class Bot(commands.AutoShardedBot):
             return msg
 
     async def get_prefix(self, message: discord.Message):
-        if message.guild:
-            guild_id = message.guild.id
-            async with aiosqlite.connect("db/np.db") as db:
-                await db.execute("CREATE TABLE IF NOT EXISTS np (id INTEGER PRIMARY KEY, expiry_time TEXT NULL)")
-                async with db.execute("SELECT id FROM np WHERE id = ?", (message.author.id,)) as cursor:
-                    row = await cursor.fetchone()
-                    data = await getConfig(guild_id)
-                    prefix = data["prefix"]
-                    if row:
-                        return commands.when_mentioned_or(prefix, "")(self, message)
-                    return commands.when_mentioned_or(prefix)(self, message)
-        else:
-            async with aiosqlite.connect("db/np.db") as db:
-                await db.execute("CREATE TABLE IF NOT EXISTS np (id INTEGER PRIMARY KEY, expiry_time TEXT NULL)")
-                async with db.execute("SELECT id FROM np WHERE id = ?", (message.author.id,)) as cursor:
-                    row = await cursor.fetchone()
-                    if row:
-                        return commands.when_mentioned_or(PREFIX, "")(self, message)
-                    return commands.when_mentioned_or(PREFIX)(self, message)
+        prefix = (await getConfig(message.guild.id))["prefix"] if message.guild else PREFIX
+        if message.author.id in await get_np_users():
+            return commands.when_mentioned_or(prefix, "")(self, message)
+        return commands.when_mentioned_or(prefix)(self, message)
 
     async def on_message_edit(self, before, after):
+        # Link previews also arrive as edits, so rule those out before parsing.
+        if before.content == after.content or after.guild is None or after.author.bot:
+            return
+        if isinstance(after.channel, discord.Thread):
+            return
         ctx: Context = await self.get_context(after, cls=Context)
-        if before.content != after.content:
-            if after.guild is None or after.author.bot:
-                return
-            if ctx.command is None:
-                return
-            if isinstance(ctx.channel, discord.Thread):
-                return
+        if ctx.command is not None:
             await self.invoke(ctx)
 
     def __repr__(self):

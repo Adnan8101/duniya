@@ -1,5 +1,6 @@
 import discord
 from discord import ui
+from discord.ui.select import BaseSelect
 from typing import Optional, List
 
 
@@ -21,7 +22,65 @@ class _Container(ui.Container):
         return data
 
 
+class _BridgedLayout(ui.LayoutView):
+    """Live CV2 layout that stays wired to the legacy ``ui.View`` it was built from.
+
+    Discord dispatches a click through the layout that was sent, not through the
+    original view, so without this link the view's author check, timeout, error
+    handler and ``stop()``/``wait()`` would silently stop working.
+    """
+
+    def __init__(self, source: ui.View, *, timeout: Optional[float]):
+        super().__init__(timeout=timeout)
+        self._source = source
+        previous = getattr(source, "_v2_layout", None)
+        source._v2_layout = self
+        if previous is None:
+            original_stop = source.stop
+
+            def stop():
+                original_stop()
+                live = source._v2_layout
+                if not live.is_finished():
+                    ui.LayoutView.stop(live)
+
+            source.stop = stop
+
+    def __getattr__(self, name):
+        # Button/Select subclasses read custom attributes through ``self.view``.
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self.__dict__["_source"], name)
+
+    def __setattr__(self, name, value):
+        if name.startswith("_") or hasattr(type(self), name) or "_source" not in self.__dict__:
+            super().__setattr__(name, value)
+        else:
+            setattr(self._source, name, value)
+
+    def stop(self) -> None:
+        super().stop()
+        if not self._source.is_finished():
+            self._source.stop()
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await self._source.interaction_check(interaction)
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item) -> None:
+        await self._source.on_error(interaction, error, item)
+
+    async def on_timeout(self) -> None:
+        source = self._source
+        live = source._v2_layout
+        # A re-render replaced this layout: only the one on screen may time out.
+        if source.is_finished() or (live is not self and live.is_dispatching()):
+            return
+        await source.on_timeout()
+        source.stop()
+
+
 class V2:
+    MAX_TEXT = 4000  # Discord's limit for all text in one Components V2 message
     COLOR_SUCCESS = 0x57F287
     COLOR_ERROR = 0xED4245
     COLOR_WARNING = 0xFEE75C
@@ -66,7 +125,7 @@ class V2:
             c.add_item(row)
         v = ui.LayoutView(timeout=timeout)
         v.add_item(c)
-        return v
+        return V2._fit(v)
 
     @staticmethod
     def card(*, title: Optional[str] = None, description: Optional[str] = None, fields: Optional[List[tuple]] = None, footer: Optional[str] = None, color: Optional[int] = None, thumbnail: Optional[str] = None, image: Optional[str] = None, author: Optional[str] = None, buttons: Optional[List[ui.Button]] = None, select: Optional[ui.Select] = None, timeout: Optional[float] = 180.0) -> ui.LayoutView:
@@ -112,7 +171,7 @@ class V2:
                 c.add_item(row)
         v = ui.LayoutView(timeout=timeout)
         v.add_item(c)
-        return v
+        return V2._fit(v)
 
     @staticmethod
     def section_card(sections: List[dict], *, title: Optional[str] = None, footer: Optional[str] = None, color: Optional[int] = None, timeout: Optional[float] = 180.0) -> ui.LayoutView:
@@ -137,7 +196,7 @@ class V2:
             c.add_item(ui.TextDisplay(f"-# {footer}"))
         v = ui.LayoutView(timeout=timeout)
         v.add_item(c)
-        return v
+        return V2._fit(v)
 
     @staticmethod
     def _clamp(text: Optional[str], limit: int = 3900) -> Optional[str]:
@@ -145,6 +204,27 @@ class V2:
             return None
         text = str(text)
         return text if len(text) <= limit else text[: limit - 1] + "\u2026"
+
+    @staticmethod
+    def _fit(layout: ui.LayoutView) -> ui.LayoutView:
+        """Trim the longest text blocks until the whole message fits Discord's limit."""
+        blocks = [item for item in layout.walk_children() if isinstance(item, ui.TextDisplay)]
+        excess = sum(len(block.content) for block in blocks) - V2.MAX_TEXT
+        while excess > 0:
+            longest = max(blocks, key=lambda block: len(block.content))
+            size = len(longest.content)
+            longest.content = V2._clamp(longest.content, max(1, size - excess))
+            excess -= size - len(longest.content)
+        return layout
+
+    @staticmethod
+    def bridge(layout: ui.LayoutView, view: ui.View, *, timeout: Optional[float] = None) -> ui.LayoutView:
+        """Return ``layout`` rebuilt so clicks still go through ``view``'s checks and timeout."""
+        live = _BridgedLayout(view, timeout=timeout)
+        for child in list(layout.children):
+            layout.remove_item(child)
+            live.add_item(child)
+        return live
 
     @staticmethod
     def with_content(layout: ui.LayoutView, content: Optional[str]) -> ui.LayoutView:
@@ -170,7 +250,7 @@ class V2:
                 break
         else:
             layout.add_item(V2.container(display))
-        return layout
+        return V2._fit(layout)
 
     @staticmethod
     def embed_to_v2(embed: discord.Embed, *, buttons: Optional[List[ui.Button]] = None, select: Optional[ui.Select] = None, timeout: Optional[float] = 180.0) -> ui.LayoutView:
@@ -204,15 +284,17 @@ class V2:
     def from_view(embed: discord.Embed, view, *, timeout: Optional[float] = None) -> ui.LayoutView:
         """Bridge a legacy embed + legacy ui.View into a single CV2 layout.
 
-        The button/select instances are reused so their callbacks keep working;
-        the original View object is simply discarded.
+        The button/select instances are reused so their callbacks keep working,
+        and the returned layout delegates its checks, timeout and stop() to ``view``.
         """
+        if isinstance(view, _BridgedLayout):
+            view = view._source
         buttons: List[ui.Button] = []
         selects: List[ui.Select] = []
         for child in list(getattr(view, "children", []) or []):
             if isinstance(child, ui.Button):
                 buttons.append(child)
-            elif isinstance(child, ui.Select):
+            elif isinstance(child, BaseSelect):
                 selects.append(child)
         if timeout is None:
             timeout = getattr(view, "timeout", 180.0)
@@ -222,12 +304,13 @@ class V2:
             view._v2_embed = embed
         except Exception:
             pass
-        return V2.embed_to_v2(
+        layout = V2.embed_to_v2(
             embed,
             buttons=buttons or None,
             select=selects or None,
             timeout=timeout,
         )
+        return V2.bridge(layout, view, timeout=timeout) if isinstance(view, ui.View) else layout
 
     @staticmethod
     def refresh(view, embed=None):
@@ -235,7 +318,7 @@ class V2:
         through :meth:`from_view`.  Falls back to the view itself."""
         embed = embed if embed is not None else getattr(view, "_v2_embed", None)
         if embed is None:
-            return view
+            return getattr(view, "_v2_layout", None) or view
         return V2.from_view(embed, view)
 
     @staticmethod
@@ -298,7 +381,7 @@ class V2:
             c.add_item(ui.TextDisplay("\u200b"))
         layout = ui.LayoutView(timeout=timeout)
         layout.add_item(c)
-        return layout
+        return V2._fit(layout)
 
     @staticmethod
     def confirm_view(text: str, *, title: Optional[str] = None, color: Optional[int] = None, confirm_label: str = "Confirm", cancel_label: str = "Cancel", confirm_style: discord.ButtonStyle = discord.ButtonStyle.green, cancel_style: discord.ButtonStyle = discord.ButtonStyle.red, timeout: float = 60.0):

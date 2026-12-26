@@ -4,6 +4,7 @@ import os
 class AdminLockDB:
     def __init__(self, db_path="db/adminlock.db"):
         self.db_path = db_path
+        self._locked = None  # cached: checked before every command
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
     async def init_db(self):
@@ -13,17 +14,21 @@ class AdminLockDB:
             await db.commit()
 
     async def is_locked(self) -> bool:
+        if self._locked is not None:
+            return self._locked
         await self.init_db()
         async with aiosqlite.connect(self.db_path) as db:
             async with db.execute("SELECT is_locked FROM adminlock_state WHERE id = 1") as cursor:
                 row = await cursor.fetchone()
-                return bool(row[0]) if row else False
+                self._locked = bool(row[0]) if row else False
+                return self._locked
 
     async def set_locked(self, locked: bool):
         await self.init_db()
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute("UPDATE adminlock_state SET is_locked = ? WHERE id = 1", (1 if locked else 0,))
             await db.commit()
+        self._locked = bool(locked)
 
     async def toggle_lock(self) -> bool:
         current_state = await self.is_locked()

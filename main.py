@@ -73,7 +73,11 @@ client.setup_hook = setup_hook
 
 @client.event
 async def on_ready():
-    await client.wait_until_ready()
+    # Discord sends READY again after every full reconnect; this setup runs once.
+    if getattr(client, "_startup_done", False):
+        logger.system(f"Reconnected as {client.user}")
+        return
+    client._startup_done = True
     logger.phase_start("BOT CONNECTION & SYNC")
     logger.system(f"Connected as {client.user} (ID: {client.user.id})")
     try:
@@ -87,20 +91,6 @@ async def on_ready():
     # bot has access to (guild emojis + application emojis) now that the guild
     # caches are populated.
     await _resolve_emoji_registries()
-
-    music_cog = client.get_cog("Music")
-    if music_cog and hasattr(music_cog, "manager"):
-        try:
-            restored = await music_cog.manager.restore_247()
-            logger.success("MUSIC", f"Restored {restored} 24/7 voice session(s)")
-        except Exception as e:
-            logger.error("MUSIC", f"Failed to restore 24/7 sessions: {e}")
-
-    if not hasattr(client, "_Giveaway__giveaway_task_started"):
-        giveaway_cog = client.get_cog("Giveaway")
-        if giveaway_cog and hasattr(giveaway_cog, "Giveaway_task"):
-            logger.success("GIVEAWAY", "Giveaway background task initialized")
-            client._Giveaway__giveaway_task_started = True
 
     logger.phase_end("BOT CONNECTION & SYNC")
     logger.final_ready(str(client.user))

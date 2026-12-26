@@ -1,230 +1,124 @@
 from __future__ import annotations
+from importlib import import_module
 from core import Bot
-from colorama import Fore ,Style ,init
 from utils.logger import logger
-import asyncio
 import traceback
 
-init (autoreset =True )
+# "<package>.<module>:<CogClass>", in load order.
+COGS = (
+    "commands.help:Help",
+    "commands.helpslash:HelpSlash",
+    "commands.leveling:Leveling",
+    "commands.tracking:TrackingCog",
+    "commands.counting:Counting",
+    "commands.unblacklist:Unblacklist",
+    "commands.general:General",
+    "commands.automod:Automod",
+    "commands.welcomer:Welcomer",
+    "commands.sticky:Sticky",
+    "events.stickymessage:StickyMessageListener",
+    "commands.fun:Fun",
+    "commands.Games:Games",
+    "commands.extra:Extra",
+    "commands.voice:Voice",
+    "commands.owner:Owner",
+    "commands.customrole:Customrole",
+    "commands.afk:afk",
+    "commands.Embed:Embed",
+    "commands.Media:Media",
+    "commands.ignore:Ignore",
+    "commands.Invc:Invcrole",
+    "commands.giveaway:Giveaway",
+    "commands.steal:Steal",
+    "commands.ticket:AdvancedTicketSystem",
+    "commands.timer:Timer",
+    "commands.roleplay:Roleplay",
+    "commands.blacklist:Blacklist",
+    "commands.block:Block",
+    "commands.nightmode:Nightmode",
+    "commands.owner:Badges",
+    "commands.antinuke:Antinuke",
+    "commands.anti_wl:Whitelist",
+    "commands.anti_unwl:Unwhitelist",
+    "commands.extraown:Extraowner",
+    "commands.slots:Slots",
+    "commands.stats:Stats",
+    "commands.np:NoPrefix",
+    "commands.music:Music",
+    "events.music:MusicEvents",
+    "commands.owner2:Global",
+    "commands.vanityroles:VanityRoles",
+    "commands.pfps:ProfilePictures",
+    "commands.guildprofile:GuildProfile",
+    "commands.modrole:Modrole",
+    "events.autoblacklist:AutoBlacklist",
+    "events.on_guild:Guild",
+    "events.Errors:Errors",
+    "events.autorole:Autorole2",
+    "events.auto:Autorole",
+    "events.greet2:greet",
+    "commands.autoresponder:AutoResponder",
+    "events.mention:Mention",
+    "commands.autorole:AutoRole",
+    "commands.autoreact:AutoReaction",
+    "events.autoreact:AutoReactListener",
+    "commands.notify:NotifCommands",
+    "antinuke.anti_member_update:AntiMemberUpdate",
+    "antinuke.antiban:AntiBan",
+    "antinuke.antibotadd:AntiBotAdd",
+    "antinuke.antichcr:AntiChannelCreate",
+    "antinuke.antichdl:AntiChannelDelete",
+    "antinuke.antichup:AntiChannelUpdate",
+    "antinuke.antieveryone:AntiEveryone",
+    "antinuke.antiguild:AntiGuildUpdate",
+    "antinuke.antiIntegration:AntiIntegration",
+    "antinuke.antiunban:AntiUnban",
+    "antinuke.antikick:AntiKick",
+    "antinuke.antiprune:AntiPrune",
+    "antinuke.antirlcr:AntiRoleCreate",
+    "antinuke.antirldl:AntiRoleDelete",
+    "antinuke.antirlup:AntiRoleUpdate",
+    "antinuke.antiwebhook:AntiWebhookUpdate",
+    "antinuke.antiwebhookcr:AntiWebhookCreate",
+    "antinuke.antiwebhookdl:AntiWebhookDelete",
+    "automod.antispam:AntiSpam",
+    "automod.anticaps:AntiCaps",
+    "automod.antilink:AntiLink",
+    "automod.anti_invites:AntiInvite",
+    "automod.anti_mass_mention:AntiMassMention",
+    "automod.anti_emoji_spam:AntiEmojiSpam",
+    "moderation.ban:Ban",
+    "moderation.unban:Unban",
+    "moderation.timeout:Mute",
+    "moderation.unmute:Unmute",
+    "moderation.lock:Lock",
+    "moderation.unlock:Unlock",
+    "moderation.hide:Hide",
+    "moderation.unhide:Unhide",
+    "moderation.kick:Kick",
+    "moderation.warn:Warn",
+    "moderation.role:Role",
+    "moderation.message:Message",
+    "moderation.moderation:Moderation",
+    "moderation.topcheck:TopCheck",
+    "moderation.snipe:Snipe",
+)
 
-from .commands .help import Help
-from .commands .helpslash import HelpSlash
-from .commands .general import General
-from .commands .tracking import TrackingCog
-from .commands .unblacklist import Unblacklist
-from .commands .counting import Counting
-from .commands .automod import Automod
-from .commands .welcomer import Welcomer
-from .commands .leveling import Leveling
-from .commands .fun import Fun
-
-from .commands .Games import Games
-from .commands .extra import Extra
-from .commands .owner import Owner
-from .commands .voice import Voice
-from .commands .afk import afk
-from .commands .ignore import Ignore
-from .commands .Media import Media
-from .commands .Invc import Invcrole
-from .commands .giveaway import Giveaway
-from .commands .Embed import Embed
-from .commands .steal import Steal
-from .commands .ticket import AdvancedTicketSystem
-from .commands .timer import Timer
-from .commands .roleplay import Roleplay
-from .commands .blacklist import Blacklist
-from .commands .block import Block
-from .commands .nightmode import Nightmode
-from .commands .owner import Badges
-from .commands .autoresponder import AutoResponder
-from .commands .customrole import Customrole
-from .commands .autorole import AutoRole
-from .commands .antinuke import Antinuke
-from .commands .extraown import Extraowner
-from .commands .anti_wl import Whitelist
-from .commands .anti_unwl import Unwhitelist
-from .commands .slots import Slots
-from .commands .autoreact import AutoReaction
-from .commands .stats import Stats
-from .commands .notify import NotifCommands
-from .commands .np import NoPrefix
-from .commands .music import Music
-from .commands .owner2 import Global
-from .commands .sticky import Sticky
-from .commands .vanityroles import VanityRoles
-from .commands .pfps import ProfilePictures
-from .commands .guildprofile import GuildProfile
-from .commands .modrole import Modrole
-
-from .events .autoblacklist import AutoBlacklist
-from .events .Errors import Errors
-from .events .on_guild import Guild
-from .events .autorole import Autorole2
-from .events .auto import Autorole
-from .events .greet2 import greet
-from .events .mention import Mention
-from .events .autoreact import AutoReactListener
-from .events .stickymessage import StickyMessageListener
-from .events .music import MusicEvents
-
-
-from .antinuke .anti_member_update import AntiMemberUpdate
-from .antinuke .antiban import AntiBan
-from .antinuke .antibotadd import AntiBotAdd
-from .antinuke .antichcr import AntiChannelCreate
-from .antinuke .antichdl import AntiChannelDelete
-from .antinuke .antichup import AntiChannelUpdate
-from .antinuke .antieveryone import AntiEveryone
-from .antinuke .antiguild import AntiGuildUpdate
-from .antinuke .antiIntegration import AntiIntegration
-from .antinuke .antikick import AntiKick
-from .antinuke .antiprune import AntiPrune
-from .antinuke .antirlcr import AntiRoleCreate
-from .antinuke .antirldl import AntiRoleDelete
-from .antinuke .antirlup import AntiRoleUpdate
-from .antinuke .antiwebhook import AntiWebhookUpdate
-from .antinuke .antiwebhookcr import AntiWebhookCreate
-from .antinuke .antiwebhookdl import AntiWebhookDelete
-
-from .automod .antispam import AntiSpam
-from .automod .anticaps import AntiCaps
-from .automod .antilink import AntiLink
-from .automod .anti_invites import AntiInvite
-from .automod .anti_mass_mention import AntiMassMention
-from .automod .anti_emoji_spam import AntiEmojiSpam
-
-from .moderation .ban import Ban
-from .moderation .unban import Unban
-from .moderation .timeout import Mute
-from .moderation .unmute import Unmute
-from .moderation .lock import Lock
-from .moderation .unlock import Unlock
-from .moderation .hide import Hide
-from .moderation .unhide import Unhide
-from .moderation .kick import Kick
-from .moderation .warn import Warn
-from .moderation .role import Role
-from .moderation .message import Message
-from .moderation .moderation import Moderation
-from .moderation .topcheck import TopCheck
-from .moderation .snipe import Snipe
-
-async def setup (bot :Bot ):
-
-    cogs_to_load =[
-    (Help ,"Help"),
-    (HelpSlash ,"HelpSlash"),
-    (Leveling ,"Leveling"),
-    (TrackingCog ,"TrackingCog"),
-    (Counting ,"Counting"),
-    (Unblacklist ,"Unblacklist"),
-    (General ,"General"),
-    (Automod ,"Automod"),
-
-    (Welcomer ,"Welcomer"),
-    (Sticky ,"Sticky"),
-    (StickyMessageListener ,"StickyMessageListener"),
-    (Fun ,"Fun"),
-    (Games ,"Games"),
-    (Extra ,"Extra"),
-    (Voice ,"Voice"),
-    (Owner ,"Owner"),
-    (Customrole ,"Customrole"),
-    (afk ,"afk"),
-    (Embed ,"Embed"),
-    (Media ,"Media"),
-    (Ignore ,"Ignore"),
-    (Invcrole ,"Invcrole"),
-    (Giveaway ,"Giveaway"),
-    (Steal ,"Steal"),
-    (AdvancedTicketSystem ,"AdvancedTicketSystem"),
-    (Timer ,"Timer"),
-    (Roleplay ,"Roleplay"),
-    (Blacklist ,"Blacklist"),
-    (Block ,"Block"),
-    (Nightmode ,"Nightmode"),
-    (Badges ,"Badges"),
-    (Antinuke ,"Antinuke"),
-    (Whitelist ,"Whitelist"),
-    (Unwhitelist ,"Unwhitelist"),
-    (Extraowner ,"Extraowner"),
-    (Slots ,"Slots"),
-    (Stats ,"Stats"),
-    (NoPrefix ,"NoPrefix"),
-    (Music ,"Music"),
-    (MusicEvents ,"MusicEvents"),
-    (Global ,"Global"),
-    (VanityRoles ,"VanityRoles"),
-    (ProfilePictures ,"ProfilePictures"),
-    (GuildProfile ,"GuildProfile"),
-    (Modrole ,"Modrole"),
-
-    (AutoBlacklist ,"AutoBlacklist"),
-    (Guild ,"Guild"),
-    (Errors ,"Errors"),
-    (Autorole2 ,"Autorole2"),
-    (Autorole ,"Autorole"),
-    (greet ,"greet"),
-    (AutoResponder ,"AutoResponder"),
-    (Mention ,"Mention"),
-    (AutoRole ,"AutoRole"),
-    (AutoReaction ,"AutoReaction"),
-    (AutoReactListener ,"AutoReactListener"),
-    (NotifCommands ,"NotifCommands"),
-    (AntiMemberUpdate ,"AntiMemberUpdate"),
-    (AntiBan ,"AntiBan"),
-    (AntiBotAdd ,"AntiBotAdd"),
-    (AntiChannelCreate ,"AntiChannelCreate"),
-    (AntiChannelDelete ,"AntiChannelDelete"),
-    (AntiChannelUpdate ,"AntiChannelUpdate"),
-    (AntiEveryone ,"AntiEveryone"),
-    (AntiGuildUpdate ,"AntiGuildUpdate"),
-    (AntiIntegration ,"AntiIntegration"),
-    (AntiKick ,"AntiKick"),
-    (AntiPrune ,"AntiPrune"),
-    (AntiRoleCreate ,"AntiRoleCreate"),
-    (AntiRoleDelete ,"AntiRoleDelete"),
-    (AntiRoleUpdate ,"AntiRoleUpdate"),
-    (AntiWebhookUpdate ,"AntiWebhookUpdate"),
-    (AntiWebhookCreate ,"AntiWebhookCreate"),
-    (AntiWebhookDelete ,"AntiWebhookDelete"),
-    (AntiSpam ,"AntiSpam"),
-    (AntiCaps ,"AntiCaps"),
-    (AntiLink ,"AntiLink"),
-    (AntiInvite ,"AntiInvite"),
-    (AntiMassMention ,"AntiMassMention"),
-    (AntiEmojiSpam ,"AntiEmojiSpam"),
-    (Ban ,"Ban"),
-    (Unban ,"Unban"),
-    (Mute ,"Mute"),
-    (Unmute ,"Unmute"),
-    (Lock ,"Lock"),
-    (Unlock ,"Unlock"),
-    (Hide ,"Hide"),
-    (Unhide ,"Unhide"),
-    (Kick ,"Kick"),
-    (Warn ,"Warn"),
-    (Role ,"Role"),
-    (Message ,"Message"),
-    (Moderation ,"Moderation"),
-    (TopCheck ,"TopCheck"),
-    (Snipe ,"Snipe"),
-
-    ]
-
-    failed_cogs =[]
-    loaded_cogs =0
-
-    for cog_class ,cog_name in cogs_to_load :
-        try :
-            await bot .add_cog (cog_class (bot ))
-            loaded_cogs += 1
+async def setup(bot: Bot):
+    # Each cog is imported on its own, so one broken file cannot stop the others.
+    failed_cogs = []
+    for path in COGS:
+        module, cog_name = path.split(":")
+        try:
+            cog_class = getattr(import_module(f".{module}", __name__), cog_name)
+            await bot.add_cog(cog_class(bot))
             logger.info("INIT", f"Cog loaded: {cog_name}")
-        except Exception as e :
-            failed_cogs .append (cog_name )
-            logger.error("INIT", f"Failed to load cog {cog_name}: {str(e)}")
+        except Exception as e:
+            failed_cogs.append(cog_name)
+            logger.error("INIT", f"Failed to load cog {cog_name}: {e}")
+            traceback.print_exc()
 
-    if failed_cogs :
+    if failed_cogs:
         logger.error("INIT", f"Failed to load {len(failed_cogs)} cogs: {', '.join(failed_cogs)}")
-    else :
-        logger.success("INIT", f"All {loaded_cogs} cogs loaded successfully")
+    else:
+        logger.success("INIT", f"All {len(COGS)} cogs loaded successfully")

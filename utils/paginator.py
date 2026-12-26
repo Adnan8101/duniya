@@ -57,6 +57,9 @@ class Paginator(discord.ui.View):
         controls live inside the CV2 container rather than beside it."""
         kwargs = dict(kwargs)
         layout = kwargs.pop("view", None)
+        if isinstance(layout, discord.ui.LayoutView):
+            # Discord rejects content= next to a Components V2 view.
+            V2.with_content(layout, kwargs.pop("content", None))
         if layout is None:
             kwargs["view"] = self
             return kwargs
@@ -69,6 +72,8 @@ class Paginator(discord.ui.View):
                     for child in list(self.children)[:5]:
                         row.add_item(child)
                     container.add_item(row)
+            if getattr(self, "_v2_layout", None) is not layout:
+                layout = V2.bridge(layout, self, timeout=self.timeout)
         kwargs["view"] = layout
         return kwargs
 
@@ -122,7 +127,7 @@ class Paginator(discord.ui.View):
                 if isinstance(child, discord.ui.Button):
                     child.disabled = True
             try:
-                await self.message.edit(content=None, view=V2.refresh(self))
+                await self.message.edit(content=None, view=getattr(self, "_v2_layout", None) or self)
             except Exception:
                 pass
 
@@ -166,7 +171,8 @@ class Paginator(discord.ui.View):
             if content:
                 kw.setdefault("content", content)
             self._update_labels(0)
-            self.message = await self.ctx.response.send_message(**self._finalize(kw), ephemeral=ephemeral)
+            await self.ctx.response.send_message(**self._finalize(kw), ephemeral=ephemeral)
+            self.message = await self.ctx.original_response()
             return
         await self.source._prepare_once()
         page = await self.source.get_page(0)
