@@ -4,6 +4,7 @@ from typing import Awaitable, Callable, Optional
 import discord
 from discord import ui
 
+from . import emojis as E
 from .formatting import clean_thumbnail
 
 SEP = object()
@@ -88,12 +89,13 @@ class MusicView(ui.LayoutView):
         self.owner = owner
         self.deny = deny
         self.message: Optional[discord.Message] = None
+        self._timeout_task: Optional[asyncio.Task] = None
         self._deadline = asyncio.get_running_loop().call_later(time, self._expire) if time else None
 
     def _expire(self) -> None:
         if not self.is_finished():
             self.stop()
-            asyncio.create_task(self.on_timeout())
+            self._timeout_task = asyncio.create_task(self.on_timeout())
 
     def stop(self) -> None:
         if self._deadline is not None:
@@ -103,8 +105,8 @@ class MusicView(ui.LayoutView):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if self.owner is None or interaction.user.id == self.owner.id:
             return True
-        if self.deny:
-            await interaction.response.send_message(view=card(self.deny), ephemeral=True)
+        deny = self.deny or f"**{E.cross} Only {self.owner.display_name} can use this menu.**"
+        await interaction.response.send_message(view=card(deny), ephemeral=True)
         return False
 
     def render(self, *items) -> None:
@@ -124,6 +126,13 @@ class MusicView(ui.LayoutView):
                 await self.message.edit(view=view)
             except discord.HTTPException:
                 pass
+
+    async def grey_out(self) -> None:
+        """Leave the message in place, but grey out everything that no longer works."""
+        for item in self.walk_children():
+            if isinstance(item, (ui.Button, ui.Select)) and not getattr(item, "url", None):
+                item.disabled = True
+        await self.edit(self)
 
     async def replace(self, view: ui.LayoutView) -> None:
         self.stop()

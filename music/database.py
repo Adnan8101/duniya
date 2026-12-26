@@ -68,14 +68,11 @@ class MusicDatabase:
             await db.commit()
         return added, already
 
-    async def unlike_positions(self, user_id: int, positions: Iterable[int]) -> list:
-        songs = await self.liked(user_id)
-        targets = [songs[p] for p in sorted(set(positions), reverse=True) if 0 <= p < len(songs)]
-        if targets:
-            async with self._connect() as db:
-                await db.executemany("DELETE FROM liked_songs WHERE id = ?", [(song["id"],) for song in targets])
-                await db.commit()
-        return [song["title"] for song in targets]
+    async def unlike(self, user_id: int, songs: Iterable[dict]) -> int:
+        async with self._connect() as db:
+            cursor = await db.executemany("DELETE FROM liked_songs WHERE user_id = ? AND id = ?", [(user_id, song["id"]) for song in songs])
+            await db.commit()
+            return cursor.rowcount
 
     async def clear_liked(self, user_id: int) -> int:
         async with self._connect() as db:

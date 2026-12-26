@@ -8,7 +8,7 @@ import wavelink
 from discord import ui
 
 from . import emojis as E
-from .filters import FILTERS, build_filters
+from .filters import FILTERS
 from .formatting import (
     clean_author,
     convert_time,
@@ -53,9 +53,30 @@ async def defer(interaction: discord.Interaction) -> None:
     if not interaction.response.is_done():
         await interaction.response.defer()
 
+class PlayerMenu:
+    """Mixin for menus that control the player. Same rule as their commands: you have to be
+    in the bot's voice channel. Works on the server's current player, because the one the
+    menu was opened for may be gone by the time a button is pressed."""
+
+    player: MusicPlayer
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if not await super().interaction_check(interaction):
+            return False
+        live = interaction.guild.voice_client if interaction.guild else None
+        if isinstance(live, MusicPlayer):
+            self.player = live
+        if self.player.data.closed:
+            await ephemeral(interaction, f"**{E.cross} This player is no longer active.**")
+            return False
+        if not same_voice(interaction.user, self.player):
+            await ephemeral(interaction, f"**{E.warn} You must be in the same voice channel as the bot.**")
+            return False
+        return True
+
 class NowPlayingView(MusicView):
     def __init__(self, manager, player: MusicPlayer, track: wavelink.Playable) -> None:
-        super().__init__(None, time=min(track.length or 600000, 900000) / 1000)
+        super().__init__(None)  # no timer: the manager stops the view when the track ends
         self.manager = manager
         self.player = player
         self.track = track
@@ -110,19 +131,19 @@ class NowPlayingView(MusicView):
         await defer(interaction)
 
     async def stop_player(self, interaction: discord.Interaction) -> None:
-        self.player.tracks.clear()
-        self.player.data.loop = "none"
-        await self.manager.destroy(self.player)
         await defer(interaction)
+        await self.manager.stop(self.player)
 
     async def previous(self, interaction: discord.Interaction) -> None:
         if not self.player.data.history:
             return await ephemeral(interaction, f"**{E.info} No previous track found in history.**")
-        try:
-            await self.manager.play_previous(self.player, interaction.user)
-        except Exception:
-            pass
         await defer(interaction)
+        try:
+            track = await self.manager.play_previous(self.player, interaction.user)
+        except Exception:
+            track = None
+        if track is None:
+            await ephemeral(interaction, f"**{E.cross} Could not play the previous track.**")
 
     async def like(self, interaction: discord.Interaction) -> None:
         track = self.player.current
@@ -150,7 +171,7 @@ def added_blocks(track: wavelink.Playable, position: int, user, slash: bool = Fa
         )
     return [track_block([f"### {E.check} Track Added", body], track.artwork)]
 
-class TrackAddedView(MusicView):
+class TrackAddedView(PlayerMenu, MusicView):
     def __init__(self, player: MusicPlayer, owner, track: wavelink.Playable, position: int, slash: bool = False) -> None:
         super().__init__(owner, time=300)
         self.player = player
@@ -164,9 +185,6 @@ class TrackAddedView(MusicView):
         )))
 
     async def _locate(self, interaction: discord.Interaction) -> int:
-        if not same_voice(interaction.user, self.player):
-            await ephemeral(interaction, f"**{E.warn} You must be in my voice channel to use this.**", plain=True)
-            return -2
         index = self.player.tracks.find(self.track.identifier)
         if index == -1:
             await ephemeral(interaction, f"**{E.cross} This track is no longer in the queue.**", plain=True)
@@ -230,7 +248,7 @@ class PagedView(MusicView):
     async def on_timeout(self) -> None:
         await self.edit(card(*self.page_builder(self.page)))
 
-class LoopView(MusicView):
+class LoopView(PlayerMenu, MusicView):
     def __init__(self, player: MusicPlayer, owner, step: int = 1) -> None:
         super().__init__(owner, time=60, deny=f"**{E.cross} Only {owner.name} can use these buttons.**")
         self.player = player
@@ -288,11 +306,12 @@ def volume_text(volume, bold_value: bool = False) -> str:
         return f"**Volume !**\n{E.blank}{E.wickarrow} **Current Volume : `{volume}%`**"
     return f"**Volume !**\n{E.blank}{E.wickarrow} **Current Volume :** `{volume}%`"
 
-class VolumeView(MusicView):
+class VolumeView(PlayerMenu, MusicView):
     def __init__(self, manager, guild: discord.Guild, owner) -> None:
         super().__init__(owner, time=120)
         self.manager = manager
         self.guild = guild
+        self.player = manager.player(guild)
         self.draw(self.volume())
 
     def volume(self) -> int:
@@ -328,7 +347,7 @@ class VolumeView(MusicView):
     async def on_timeout(self) -> None:
         await self.edit(card(volume_text(self.volume(), True)))
 
-class FilterView(MusicView):
+class FilterView(PlayerMenu, MusicView):
     def __init__(self, player: MusicPlayer, owner, prefix: str) -> None:
         super().__init__(owner, time=100, idle=30, deny=f"**{E.warn} That's not your session run. Use `{prefix}filter` to create your own.**")
         self.player = player
@@ -343,8 +362,7 @@ class FilterView(MusicView):
 
     async def choose(self, interaction: discord.Interaction) -> None:
         value = interaction.data["values"][0]
-        await self.player.set_filters(build_filters(value))
-        self.player.data.filter_name = "None" if value == "clear" else FILTERS[value][0]
+        await self.player.apply_filter(value)
         self.draw(f"**{E.info} Current Filter `:`** `{self.player.data.filter_name}`")
         await interaction.response.edit_message(view=self)
 
@@ -432,6 +450,7 @@ class LyricsView(MusicView):
         await defer(interaction)
         self.mode = "sync"
         self._restart(600)
+        self.stop_sync()
         self.sync_task = asyncio.create_task(self._sync_loop())
 
     async def back_to_static(self, interaction: discord.Interaction) -> None:
@@ -451,7 +470,7 @@ class LyricsView(MusicView):
         last = -1
         while self.mode == "sync" and not self.is_finished():
             current = self.player.current
-            if self.player.data.closed or current is None or current.identifier != self.track.identifier or self.player.paused:
+            if self.player.data.closed or current is None or current.identifier != self.track.identifier:
                 return
             index = current_index(self.synced, self.player.position or 0)
             if index != last:
@@ -492,16 +511,18 @@ class RemovalView(MusicView):
     clear_label = ""
     placeholder = ""
     value_prefix = ""
+    first_number = 0
 
     def __init__(self, owner) -> None:
         super().__init__(owner, idle=60, deny=f"**{E.cross} Only {owner.name} can use this!**")
         self.page = 0
         self.timed_out = True
+        self.shown: list = []
 
     async def items(self) -> list:
         raise NotImplementedError
 
-    async def remove_positions(self, positions: list) -> int:
+    async def remove_items(self, items: list) -> int:
         raise NotImplementedError
 
     async def clear_all(self) -> int:
@@ -520,14 +541,18 @@ class RemovalView(MusicView):
         raise NotImplementedError
 
     def draw(self, items: list, notice: Optional[str] = None) -> None:
+        # Selected positions refer to this list, even if the live one changes meanwhile.
+        self.shown = items
         total = pages(len(items), self.per_page)
+        self.page = min(self.page, total - 1)
         start = self.page * self.per_page
         lines, options = [], []
         for offset, item in enumerate(items[start:start + self.per_page]):
             position = start + offset
             title, duration = self.line(item)
-            lines.append(f"**`{position}` | {title} - `{duration}`**")
-            options.append(discord.SelectOption(label=f"{position}. {title[:90]}", description=f"Duration: {duration}", value=f"{self.value_prefix}_{position}"))
+            number = position + self.first_number
+            lines.append(f"**`{number}` | {title} - `{duration}`**")
+            options.append(discord.SelectOption(label=f"{number}. {title[:90]}", description=f"Duration: {duration}", value=f"{self.value_prefix}_{position}"))
         self.render(
             container(notice) if notice else None,
             container(
@@ -558,11 +583,8 @@ class RemovalView(MusicView):
             return
         await defer(interaction)
         positions = [int(value.split("_")[1]) for value in interaction.data["values"]]
-        count = await self.remove_positions(positions)
+        count = await self.remove_items([self.shown[p] for p in positions if p < len(self.shown)])
         items = await self.items()
-        new_total = math.ceil(len(items) / self.per_page)
-        if self.page >= new_total and new_total > 0:
-            self.page = new_total - 1
         if not items:
             self.timed_out = False
             return await self.replace(card(self.removed_text(count, True)))
@@ -604,12 +626,13 @@ class RemovalView(MusicView):
         if self.timed_out:
             await self.edit(card(f"**{E.info} Session timed out. Use the command again if needed.**"))
 
-class QueueRemovalView(RemovalView):
+class QueueRemovalView(PlayerMenu, RemovalView):
     title = "Remove Tracks"
     noun = "Queue"
     clear_label = "Clear Queue"
     placeholder = "Select tracks to remove"
     value_prefix = "remove"
+    first_number = 1  # as in the queue command, where 0 is the current track
 
     def __init__(self, player: MusicPlayer, owner) -> None:
         self.player = player
@@ -622,8 +645,8 @@ class QueueRemovalView(RemovalView):
     def line(self, item) -> tuple:
         return item.title, convert_time(item.length)
 
-    async def remove_positions(self, positions: list) -> int:
-        return len(self.player.tracks.remove_many(positions))
+    async def remove_items(self, items: list) -> int:
+        return len(self.player.tracks.remove_items(items))
 
     async def clear_all(self) -> int:
         return self.player.tracks.clear()
@@ -657,8 +680,8 @@ class FavouriteRemovalView(RemovalView):
     def line(self, item) -> tuple:
         return item["title"], format_saved_duration(item["duration"])
 
-    async def remove_positions(self, positions: list) -> int:
-        return len(await self.db.unlike_positions(self.owner.id, positions))
+    async def remove_items(self, items: list) -> int:
+        return await self.db.unlike(self.owner.id, items)
 
     async def clear_all(self) -> int:
         return await self.db.clear_liked(self.owner.id)
@@ -674,7 +697,7 @@ class FavouriteRemovalView(RemovalView):
     def empty_text(self) -> str:
         return f"**{E.info} You don't have any favorite songs left!**"
 
-class TrackPickerView(MusicView):
+class TrackPickerView(PlayerMenu, MusicView):
     per_page = 5
 
     def __init__(self, manager, player: MusicPlayer, owner, tracks: list, *, time: float, slash: bool = False) -> None:
@@ -735,10 +758,7 @@ class TrackPickerView(MusicView):
         raise NotImplementedError
 
     async def on_timeout(self) -> None:
-        if self.slash:
-            view = ui.LayoutView(timeout=None)
-            view.add_item(self.body())
-            await self.edit(view)
+        await self.grey_out()
 
 class SearchView(TrackPickerView):
     def __init__(self, manager, player: MusicPlayer, owner, songs: list, query: str, engine: str, slash: bool = False) -> None:
@@ -1003,24 +1023,21 @@ class TwentyFourSevenView(MusicView):
         )))
 
     async def _handle(self, interaction: discord.Interaction, enable: bool) -> None:
+        voice = getattr(interaction.user, "voice", None)
+        if voice is None or voice.channel is None:
+            return await ephemeral(interaction, f"### {E.warn} **Not in Voice Channel**", SEP, "You need to be in a voice channel to use this.")
+        player = self.manager.player(interaction.guild)
+        if player is not None and not same_voice(interaction.user, player):
+            return await ephemeral(interaction, f"### {E.warn} **Different Voice Channel**", SEP, "You need to be in the same voice channel as me to use this.")
         self.collected = True
         self.stop()
         try:
-            member = await interaction.guild.fetch_member(interaction.user.id)
-            if member.voice is None or member.voice.channel is None:
-                return await ephemeral(interaction, f"### {E.warn} **Not in Voice Channel**", SEP, "You need to be in a voice channel to use this.")
-            player = self.manager.player(interaction.guild)
+            await defer(interaction)  # joining the channel can take longer than Discord waits
             if enable:
-                await self.manager.db.set_247(interaction.guild.id, self.text_channel.id, member.voice.channel.id)
-                if player is None:
-                    await self.manager.connect(member.voice.channel, self.text_channel)
-                else:
-                    self.manager.spawn(self.manager.refresh_status(player))
+                await self.manager.enable_247(voice.channel, self.text_channel)
             else:
-                await self.manager.db.delete_247(interaction.guild.id)
-                if player is not None:
-                    self.manager.spawn(self.manager.refresh_status(player))
-            await interaction.response.edit_message(view=card(*status_247(enable, f"-# Action Performed by {interaction.user.display_name}")))
+                await self.manager.disable_247(interaction.guild)
+            await interaction.edit_original_response(view=card(*status_247(enable, f"-# Action Performed by {interaction.user.display_name}")))
         except Exception:
             try:
                 await ephemeral(interaction, f"### {E.cross} **Error Occurred**", SEP, "An error occurred while updating 24/7 mode. Please try again.")

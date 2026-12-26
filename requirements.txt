@@ -1,5 +1,5 @@
-discord.py>=2.6
-wavelink>=3.4
+discord.py>=2.7
+wavelink>=3.5.2,<3.6
 jishaku
 discord-ext-menus
 psutil==5.9.8

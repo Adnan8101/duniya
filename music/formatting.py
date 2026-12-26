@@ -4,13 +4,17 @@ from typing import Any, Optional
 _TOPIC = re.compile(r"\s*-\s*Topic\s*$", re.IGNORECASE)
 _YT_THUMB = re.compile(r"vi/([^/]+)/")
 _SLEEP = re.compile(r"^(\d+)(m|h)$", re.IGNORECASE)
+# Lavalink reports live streams with the largest 64-bit integer as their length.
+_LIVE = 1 << 53
 _CORE_NOISE = re.compile(r"official|video|audio|lyric|lyrics|music|song|full|hd|4k|8k|version|remix|edit|remaster", re.IGNORECASE)
 
 def convert_time(duration: Optional[int]) -> str:
     duration = int(duration or 0)
+    if duration >= _LIVE:
+        return "LIVE"
     seconds = (duration // 1000) % 60
     minutes = (duration // 60000) % 60
-    hours = (duration // 3600000) % 24
+    hours = duration // 3600000
     if duration < 3600000:
         return f"{minutes:02d}:{seconds:02d}"
     return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
@@ -18,6 +22,8 @@ def convert_time(duration: Optional[int]) -> str:
 def format_duration(ms: Optional[int]) -> str:
     if not ms:
         return "Unknown"
+    if ms >= _LIVE:
+        return "LIVE"
     seconds = int(ms) // 1000
     minutes = seconds // 60
     hours = minutes // 60
@@ -34,6 +40,8 @@ def format_saved_duration(value: Any) -> str:
         duration = int(value)
     except (TypeError, ValueError):
         return "Unknown"
+    if duration >= _LIVE:
+        return "LIVE"
     seconds = (duration // 1000) % 60
     minutes = (duration // 60000) % 60
     hours = duration // 3600000

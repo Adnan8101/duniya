@@ -5,6 +5,7 @@ from typing import Iterable, Optional
 
 import wavelink
 
+from .filters import FILTERS, build_filters
 from .settings import HISTORY_LIMIT
 
 LOOP_LABELS = {"none": "Disabled", "track": "Track Loop", "queue": "Queue Loop"}
@@ -47,6 +48,10 @@ class TrackQueue:
                 removed.append(self._items.pop(index))
         return removed
 
+    def remove_items(self, tracks: Iterable) -> list:
+        wanted = {id(track) for track in tracks}
+        return self.remove_many([i for i, track in enumerate(self._items) if id(track) in wanted])
+
     def drop_first(self, count: int) -> None:
         del self._items[:max(count, 0)]
 
@@ -78,8 +83,8 @@ class PlayerState:
         self.history: list = []
         self.np_message = None
         self.np_view = None
+        self.np_token: Optional[object] = None
         self.speed = 1.0
-        self.pitch = 1.0
         self.filter_name = "None"
         self.started = False
         self.closed = False
@@ -87,7 +92,12 @@ class PlayerState:
         self.empty_processed = False
         self.destroy_on_failure = False
         self.paused_by_alone = False
-        self.alone_since: Optional[float] = None
+        # What the audio server last reported, used to rebuild the player after it restarts.
+        self.now_playing = None
+        self.server_position = 0
+        self.stalled_track: Optional[str] = None
+        self.going_back = False
+        self.autoplay_owner: Optional[int] = None
         self.sleep_end: Optional[float] = None
         self.monitor_started = time.time()
         self.last_activity: Optional[float] = None
@@ -117,7 +127,8 @@ class PlayerState:
         if reason in ("loadFailed", "cleanup", "replaced"):
             return
         if self.loop == "track":
-            self.tracks.unshift(track)
+            if reason == "finished":  # a skip ("stopped") moves on instead of replaying
+                self.tracks.unshift(track)
         elif self.loop == "queue":
             self.tracks.add(track)
 
@@ -155,3 +166,19 @@ class MusicPlayer(wavelink.Player):
     @property
     def active(self) -> bool:
         return self.current is not None
+
+    async def apply_speed(self, speed: float) -> None:
+        filters = self.filters
+        filters.timescale.set(speed=speed)
+        await self.set_filters(filters)
+        self.data.speed = speed
+
+    async def apply_filter(self, name: str) -> None:
+        filters = build_filters(name) or wavelink.Filters()
+        own_speed = filters.timescale.payload.get("speed")
+        if name != "clear" and own_speed is None and self.data.speed != 1.0:
+            own_speed = self.data.speed
+            filters.timescale.set(speed=own_speed)
+        await self.set_filters(filters)
+        self.data.speed = own_speed or 1.0
+        self.data.filter_name = "None" if name == "clear" else FILTERS[name][0]

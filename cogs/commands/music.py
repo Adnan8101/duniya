@@ -25,7 +25,7 @@ from music.formatting import (
     parse_seek,
     parse_sleep,
 )
-from music.manager import MusicManager, song_from_track
+from music.manager import MusicError, MusicManager, song_from_track
 from music.player import MusicPlayer
 from music.search import clean_query, is_url, requester_id
 from music.settings import JOIN_VOLUME, SOURCES
@@ -66,25 +66,27 @@ class Spec:
     cooldown: int = 3
     perms: tuple = ()
     usage: str = ""
+    slow: bool = False  # slash: tell Discord to wait, the work can take more than 3 seconds
 
 PVS = Spec(player=True, voice=True, same=True)
+PVS_SLOW = Spec(player=True, voice=True, same=True, slow=True)
 SPECS = {
     "play": Spec(voice=True, same=True, perms=BOT_PERMS),
     "search": Spec(voice=True, same=True, cooldown=5),
     "pause": PVS, "resume": PVS, "skip": PVS, "forceskip": PVS,
     "skipto": Spec(player=True, voice=True, same=True, usage="<position>"),
-    "previous": PVS, "stop": PVS, "replay": PVS, "seek": PVS,
-    "forward": Spec(player=True, voice=True),
+    "previous": PVS_SLOW, "stop": PVS_SLOW, "replay": PVS, "seek": PVS,
+    "forward": PVS,
     "rewind": PVS, "speed": PVS, "volume": PVS, "loop": PVS, "shuffle": PVS, "autoplay": PVS, "filter": PVS,
     "nowplaying": Spec(player=True),
     "lyrics": Spec(player=True, cooldown=5),
     "grab": PVS,
     "queue": Spec(player=True),
     "remove": PVS, "clearqueue": PVS,
-    "join": Spec(voice=True),
-    "leave": Spec(voice=True, same=True),
-    "move": Spec(voice=True),
-    "forcefix": Spec(voice=True, cooldown=20),
+    "join": Spec(voice=True, slow=True),
+    "leave": Spec(voice=True, same=True, slow=True),
+    "move": Spec(voice=True, slow=True),
+    "forcefix": Spec(voice=True, cooldown=20, slow=True),
     "history": Spec(player=True),
     "leavecleanup": PVS,
     "sleeptimer": PVS,
@@ -92,11 +94,13 @@ SPECS = {
     "artistradio": Spec(voice=True, same=True, perms=BOT_PERMS),
     "mood": Spec(voice=True, same=True, perms=BOT_PERMS),
     "like": PVS, "likeall": PVS,
-    "playliked": Spec(voice=True, same=True),
+    "playliked": Spec(voice=True, same=True, slow=True),
     "showliked": Spec(), "unlike": Spec(),
-    "247": Spec(voice=True, cooldown=5),
+    "247": Spec(voice=True, cooldown=5, slow=True),
     "source": Spec(cooldown=5),
 }
+# /liked subcommands whose name differs from the prefix command.
+LIKED_NAMES = {"add": "like", "addall": "likeall", "play": "playliked", "show": "showliked", "remove": "unlike"}
 
 def split_args(rest: Optional[str]) -> list:
     return [part for part in re.split(r" +", (rest or "").strip()) if part]
@@ -137,19 +141,40 @@ class Music(commands.Cog, name="Music"):
             return None
         if str(user_id) in data["bypassuser"]:
             return None
-        if str(channel_id) in data["channel"] or str(user_id) in data["user"] or command in data["command"]:
+        if str(channel_id) in data["channel"] or str(user_id) in data["user"]:
             return "ignore"
+        if data["command"]:
+            # Same rule as ignore_check: a stored alias counts for its command.
+            target = self.bot.get_command(command)
+            if target is not None and any(self.bot.get_command(name) is target for name in data["command"]):
+                return "ignore"
         return None
+
+    def cooldown_left(self, user_id: int, name: str) -> float:
+        """Seconds until the user may run the command again; 0 starts a new cooldown."""
+        now, length = time.monotonic(), SPECS[name].cooldown
+        bucket = self.cooldowns.setdefault(name, {})
+        left = bucket.get(user_id, now - length) + length - now
+        if left > 0:
+            return left
+        if len(bucket) > 1000:
+            for user in [user for user, used in bucket.items() if now - used >= length]:
+                del bucket[user]
+        bucket[user_id] = now
+        return 0
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.guild is None:
             return False
-        name = interaction.command.name if interaction.command else ""
+        command = interaction.command
+        name = command.name if command else ""
+        if command is not None and command.parent is not None and command.parent.name == "liked":
+            name = LIKED_NAMES[name]
         state = await self.restriction(interaction.user.id, interaction.guild.id, interaction.channel_id, name)
         if state == "blacklist":
             await interaction.response.send_message(view=card(f"**{E.warn} You have been blacklisted from using the bot!**"), ephemeral=True)
         elif state == "ignore":
-            await interaction.response.defer(ephemeral=True)
+            await interaction.response.send_message(view=card(f"**{E.warn} You can't use this command here.**"), ephemeral=True)
         return state is None
 
     @staticmethod
@@ -191,13 +216,10 @@ class Music(commands.Cog, name="Music"):
             return
         spec = SPECS[name]
         args = split_args(rest)
-        now = time.monotonic()
-        bucket = self.cooldowns.setdefault(name, {})
-        expires = bucket.get(ctx.author.id, -spec.cooldown) + spec.cooldown
-        if now < expires:
-            await ctx.reply(view=card(f"**{E.warn} Please wait {expires - now:.1f}s before using `{name}` command again.**"), delete_after=expires - now)
+        wait = self.cooldown_left(ctx.author.id, name)
+        if wait:
+            await ctx.reply(view=card(f"**{E.warn} Please wait {wait:.1f}s before using `{name}` command again.**"), delete_after=wait)
             return
-        bucket[ctx.author.id] = now
         permissions = ctx.channel.permissions_for(ctx.guild.me)
         if not permissions.send_messages:
             try:
@@ -221,6 +243,8 @@ class Music(commands.Cog, name="Music"):
             return await self.send(ctx, f"**{E.warn} You must be in the same voice channel as me.**")
         try:
             await handler(ctx, args)
+        except MusicError as error:
+            await self.send(ctx, f"**{E.cross} {error}**")
         except Exception as error:
             logger.error("MUSIC", f"Error executing command {name}: {error}")
             await self.send(ctx, f"**{E.warn} An error occurred while executing this command!**")
@@ -228,6 +252,9 @@ class Music(commands.Cog, name="Music"):
     async def run_slash(self, interaction: discord.Interaction, name: str, handler, *values) -> None:
         spec = SPECS[name]
         guild = interaction.guild
+        wait = self.cooldown_left(interaction.user.id, name)
+        if wait:
+            return await interaction.response.send_message(view=card(f"**{E.warn} Please wait {wait:.1f}s before using this command again.**"), ephemeral=True)
         if spec.perms and self.missing_guild_perms(guild, spec.perms):
             return await interaction.response.send_message(view=card(
                 f"**{E.warn} I don't have `{','.join(spec.perms)}` permission in {interaction.channel.mention} to execute this `{name}` command.**"
@@ -243,14 +270,17 @@ class Music(commands.Cog, name="Music"):
             return await interaction.response.send_message(view=card(f"**{E.warn} You must be in the same {bot_channel.mention} to use this command.**"), ephemeral=True)
         ctx = await Context.from_interaction(interaction)
         try:
+            if spec.slow:
+                await ctx.defer()
             await handler(ctx, *values)
         except Exception as error:
+            text = f"**{E.cross} {error}**" if isinstance(error, MusicError) else f"**{E.warn} An unexpected error occurred.**"
             logger.error("MUSIC", f"Error executing slash command {name}: {error}")
             try:
                 if interaction.response.is_done():
-                    await interaction.edit_original_response(view=card(f"**{E.warn} An unexpected error occurred.**"))
+                    await interaction.edit_original_response(view=card(text))
                 else:
-                    await interaction.response.send_message(view=card(f"**{E.warn} An unexpected error occurred.**"), ephemeral=True)
+                    await interaction.response.send_message(view=card(text), ephemeral=True)
             except discord.HTTPException:
                 pass
 
@@ -264,13 +294,13 @@ class Music(commands.Cog, name="Music"):
             return await self.reply(ctx, f"**{E.warn} You need to be in a voice channel first.**")
         if self.missing_guild_perms(ctx.guild, ("Connect", "Speak")):
             return await self.reply(ctx, f"**{E.warn} I don't have enough permissions! Please give me `CONNECT` and `SPEAK`.**")
-        player = None
+        created = None
         try:
             if not self.manager.nodes_available():
                 return await self.reply(ctx, f"**{E.cross} The music server is currently unavailable. Please try again later.**")
             player = self.manager.player(ctx.guild)
             if player is None:
-                player = await self.manager.connect(channel, ctx.channel)
+                player = created = await self.manager.connect(channel, ctx.channel)
             elif player.channel and player.channel.id != channel.id:
                 return await self.reply(ctx, f"**{E.warn} I'm already connected to a different voice channel.**")
             else:
@@ -278,7 +308,7 @@ class Music(commands.Cog, name="Music"):
             position = len(player.tracks) + (1 if player.current is not None else 0)
             engine = None if query.startswith(("http://", "https://")) else await self.manager.user_engine(ctx.author.id)
             try:
-                result = await self.manager.search(query, ctx.author, engine)
+                result = await self.manager.search(query, ctx.author, engine, player=player, fallback=True)
             except Exception:
                 result = None
             if result is None or not result.tracks:
@@ -297,8 +327,8 @@ class Music(commands.Cog, name="Music"):
             unreachable = "fetch failed" in str(error) or isinstance(error, asyncio.TimeoutError)
             reason = "The music server is currently unreachable. Please try again or contact support." if unreachable else f"An error occurred while playing: {error}"
             await self.reply(ctx, f"**{E.cross} {reason}**")
-            if player is not None:
-                await self.manager.destroy(player)
+            if created is not None and created.current is None:  # never end a session others are using
+                await self.manager.destroy(created)
 
     async def play_slash_flow(self, ctx: commands.Context, song: str) -> None:
         await ctx.defer()
@@ -320,7 +350,7 @@ class Music(commands.Cog, name="Music"):
             query = clean_query(song)
             engine = None if query.startswith(("http://", "https://")) else await self.manager.user_engine(ctx.author.id)
             try:
-                result = await self.manager.search(query, ctx.author, engine)
+                result = await self.manager.search(query, ctx.author, engine, player=player, fallback=True)
             except Exception:
                 result = None
             if result is None or not result.tracks:
@@ -349,10 +379,10 @@ class Music(commands.Cog, name="Music"):
 
     async def run_search(self, ctx: commands.Context, query: str) -> None:
         await ctx.defer()
-        engine = await self.manager.user_engine(ctx.author.id)
-        player = self.manager.player(ctx.guild) or await self.manager.connect(self.voice_channel(ctx.author), ctx.channel)
         if not self.manager.nodes_available():
             return await self.reply(ctx, f"**{E.cross} No music node available**")
+        engine = await self.manager.user_engine(ctx.author.id)
+        player = self.manager.player(ctx.guild) or await self.manager.connect(self.voice_channel(ctx.author), ctx.channel)
         songs = (await self.manager.search(query, ctx.author, engine)).tracks
         if not songs and engine != "ytsearch":
             songs = (await self.manager.search(query, ctx.author, "ytsearch")).tracks
@@ -455,7 +485,7 @@ class Music(commands.Cog, name="Music"):
         if player.current is None:
             return await self.send(ctx, f"**{E.warn} Play a song first.**")
         target = parse_seek(value)
-        if not target:
+        if target is None or target < 0:
             return await self.send(ctx, f"**{E.warn} Invalid time format. Examples: `40`, `1:30`, `10s`, `1m`**")
         target = int(target)
         song = player.current
@@ -541,7 +571,7 @@ class Music(commands.Cog, name="Music"):
                 await reply.reply(view=card(f"**{E.cross} Invalid speed value**\n**Valid range** `:` `0.25x - 3.0x`\n**Examples** `:` `0.5`, `1.5`, `2.0`"))
                 return
             try:
-                await self.manager.set_speed(player, speed)
+                await player.apply_speed(speed)
                 await reply.reply(view=card(f"**{E.check} Playback speed set to `{js_str(speed)}x`**"))
                 if prompt is not None:
                     try:
@@ -574,7 +604,7 @@ class Music(commands.Cog, name="Music"):
 
     async def speed_apply(self, ctx: commands.Context, player: MusicPlayer, speed: float) -> None:
         try:
-            await self.manager.set_speed(player, speed)
+            await player.apply_speed(speed)
         except Exception as error:
             logger.error("MUSIC", f"Error setting speed: {error}")
             return await self.reply(ctx, f"**{E.cross} Failed to change playback speed.**")
@@ -654,13 +684,14 @@ class Music(commands.Cog, name="Music"):
         track = player.current
         message = await ctx.reply(view=now_playing_card(player, track))
         if message is not None:
-            self.manager.spawn(self._live_now_playing(player, track, message))
+            # One live message per player; a newer one takes over.
+            player.data.schedule("nowplaying", self._live_now_playing(player, track, message))
 
     @staticmethod
     async def _live_now_playing(player: MusicPlayer, track, message) -> None:
         deadline = time.monotonic() + 300
         while time.monotonic() < deadline:
-            await asyncio.sleep(2)
+            await asyncio.sleep(5)
             current = player.current
             if player.data.closed or current is None or current.identifier != track.identifier or player.paused:
                 return
@@ -756,12 +787,10 @@ class Music(commands.Cog, name="Music"):
             return await self.send(ctx, f"**{E.cross} Play a song first!**")
         if args:
             position = js_number(args[0])
-            if position is None or position < 0 or position >= len(player.tracks):
+            # Numbered as the queue command shows them; 0 is the current track.
+            if position is None or not position.is_integer() or not 1 <= position <= len(player.tracks):
                 return await self.reply(ctx, f"**{E.info} Invalid position** `:` `{args[0]}`\n**{E.info} Total songs in queue** `:` `{len(player.tracks)}`")
-            if not position.is_integer():
-                player.tracks.pop(int(position))
-                raise ValueError("fractional queue position")
-            song = player.tracks.pop(int(position))
+            song = player.tracks.pop(int(position) - 1)
             return await self.reply(ctx, f"**{E.check} Removed [{song.title}]({song.uri})**")
         if not player.tracks:
             return await self.reply(ctx, f"**{E.info} The queue is empty.**")
@@ -811,6 +840,8 @@ class Music(commands.Cog, name="Music"):
                 return await self.reply(ctx, f"**{E.warn} I don't have enough permissions to execute this command! Please give me permission `CONNECT` or `SPEAK`.**")
             try:
                 await self.manager.connect(channel, ctx.channel, JOIN_VOLUME)
+            except MusicError:
+                raise  # run() shows its message
             except Exception as error:
                 logger.error("MUSIC", f"Move join error: {error}")
                 return await self.reply(ctx, f"**{E.warn} An error occurred while joining the channel.**")
@@ -848,10 +879,12 @@ class Music(commands.Cog, name="Music"):
             pass
         await asyncio.sleep(3)
         try:
-            await guild.me.move_to(channel)
+            await self.manager.connect(channel, ctx.channel)
         except Exception as error:
-            logger.info("MUSIC", f"Could not rejoin voice channel: {error}")
-        await asyncio.sleep(2)
+            logger.error("MUSIC", f"Could not rejoin voice channel: {error}")
+            if message is not None:
+                await message.edit(view=card(f"**{E.cross} Could not rejoin your voice channel**", SEP, str(error)))
+            return
         try:
             route = discord.http.Route("PATCH", "/guilds/{guild_id}/voice-states/{user_id}", guild_id=guild.id, user_id=self.bot.user.id)
             await self.bot.http.request(route, json={"channel_id": str(channel.id), "suppress": False, "request_to_speak_timestamp": None})
@@ -910,13 +943,15 @@ class Music(commands.Cog, name="Music"):
         minutes = parse_sleep(value)
         if not minutes or minutes < 1 or minutes > 180:
             return await self.reply(ctx, f"**{E.cross} Invalid duration**\n\nUse: `30m`, `1h`, `45m` (1-180 min)")
+        if not self.can_disconnect(ctx.author):
+            return await self.reply(ctx, f"**{E.cross} I need the `Move Members` permission to disconnect you.**")
         end = time.time() + minutes * 60
+        self.arm_sleep(player, ctx.author, minutes, end)
         await self.reply(
             ctx, f"**{E.check} Timer Set**", SEP,
             f"**{E.dot} Duration** `:` `{minutes}m`\n**{E.dot} Ends** `:` <t:{int(end)}:t>\n"
             f"**{E.dot} Action** `:` Disconnect from VC\n\nCancel: `{prefix}sleeptimer cancel`",
         )
-        self.arm_sleep(player, ctx.author, minutes, end)
 
     async def sleep_slash_flow(self, ctx: commands.Context, value: str) -> None:
         player = self.manager.player(ctx.guild)
@@ -933,16 +968,22 @@ class Music(commands.Cog, name="Music"):
         minutes = parse_sleep(value)
         if not minutes or minutes < 1 or minutes > 180:
             return await self.reply(ctx, f"**{E.cross} Invalid duration**\n\nUse: `30m`, `1h`, `45m` (1-180 min)")
+        if not self.can_disconnect(ctx.author):
+            return await self.reply(ctx, f"**{E.cross} I need the `Move Members` permission to disconnect you.**")
         end = time.time() + minutes * 60
+        self.arm_sleep(player, ctx.author, minutes, end)
         await self.reply(
             ctx, f"**{E.check} Timer Set**", SEP,
             f"**{E.dot} Duration** `:` `{minutes}m`\n**{E.dot} Ends** `:` <t:{int(end)}:t>\n**{E.dot} Action** `:` Disconnect from VC",
         )
-        self.arm_sleep(player, ctx.author, minutes, end)
+
+    def can_disconnect(self, member: discord.Member) -> bool:
+        channel = self.voice_channel(member)
+        return channel is not None and channel.permissions_for(member.guild.me).move_members
 
     def arm_sleep(self, player: MusicPlayer, user: discord.Member, minutes: int, end: float) -> None:
         player.data.sleep_end = end
-        player.data.tasks["sleep"] = self.manager.spawn(self._sleep_fire(player, user, minutes * 60))
+        player.data.schedule("sleep", self._sleep_fire(player, user, minutes * 60))  # replaces a running timer
 
     async def _sleep_fire(self, player: MusicPlayer, user: discord.Member, delay: int) -> None:
         await asyncio.sleep(delay)
@@ -953,7 +994,6 @@ class Music(commands.Cog, name="Music"):
                 await self.manager.send(player, card(f"**{E.info} Timer ended - {member.mention} disconnected.**"))
         except Exception as error:
             logger.error("MUSIC", f"Sleep timer error: {error}")
-        player.data.tasks.pop("sleep", None)
 
     async def similar_flow(self, ctx: commands.Context, args: list) -> None:
         await ctx.defer()
@@ -1016,14 +1056,14 @@ class Music(commands.Cog, name="Music"):
             own = from_similar = 0
             await status(f"Resolving tracks for **{name} Radio**...")
             for item in originals[:3]:
-                result = await self.manager.search(f"{item['author']} {item['title']}", ctx.author, engine)
+                result = await self.manager.search(f"{item['author']} {item['title']}", ctx.author, engine, fallback=True)
                 if result.tracks:
                     player.tracks.add(result.tracks[0])
                     own += 1
             for item in pool:
                 if own + from_similar >= 5:
                     break
-                result = await self.manager.search(f"{item['author']} {item['title']}", ctx.author, engine)
+                result = await self.manager.search(f"{item['author']} {item['title']}", ctx.author, engine, fallback=True)
                 if result.tracks:
                     player.tracks.add(result.tracks[0])
                     from_similar += 1
@@ -1066,7 +1106,7 @@ class Music(commands.Cog, name="Music"):
             queued = 0
             await status(f"Resolving tracks for **{label}** radio...")
             for item in tracks[:5]:
-                result = await self.manager.search(f"{item['author']} {item['title']} {keyword}".strip(), ctx.author, engine)
+                result = await self.manager.search(f"{item['author']} {item['title']} {keyword}".strip(), ctx.author, engine, fallback=True)
                 if result.tracks:
                     player.tracks.add(result.tracks[0])
                     queued += 1
@@ -1126,6 +1166,8 @@ class Music(commands.Cog, name="Music"):
             if player is None:
                 try:
                     player = await self.manager.connect(self.voice_channel(ctx.author), ctx.channel)
+                except MusicError as error:
+                    return await self.reply(ctx, f"**{E.cross} {error}**")
                 except Exception as error:
                     logger.error("MUSIC", f"Failed to create player: {error}")
                     return await self.reply(ctx, f"**{E.cross} Failed to connect to the music server. Please try again later.**")
@@ -1134,7 +1176,6 @@ class Music(commands.Cog, name="Music"):
                     return await self.reply(ctx, f"**{E.cross} You must be in the same voice channel as the bot!**")
                 player.data.text_channel_id = ctx.channel.id
             message = await self.reply(ctx, f"**{E.load} Loading {len(songs)} songs from your favorites...**")
-            was_empty = not player.tracks
             loaded = failed = 0
             for start in range(0, len(songs), 5):
                 batch = songs[start:start + 5]
@@ -1147,13 +1188,13 @@ class Music(commands.Cog, name="Music"):
                         loaded += 1
                 if start + 5 < len(songs) and message is not None:
                     await message.edit(view=card(f"**{E.load} Loaded `{min(start + 5, len(songs))}` songs out of `{len(songs)}`.**"))
-            playing = player.current is not None and not player.paused
-            if was_empty and loaded and player.current is None:
+            playing = player.current is not None
+            if loaded and not playing:
                 await self.manager.play_next(player)
             text_value = f"**{E.info} Loaded {loaded} songs from your favorites!**\n"
             if failed:
                 text_value += f"**{E.warn} Failed to load {failed} songs**\n"
-            if playing and len(player.tracks) > loaded:
+            if playing:
                 text_value += f"**{E.info} Added to queue - will play after current tracks**"
             else:
                 text_value += f"**{E.check} Now playing your favorites!**"
@@ -1207,21 +1248,16 @@ class Music(commands.Cog, name="Music"):
                 return await self.reply(ctx, f"### {E.warn} **Different Voice Channel**", SEP, "You need to be in the same voice channel as me to use this command.")
             action = args[0].lower() if args else ""
             if action == "enable":
-                await self.manager.db.set_247(ctx.guild.id, ctx.channel.id, voice.id)
-                if player is None:
-                    await self.manager.connect(voice, ctx.channel)
-                else:
-                    # 24/7 changes what the idle voice status should say.
-                    self.manager.spawn(self.manager.refresh_status(player))
+                await self.manager.enable_247(voice, ctx.channel)
                 return await self.reply(ctx, "247 Current Status: `Enabled`", SEP, f"-# Action Performed by {ctx.author.display_name}")
             if action == "disable":
-                await self.manager.db.delete_247(ctx.guild.id)
-                if player is not None:
-                    self.manager.spawn(self.manager.refresh_status(player))
+                await self.manager.disable_247(ctx.guild)
                 return await self.reply(ctx, "247 Current Status: `Disabled`", SEP, f"-# Action Performed by {ctx.author.display_name}")
             enabled = bool(await self.manager.db.get_247(ctx.guild.id))
             view = TwentyFourSevenView(self.manager, ctx.author, ctx.channel, enabled)
             view.message = await ctx.reply(view=view)
+        except MusicError:
+            raise  # run() shows its message
         except Exception as error:
             logger.error("MUSIC", f"Error in 247 command: {error}")
             await self.reply(ctx, f"### {E.cross} **Error Occurred**", SEP, "An error occurred while loading 247 settings. Please try again later.")
@@ -1421,7 +1457,7 @@ class Music(commands.Cog, name="Music"):
 
     @play_slash.autocomplete("song")
     async def play_autocomplete(self, interaction: discord.Interaction, current: str) -> list:
-        if not current or len(current) < 2 or is_url(current):
+        if not current or len(current) < 2 or is_url(current) or not self.manager.connected_nodes():
             return []
         try:
             engine = await self.manager.user_engine(interaction.user.id)
@@ -1431,6 +1467,8 @@ class Music(commands.Cog, name="Music"):
         choices = []
         for track in result.tracks[:25]:
             value = track.uri or track.identifier or f"{engine}:{track.title}"
+            if len(value) > 100:  # Discord's limit; half a link finds nothing
+                value = f"{track.title} {track.author}"
             choices.append(app_commands.Choice(name=f"{(track.title or 'Unknown')[:80]} - {(track.author or 'Unknown')[:15]}", value=value[:100]))
         return choices
 

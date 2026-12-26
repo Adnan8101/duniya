@@ -28,10 +28,10 @@ from utils.emojis import E as _E
 # ---------------------------------------------------------------------------
 # Music emojis - the single source of truth for the music UI.
 # ---------------------------------------------------------------------------
-MUSIC = {
+MUSIC_EMOJIS = {
     # ---- transport controls ------------------------------------------------
     "play": "<:icons_play:1455841785615093833>",
-    "pause": "<:icons_play:1455841785615093833>",
+    "pause": "\u23f8\ufe0f",  # the emoji server has no pause artwork
     "resume": "<:icons_resume:1471046391139668202>",
     "stop": "<:icon_stop:1470720141775077492>",
     "stopped": "<:icon_Stopped:1471029007419183229>",
@@ -78,9 +78,11 @@ GENERIC = {
 }
 
 # Every name the music code may ask for, with its unresolved literal.
-DEFAULT = {**GENERIC, **MUSIC}
+DEFAULT = {**GENERIC, **MUSIC_EMOJIS}
 # Backwards-compatible alias for older call sites.
 FALLBACK = DEFAULT
+# Names whose custom emoji was not visible at the last resolve().
+MISSING: list = []
 
 _CUSTOM = re.compile(r"<(a?):(\w+):(\d+)>")
 _module = sys.modules[__name__]
@@ -104,6 +106,7 @@ def resolve(available) -> dict:
     by_id = {emoji.id: emoji for emoji in available}
     by_name = {emoji.name: emoji for emoji in available}
     resolved = {}
+    MISSING.clear()
     for name, value in DEFAULT.items():
         match = _CUSTOM.search(value)
         if match is None:  # plain unicode / text, always usable
@@ -115,6 +118,7 @@ def resolve(available) -> dict:
             or by_name.get(name)
         )
         if found is None:
+            MISSING.append(name)
             resolved[name] = value
         else:
             resolved[name] = (

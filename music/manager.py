@@ -28,6 +28,7 @@ from .settings import (
     HEALTH_INTERVAL_SECONDS,
     IDLE_247_STATUS,
     IDLE_REFRESH_SECONDS,
+    JOIN_IDLE_DISCONNECT_SECONDS,
     MusicSettings,
     translate_engine,
 )
@@ -35,7 +36,7 @@ from .ui import SEP, card
 from core.v2 import V2
 
 class MusicError(Exception):
-    pass
+    """A failure whose message can be shown to the user as it is."""
 
 def song_from_track(track: wavelink.Playable) -> dict:
     return {
@@ -58,6 +59,9 @@ class MusicManager:
         self._session: Optional[aiohttp.ClientSession] = None
         self._tasks: set = set()
         self._started = False
+        self._connect_locks: dict = {}
+        self._restore_lock = asyncio.Lock()
+        self.pending_247: set = set()  # guilds that were unavailable when 24/7 was restored
 
     @classmethod
     def of(cls, bot: discord.Client) -> "MusicManager":
@@ -112,8 +116,8 @@ class MusicManager:
         except Exception:
             pass
         resolved = E.resolve(available)
-        kept = sum(1 for name, value in resolved.items() if value != E.DEFAULT[name])
-        logger.info("MUSIC", f"Music emojis resolved: {kept}/{len(resolved)} music emojis available")
+        missing = f" (missing: {', '.join(E.MISSING)})" if E.MISSING else ""
+        logger.info("MUSIC", f"Music emojis resolved: {len(resolved) - len(E.MISSING)}/{len(resolved)} available{missing}")
         return resolved
 
     async def _connect_nodes(self) -> None:
@@ -138,11 +142,19 @@ class MusicManager:
         next_try = {n.identifier: 0.0 for n in self.settings.nodes}
         last_problem: dict = {}
         connecting: dict = {}
+        # A track loaded by one engine may not play on the other, so results are only cached
+        # when every node runs the same one.
+        cache = 100 if len({n.kind for n in self.settings.nodes}) == 1 else None
         while not self.bot.is_closed():
             now = time.monotonic()
             for cfg in self.settings.nodes:
                 ident = cfg.identifier
                 node = wavelink.Pool.nodes.get(ident)
+                if node is not None and node.status is wavelink.NodeStatus.CONNECTED and not node._websocket.is_connected():
+                    # wavelink stops reading when a server closes the connection properly (a normal
+                    # shutdown) and still calls the node connected, so nobody would reconnect it.
+                    self.spawn(self._reconnect(node))
+                    continue
                 if node is not None and node.status in (wavelink.NodeStatus.CONNECTED, wavelink.NodeStatus.CONNECTING):
                     delays[ident] = 5.0
                     last_problem.pop(ident, None)
@@ -157,7 +169,10 @@ class MusicManager:
                         await node.close(eject=True)
                     except Exception:
                         pass
-                ok, detail, kind = await self._probe_node(cfg)
+                try:
+                    ok, detail, kind = await self._probe_node(cfg)
+                except Exception as error:  # an odd reply must not end this supervisor
+                    ok, detail, kind = False, f"could not be checked ({type(error).__name__}: {error})", cfg.kind
                 if not ok:
                     if last_problem.get(ident) != detail:
                         logger.error("MUSIC", f'{cfg.label} "{ident}" ({cfg.uri}) {detail}. Retrying automatically.')
@@ -175,11 +190,18 @@ class MusicManager:
                     resume_timeout=60, inactive_player_timeout=None,
                 )
                 connecting[ident] = asyncio.create_task(
-                    wavelink.Pool.connect(nodes=[fresh], client=self.bot, cache_capacity=100)
+                    wavelink.Pool.connect(nodes=[fresh], client=self.bot, cache_capacity=cache)
                 )
                 next_try[ident] = now + delays[ident]
                 delays[ident] = min(delays[ident] * 2, 120.0)
             await asyncio.sleep(5)
+
+    @staticmethod
+    async def _reconnect(node: wavelink.Node) -> None:
+        try:
+            await node._websocket.connect()  # retries until the server is back, keeps the players
+        except Exception as error:
+            logger.error("MUSIC", f'Reconnecting "{node.identifier}" failed: {type(error).__name__}: {error}')
 
     async def _probe_node(self, cfg) -> tuple:
         """HTTP check of a node. Returns (ok, human-readable detail, detected kind).
@@ -200,8 +222,8 @@ class MusicManager:
                     except Exception:
                         info = None
                     if isinstance(info, dict):
-                        version = info.get("version") or {}
-                        semver = version.get("semver") or info.get("version") or "unknown"
+                        version = info.get("version") or "unknown"
+                        semver = (version.get("semver") or "unknown") if isinstance(version, dict) else version
                         if info.get("isNodelink"):
                             return True, f"NodeLink {semver}", "nodelink"
                         major = version.get("major") if isinstance(version, dict) else None
@@ -250,15 +272,16 @@ class MusicManager:
                 cfg.kind,
             )
 
-    def backend(self) -> str:
-        """The engine kind of the node currently serving requests ("lavalink"/"nodelink")."""
-        for ident, node in wavelink.Pool.nodes.items():
-            if node.status is wavelink.NodeStatus.CONNECTED:
-                return self.node_kinds.get(ident, "lavalink")
-        return "lavalink"
+    def best_node(self) -> Optional[wavelink.Node]:
+        """Least busy connected node, Lavalink before NodeLink."""
+        nodes = self.connected_nodes()
+        if not nodes:
+            return None
+        return min(nodes, key=lambda item: (item[2] != "lavalink", len(item[1].players)))[1]
 
-    def backend_label(self) -> str:
-        return BACKEND_LABELS.get(self.backend(), self.backend().title())
+    def label(self, node: wavelink.Node) -> str:
+        kind = self.node_kinds.get(node.identifier, "lavalink")
+        return BACKEND_LABELS.get(kind, kind.title())
 
     def connected_nodes(self) -> list:
         return [
@@ -269,7 +292,7 @@ class MusicManager:
 
     def nodes_available(self) -> bool:
         nodes = wavelink.Pool.nodes
-        if any(node.status is wavelink.NodeStatus.CONNECTED for node in nodes.values()):
+        if self.connected_nodes():
             return True
         # Explain the refusal in the logs (play/search callers then show "music server unavailable").
         states = ", ".join(f"{ident}={node.status.name}" for ident, node in nodes.items()) or "no node registered yet"
@@ -294,13 +317,26 @@ class MusicManager:
     async def user_engine(self, user_id: int) -> str:
         return await self.db.get_source(user_id) or self.settings.default_source
 
-    async def search(self, query: str, requester: discord.abc.User, engine: Optional[str] = None) -> SearchResult:
-        backend = self.backend()
+    async def search(
+        self,
+        query: str,
+        requester: discord.abc.User,
+        engine: Optional[str] = None,
+        *,
+        player: Optional[MusicPlayer] = None,
+        fallback: bool = False,
+    ) -> SearchResult:
+        # Load on the node that will play the track.
+        player = player or self.player(getattr(requester, "guild", None))
+        node = player.node if player and player.node.status is wavelink.NodeStatus.CONNECTED else self.best_node()
+        backend = self.node_kinds.get(node.identifier, "lavalink") if node else "lavalink"
         return await resolve(
             query,
             requester=requester,
             engine=translate_engine(engine, backend) if engine else None,
             default_engine=translate_engine(self.settings.node_source, backend),
+            fetcher=lambda candidate: wavelink.Pool.fetch_tracks(candidate, node=node),
+            fallback=fallback,
         )
 
     async def set_status(self, channel_id: Optional[int], status: str) -> None:
@@ -377,34 +413,67 @@ class MusicManager:
 
     async def connect(self, channel, text_channel, volume: int = DEFAULT_VOLUME) -> MusicPlayer:
         guild = channel.guild
-        error: Optional[Exception] = None
-        player: Optional[MusicPlayer] = None
-        for attempt in range(2):
-            stale = guild.voice_client
-            if stale is not None:
+        # One connection attempt per server at a time: a second one would kick out the first.
+        async with self._connect_locks.setdefault(guild.id, asyncio.Lock()):
+            existing = self.player(guild)
+            if existing is not None and existing.connected and not existing.data.closed:
+                return existing
+            self._check_can_join(channel)
+            error: Optional[Exception] = None
+            player: Optional[MusicPlayer] = None
+            for attempt in range(2):
+                await self._drop_voice(guild)
                 try:
-                    await stale.disconnect(force=True)
-                except Exception:
-                    pass
-                self.players.pop(guild.id, None)
-            try:
-                player = await channel.connect(cls=MusicPlayer, self_deaf=True, timeout=30)
-                break
-            except Exception as exc:
-                error = exc
-                logger.error("MUSIC", f"Player creation failed in {guild.id} (attempt {attempt + 1}): {exc}")
-                await asyncio.sleep(1)
-        if player is None:
-            raise MusicError(f"Voice connection failed: {error}")
-        player.data.text_channel_id = text_channel.id
+                    node = self.best_node()
+                    voice = MusicPlayer(nodes=[node]) if node is not None else MusicPlayer
+                    player = await channel.connect(cls=voice, self_deaf=True, timeout=30)
+                    break
+                except Exception as exc:
+                    error = exc
+                    logger.error("MUSIC", f"Player creation failed in {guild.id} (attempt {attempt + 1}): {exc}")
+                    await asyncio.sleep(1)
+            if player is None:
+                # wavelink's timeout error is not the one discord.py cleans up after, so the
+                # half-connected player would stay behind and swallow every later play command.
+                await self._drop_voice(guild)
+                raise MusicError(f"Voice connection failed: {error}")
+            player.data.text_channel_id = text_channel.id
+            self.players[guild.id] = player
         try:
             await player.set_volume(volume)
         except Exception:
             pass
-        self.players[guild.id] = player
         logger.info("MUSIC", f"Player Create in {guild.name} [ {guild.id} ]")
         self.spawn(self.idle_status(player))
+        self.arm_idle(player, JOIN_IDLE_DISCONNECT_SECONDS)
         return player
+
+    @staticmethod
+    def _check_can_join(channel) -> None:
+        permissions = channel.permissions_for(channel.guild.me)
+        if not (permissions.connect and permissions.speak):
+            raise MusicError(f"I need the `CONNECT` and `SPEAK` permissions in {channel.mention}.")
+        if channel.user_limit and len(channel.members) >= channel.user_limit and not permissions.move_members:
+            raise MusicError(f"{channel.mention} is full.")
+
+    async def _drop_voice(self, guild: discord.Guild) -> None:
+        stale = guild.voice_client
+        if stale is None:
+            return
+        try:
+            await stale.disconnect(force=True)
+        except Exception:
+            pass
+        if self.players.get(guild.id) is stale:
+            self.players.pop(guild.id, None)
+        if isinstance(stale, MusicPlayer):
+            await self.cleanup(stale)
+        # Wait until Discord confirms that the bot left. Otherwise that confirmation arrives
+        # during the next connection and tears it down.
+        for _ in range(30):
+            if guild.me is None or guild.me.voice is None or guild.me.voice.channel is None:
+                break
+            await asyncio.sleep(0.1)
 
     async def ensure_player(self, member: discord.Member, text_channel, volume: int = DEFAULT_VOLUME) -> MusicPlayer:
         return self.player(member.guild) or await self.connect(member.voice.channel, text_channel, volume)
@@ -436,7 +505,7 @@ class MusicManager:
     async def delete_np(self, player: MusicPlayer) -> None:
         state = player.data
         message, view = state.np_message, state.np_view
-        state.np_message = state.np_view = None
+        state.np_message = state.np_view = state.np_token = None
         if view is not None:
             view.stop()
         if message is not None:
@@ -459,11 +528,19 @@ class MusicManager:
         while player.tracks:
             track = player.tracks.pop_next()
             try:
-                await player.play(track, add_history=False)
+                # wavelink keeps the pause state of the previous track unless told otherwise.
+                await player.play(track, add_history=False, paused=False)
                 player.data.empty_processed = False
+                player.data.paused_by_alone = False
                 return True
             except Exception as error:
                 logger.error("MUSIC", f"Failed to play {track.title}: {error}")
+                # 404 = the session is gone. Like a refused connection that is the server's
+                # problem, not the track's: keep the queue, it continues once the node is back.
+                if not isinstance(error, wavelink.LavalinkException) or error.status == 404:
+                    player.tracks.unshift(track)
+                    player._current = None
+                    return False
         return False
 
     async def enqueue(self, player: MusicPlayer, tracks) -> None:
@@ -486,25 +563,30 @@ class MusicManager:
         await player.pause(paused)
         await self.update_np(player)
 
-    async def set_speed(self, player: MusicPlayer, speed: float) -> None:
-        filters = wavelink.Filters()
-        filters.timescale.set(speed=speed, pitch=player.data.pitch, rate=1.0)
-        await player.set_filters(filters)
-        player.data.speed = speed
-
     async def play_previous(self, player: MusicPlayer, user: discord.abc.User) -> Optional[wavelink.Playable]:
-        history = player.data.history
-        if not history:
+        state = player.data
+        if not state.history:
             return None
-        last = history[-1]
-        result = await self.search(last["uri"] or last["title"], user)
+        last = state.history[-1]
+        result = await self.search(last["uri"] or last["title"], user, player=player)
         if not result.tracks:
             return None
         track = result.tracks[0]
-        if history and history[-1] is last:
-            history.pop()
+        if state.history and state.history[-1] is last:
+            state.history.pop()
+        current = player.current
+        if current is not None:
+            # The interrupted track goes back in line behind the previous one, not into the
+            # history: otherwise "previous" could only ever switch between two songs.
+            player.tracks.unshift(current)
+            state.going_back = True
         player.tracks.unshift(track)
-        await player.skip(force=True)
+        try:
+            await self.skip(player)
+        except Exception:
+            state.going_back = False
+            player.tracks.remove_items([track] if current is None else [track, current])
+            raise
         return track
 
     async def like(self, user_id: int, track: wavelink.Playable) -> bool:
@@ -515,6 +597,11 @@ class MusicManager:
             return
         from .views import NowPlayingView
         state = player.data
+        if state.now_playing is None or state.now_playing.identifier != track.identifier:
+            state.server_position = 0
+            state.stalled_track = None
+        state.now_playing = track
+        state.last_position = state.last_position_at = None
         if not state.started and player.guild:
             state.started = True
             self.spawn(self.webhook("Player Started", f"**Server:** `{player.guild.name}`\n**ID:** `{player.guild.id}`"))
@@ -522,11 +609,21 @@ class MusicManager:
         state.cancel("empty")
         await self.delete_np(player)
         state.touch()
+        token = state.np_token = object()
         await self.playing_status(player, track)
+        if state.np_token is not token:
+            return
         view = NowPlayingView(self, player, track)
         message = await self.send(player, view)
         if message is None:
             view.stop()
+            return
+        if state.np_token is not token:  # the track ended while the message was being sent
+            view.stop()
+            try:
+                await message.delete()
+            except discord.HTTPException:
+                pass
             return
         view.message = message
         state.np_message, state.np_view = message, view
@@ -535,18 +632,24 @@ class MusicManager:
         if player is None or reason in ("replaced", "cleanup") or player.data.closed:
             return
         state = player.data
+        state.now_playing = None
+        going_back, state.going_back = state.going_back, False
         if reason == "loadFailed" and state.recovery is not None:
             try:
                 await asyncio.wait_for(asyncio.shield(state.recovery), timeout=20)
             except Exception:
                 pass
-        state.record_history(track)
+        if not going_back:
+            state.record_history(track)
         await self.delete_np(player)
         if not player.connected or player.current is not None:
             return
-        state.requeue(track, reason)
-        if state.tracks and await self.play_next(player):
-            return
+        if not going_back:
+            state.requeue(track, reason)
+        if state.tracks:
+            # False with tracks left means the node is down; rebuild_players() continues.
+            if await self.play_next(player) or state.tracks:
+                return
         if reason == "loadFailed" and state.destroy_on_failure:
             state.destroy_on_failure = False
             await self.destroy(player)
@@ -562,12 +665,15 @@ class MusicManager:
             return
         state.empty_processed = True
         await self.delete_np(player)
-        if player.guild and await self.db.get_247(player.guild.id):
-            return
-        state.schedule("empty", self._empty_timeout(player))
+        self.arm_idle(player)
 
-    async def _empty_timeout(self, player: MusicPlayer) -> None:
-        await asyncio.sleep(EMPTY_DISCONNECT_SECONDS)
+    def arm_idle(self, player: MusicPlayer, delay: float = EMPTY_DISCONNECT_SECONDS) -> None:
+        """Leave after ``delay`` seconds unless something plays by then or 24/7 is on."""
+        if not player.data.closed and player.current is None:
+            player.data.schedule("empty", self._empty_timeout(player, delay))
+
+    async def _empty_timeout(self, player: MusicPlayer, delay: float) -> None:
+        await asyncio.sleep(delay)
         if player.data.closed or (player.guild and await self.db.get_247(player.guild.id)):
             return
         if not player.tracks and player.current is None:
@@ -583,9 +689,14 @@ class MusicManager:
             for artist in await self.lastfm.similar_artists(author, 3):
                 recommendations += await self.lastfm.top_tracks(artist, 3)
         random.shuffle(recommendations)
-        queries = [f"{item['author']} {item['title']}" for item in recommendations]
+        # Without a Last.fm key (or a match there) continue with other songs by the artist.
+        queries = [f"{item['author']} {item['title']}" for item in recommendations] or [author or title]
         engines = list(AUTOPLAY_ENGINES)
         owner = requester_id(track)
+        state = player.data
+        if owner == self.bot.user.id:  # autoplayed itself: keep the source of whoever started it
+            owner = state.autoplay_owner
+        state.autoplay_owner = owner
         preferred = await self.db.get_source(owner) if owner else None
         if preferred in engines:
             engines.remove(preferred)
@@ -602,7 +713,7 @@ class MusicManager:
         async def find(query: str):
             for engine in engines[:2]:
                 try:
-                    result = await self.search(query, self.bot.user, engine)
+                    result = await self.search(query, self.bot.user, engine, player=player)
                 except Exception:
                     continue
                 for candidate in result.tracks:
@@ -635,7 +746,7 @@ class MusicManager:
             if "ScriptExtractionException" in cause:
                 member = player.guild.get_member(requester_id(track) or 0) if player.guild else None
                 for engine in EXCEPTION_FALLBACK_ENGINES:
-                    result = await self.search(f"{track.title} {track.author}", member or self.bot.user, engine)
+                    result = await self.search(f"{track.title} {track.author}", member or self.bot.user, engine, player=player)
                     if result.tracks:
                         await self.send(player, card(f"**{E.warn} YouTube restricted → using alternative source!**"))
                         player.tracks.unshift(result.tracks[0])
@@ -650,42 +761,74 @@ class MusicManager:
                 state.recovery.set_result(True)
             state.recovery = None
 
-    async def on_bot_disconnected(self, guild: discord.Guild) -> None:
-        player = self.players.pop(guild.id, None)
-        data = await self.db.get_247(guild.id)
-        if data:
-            await asyncio.sleep(2)
-            channel = guild.get_channel(data["voice_id"])
-            if isinstance(channel, (discord.VoiceChannel, discord.StageChannel)):
-                if player is not None:
-                    await self.cleanup(player)
-                await self.rejoin_247(guild, channel, data)
-                return
-            await self.db.delete_247(guild.id)
-        if player is None:
+    async def handle_stuck(self, player: Optional[MusicPlayer], track: wavelink.Playable) -> None:
+        """The audio server gave up on a track but does not move on by itself."""
+        logger.warn("MUSIC", f"Track stuck: {track.title}")
+        if player is None or player.data.closed or player.current is None:
             return
-        if player.channel:
-            await self.set_status(player.channel.id, "")
-        await asyncio.sleep(3)
-        await self.cleanup(player)
+        await self.send(player, card(f"**{E.warn} Playback got stuck.**\n**{E.info} Skipping track...**"))
+        await self.skip(player)
 
-    async def rejoin_247(self, guild: discord.Guild, channel, data: dict) -> None:
-        existing = self.player(guild)
-        if existing is not None and existing.connected:
+    async def rebuild_players(self, node: wavelink.Node) -> None:
+        """Continue playback after a node came back without its old session.
+
+        The restarted server knows nothing about our players, and wavelink does not tell it.
+        """
+        for player in list(self.players.values()):
+            if player.node is not node and player.node.identifier == node.identifier and player.guild:
+                player._node = node  # the node object was replaced meanwhile
+                node._players[player.guild.id] = player
+        for player in list(node.players.values()):
+            if not isinstance(player, MusicPlayer) or player.data.closed:
+                continue
+            try:
+                await self.rebuild_player(player)
+            except Exception as error:
+                logger.error("MUSIC", f"Could not rebuild the player in {player.guild}: {error}")
+
+    async def rebuild_player(self, player: MusicPlayer) -> None:
+        state = player.data
+        # A server that shuts down cleanly ends the track first, which clears player.current.
+        track = player.current or state.now_playing
+        paused = player.paused
+        # Same step as wavelink's Player.switch_node(): send the voice session, then the track.
+        await player._dispatch_voice_update()
+        if not player.connected:
+            logger.warn("MUSIC", f"Voice session in {player.guild} is gone, the player was closed")
             return
-        permissions = channel.permissions_for(guild.me)
-        if not (permissions.connect and permissions.speak):
-            logger.info("MUSIC", f"[247] Missing permissions in voice channel {channel.id}")
-            await self.db.delete_247(guild.id)
-            return
-        text_channel = self.bot.get_channel(data["text_id"]) or channel
-        try:
-            await self.connect(channel, text_channel)
-        except Exception as error:
-            logger.error("MUSIC", f"Failed to create player for 247 reconnection: {error}")
-            return
-        await asyncio.sleep(1)
-        await self.send_to(text_channel, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **R__ejoined__** <#{channel.id}>"), delete_after=5)
+        if track is not None:
+            position = 0 if track.is_stream else state.server_position
+            try:
+                await player.play(track, start=position, paused=paused, add_history=False)
+                logger.info("MUSIC", f"Resumed {track.title} at {position // 1000}s in {player.guild}")
+                return
+            except wavelink.LavalinkException as error:
+                logger.error("MUSIC", f"Could not resume {track.title}: {error}")
+        else:
+            await player.set_volume(player.volume)
+            await player.set_filters(player.filters)
+        if not await self.play_next(player) and not player.tracks:
+            await self.handle_empty(player)
+
+    async def continue_players(self, node: wavelink.Node) -> None:
+        """The node resumed our session: only idle players need attention."""
+        for player in list(node.players.values()):
+            if not isinstance(player, MusicPlayer) or player.data.closed:
+                continue
+            player.data.touch()
+            if player.current is None and not await self.play_next(player):
+                await self.idle_status(player)
+
+    async def on_bot_disconnected(self, guild: discord.Guild) -> None:
+        player = self.players.get(guild.id)
+        if player is not None and player.connected:
+            return  # already connected again
+        self.players.pop(guild.id, None)
+        if player is not None:
+            await self.cleanup(player)
+        if await self.db.get_247(guild.id):
+            await asyncio.sleep(2)
+            await self.restore_247(guild.id, announce=True)
 
     async def on_bot_moved(self, guild: discord.Guild) -> None:
         player = self.player(guild)
@@ -696,67 +839,116 @@ class MusicManager:
 
     async def on_listener_change(self, guild: discord.Guild, before, after) -> None:
         player = self.player(guild)
-        channel = before or after
-        if player is None or not isinstance(channel, discord.VoiceChannel) or guild.me not in channel.members:
+        # Someone switching channels leaves one and enters another: both can be the bot's.
+        if player is not None and player.channel and player.channel.id in (getattr(before, "id", None), getattr(after, "id", None)):
+            await self.check_alone(player)
+
+    async def check_alone(self, player: MusicPlayer) -> None:
+        channel, state = player.channel, player.data
+        if channel is None or state.closed or player.guild.me not in channel.members:
             return
-        humans = [member for member in channel.members if not member.bot]
-        state = player.data
-        if not humans and player.current is not None and not player.paused:
+        if any(not member.bot for member in channel.members):
+            state.cancel("alone")
+            if player.paused and state.paused_by_alone:
+                await player.pause(False)
+                state.paused_by_alone = False
+                if player.current is not None:
+                    await self.playing_status(player, player.current)
+                await self.send(player, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **R__esumed__** Welcome back"), delete_after=5)
+            return
+        if player.current is not None and not player.paused:
             await player.pause(True)
             state.paused_by_alone = True
-            state.alone_since = time.time()
-            await self.set_status(player.channel.id if player.channel else None, f"{E.pause} Song Paused")
+            await self.set_status(channel.id, f"{E.pause} Song Paused")
             await self.send(player, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **P__aused__** Waiting for listeners"), delete_after=5)
-            state.schedule("alone", self._alone_timeout(player, channel))
-        elif humans and player.paused and state.paused_by_alone:
-            state.cancel("alone")
-            await player.pause(False)
-            state.paused_by_alone = False
-            state.alone_since = None
-            if player.current is not None:
-                await self.playing_status(player, player.current)
-            await self.send(player, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **R__esumed__** Welcome back"), delete_after=5)
+        if not state.has_task("alone"):
+            state.schedule("alone", self._alone_timeout(player))
 
-    async def _alone_timeout(self, player: MusicPlayer, channel: discord.VoiceChannel) -> None:
+    async def _alone_timeout(self, player: MusicPlayer) -> None:
         await asyncio.sleep(ALONE_DISCONNECT_SECONDS)
-        guild = channel.guild
-        if player.data.closed or guild.me not in channel.members or any(not m.bot for m in channel.members):
+        channel, guild = player.channel, player.guild
+        if player.data.closed or channel is None or guild.me not in channel.members or any(not m.bot for m in channel.members):
             return
         if await self.db.get_247(guild.id):
-            await self.send(player, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **P__aused__**"), delete_after=5)
+            if player.data.paused_by_alone:
+                await self.send(player, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **P__aused__**"), delete_after=5)
             return
         await self.destroy(player)
 
     async def on_guild_remove(self, guild: discord.Guild) -> None:
+        self.pending_247.discard(guild.id)
         await self.db.delete_247(guild.id)
         player = self.players.pop(guild.id, None) or self.player(guild)
         if player is not None:
             await self.destroy(player)
 
-    async def restore_247(self) -> None:
+    async def enable_247(self, voice, text_channel) -> None:
+        player = self.player(voice.guild) or await self.connect(voice, text_channel)
+        await self.db.set_247(voice.guild.id, text_channel.id, voice.id)
+        self.spawn(self.refresh_status(player))
+
+    async def disable_247(self, guild: discord.Guild) -> None:
+        await self.db.delete_247(guild.id)
+        player = self.player(guild)
+        if player is not None:
+            self.spawn(self.refresh_status(player))
+            self.arm_idle(player)
+            await self.check_alone(player)
+
+    async def restore_247(self, guild_id: Optional[int] = None, *, announce: bool = False) -> int:
+        """Rejoin the 24/7 channel of one server, or of all of them. Returns how many were joined."""
         await self.bot.wait_until_ready()
-        rows = await self.db.all_247()
-        logger.info("MUSIC", f"Auto Reconnect found {len(rows)} queue{'s' if len(rows) != 1 else ''}")
-        for row in rows:
-            guild = self.bot.get_guild(row["guild_id"])
-            voice = self.bot.get_channel(row["voice_id"])
-            text_channel = self.bot.get_channel(row["text_id"])
-            if guild is None or voice is None or text_channel is None or guild.me is None:
-                await self.db.delete_247(row["guild_id"])
-                continue
-            existing = self.player(guild)
-            if existing is not None and existing.connected:
-                continue
-            permissions = voice.permissions_for(guild.me)
-            if not (permissions.connect and permissions.speak):
-                await self.db.delete_247(row["guild_id"])
-                continue
+        joined = 0
+        async with self._restore_lock:
+            if guild_id is None:
+                rows = await self.db.all_247()
+                logger.info("MUSIC", f"Auto Reconnect found {len(rows)} queue{'s' if len(rows) != 1 else ''}")
+            else:
+                row = await self.db.get_247(guild_id)
+                rows = [row] if row else []
+            for row in rows:
+                try:
+                    if await self._join_247(row, announce):
+                        joined += 1
+                        await asyncio.sleep(random.uniform(0.5, 0.78))
+                except Exception as error:
+                    logger.error("MUSIC", f"Auto Reconnect failed for guild {row['guild_id']}: {error}")
+        return joined
+
+    async def _join_247(self, row: dict, announce: bool) -> bool:
+        guild = self.bot.get_guild(row["guild_id"])
+        if guild is None:
             try:
-                await self.connect(voice, text_channel)
-                logger.success("MUSIC", f"Auto Reconnect: reconnected to {voice.name} in {guild.name}")
-            except Exception as error:
-                logger.error("MUSIC", f"Auto Reconnect failed for guild {guild.id}: {error}")
-            await asyncio.sleep(random.uniform(0.5, 0.78))
+                await self.bot.fetch_guild(row["guild_id"])
+            except (discord.NotFound, discord.Forbidden):  # the bot was removed while it was offline
+                await self.db.delete_247(row["guild_id"])
+            return False
+        if guild.unavailable or guild.me is None:
+            self.pending_247.add(guild.id)  # on_guild_available tries again
+            return False
+        self.pending_247.discard(guild.id)
+        existing = self.player(guild)
+        if existing is not None and existing.connected:
+            return False
+        voice = guild.get_channel(row["voice_id"])
+        if voice is None:
+            try:
+                voice = await self.bot.fetch_channel(row["voice_id"])
+            except discord.NotFound:
+                logger.info("MUSIC", f"[247] Voice channel {row['voice_id']} was deleted, 24/7 is off in {guild.name}")
+                await self.db.delete_247(guild.id)
+                return False
+        permissions = voice.permissions_for(guild.me)
+        if not (permissions.connect and permissions.speak):
+            logger.warn("MUSIC", f"[247] Missing permissions in voice channel {voice.id}, not joining")
+            return False
+        text_channel = guild.get_channel_or_thread(row["text_id"]) or voice
+        await self.connect(voice, text_channel)
+        logger.success("MUSIC", f"Auto Reconnect: reconnected to {voice.name} in {guild.name}")
+        if announce:
+            await asyncio.sleep(1)
+            await self.send_to(text_channel, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **R__ejoined__** <#{voice.id}>"), delete_after=5)
+        return True
 
     async def health_check(self) -> None:
         for guild_id, player in list(self.players.items()):
@@ -771,12 +963,9 @@ class MusicManager:
             self.players.pop(guild_id, None)
             return
         if guild.me is None or guild.me.voice is None or guild.me.voice.channel is None:
-            data = await self.db.get_247(guild_id)
             self.players.pop(guild_id, None)
             await self.cleanup(player)
-            channel = guild.get_channel(data["voice_id"]) if data else None
-            if channel is not None:
-                await self.rejoin_247(guild, channel, data)
+            await self.restore_247(guild_id, announce=True)
             return
         channel = player.channel
         if channel is None or guild.me.voice.channel.id != channel.id:
@@ -790,14 +979,19 @@ class MusicManager:
             await self.idle_status(player)
             return
         if not player.paused:
-            position = player.position
-            if state.last_position is not None and state.last_position == position and position > 0:
+            # player.position is estimated from the clock and keeps rising even when nothing
+            # plays, so compare what the server itself reported.
+            position = state.server_position
+            if state.last_position == position and position > 0 and player.node.status is wavelink.NodeStatus.CONNECTED:
                 if time.time() - (state.last_position_at or state.monitor_started) > HEALTH_INTERVAL_SECONDS * 0.8:
-                    logger.warn("MUSIC", f"[VoiceHealth] Player in guild {guild_id} seems stalled, refreshing connection")
-                    await self._refresh(player, channel)
-                    await player.pause(True)
-                    await asyncio.sleep(1)
-                    await player.pause(False)
+                    logger.warn("MUSIC", f"[VoiceHealth] Player in guild {guild_id} seems stalled")
+                    state.last_position = state.last_position_at = None
+                    if state.stalled_track == player.current.identifier:  # resuming did not help
+                        await self.skip(player)
+                    else:
+                        state.stalled_track = player.current.identifier
+                        await self.rebuild_player(player)
+                    return
             else:
                 state.last_position = position
                 state.last_position_at = time.time()

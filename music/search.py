@@ -5,6 +5,8 @@ from typing import Awaitable, Callable, Optional
 import discord
 import wavelink
 
+from utils.logger import logger
+
 from .settings import FALLBACK_ENGINES
 
 _YT_ID = re.compile(r"(?:youtube\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/)([^\"&?/\s]{11})")
@@ -35,7 +37,7 @@ def clean_query(query: str) -> str:
 def is_url(query: str) -> bool:
     return bool(_URL.match(query)) or any(hint in query for hint in _URL_HINTS)
 
-def search_plan(query: str, engine: Optional[str], default_engine: str) -> list:
+def search_plan(query: str, engine: Optional[str], default_engine: str, fallback: bool = False) -> list:
     clean = clean_query(query)
     match = _YT_ID.search(clean)
     video_id = match.group(1) if match else None
@@ -49,12 +51,15 @@ def search_plan(query: str, engine: Optional[str], default_engine: str) -> list:
         plan.append(clean)
     else:
         engines = [engine or default_engine]
-        if not engine:
-            engines += list(FALLBACK_ENGINES)
+        if fallback or not engine:
+            engines += [default_engine, *FALLBACK_ENGINES]
         plan += [f"{name}:{clean}" for name in engines if name]
     return list(dict.fromkeys(plan))
 
 def tag_requester(track: wavelink.Playable, user: discord.abc.User) -> wavelink.Playable:
+    # wavelink's search cache hands out the same objects again for a repeated query,
+    # so tag a copy: otherwise one user's search renames another user's queued track.
+    track = wavelink.Playable(track.raw_data, playlist=track.playlist)
     track.extras = {"requester_id": str(user.id), "requester_name": user.name}
     return track
 
@@ -75,11 +80,14 @@ async def resolve(
     engine: Optional[str],
     default_engine: str,
     fetcher: Fetcher = default_fetcher,
+    fallback: bool = False,
 ) -> SearchResult:
-    for candidate in search_plan(query, engine, default_engine):
+    problem: Optional[Exception] = None
+    for candidate in search_plan(query, engine, default_engine, fallback):
         try:
             loaded = await fetcher(candidate)
-        except Exception:
+        except Exception as error:
+            problem = error
             continue
         if isinstance(loaded, wavelink.Playlist):
             tracks = list(loaded.tracks)
@@ -87,4 +95,6 @@ async def resolve(
                 return SearchResult([tag_requester(t, requester) for t in tracks], loaded.name or "Unknown Playlist")
         elif loaded:
             return SearchResult([tag_requester(t, requester) for t in loaded])
+    if problem is not None:
+        logger.warn("MUSIC", f"Search failed ({type(problem).__name__}): {problem}")
     return SearchResult()

@@ -34,27 +34,26 @@ class MusicEvents(commands.Cog):
     async def on_wavelink_node_ready(self, payload: wavelink.NodeReadyEventPayload) -> None:
         logger.success(
             "MUSIC",
-            f'{self.manager.backend_label()} "{payload.node.identifier}" connected (resumed: {payload.resumed})',
+            f'{self.manager.label(payload.node)} "{payload.node.identifier}" connected (resumed: {payload.resumed})',
         )
         if payload.resumed:
-            for player in list(self.manager.players.values()):
-                if player.current is None:
-                    await self.manager.idle_status(player)
-                player.data.touch()
+            await self.manager.continue_players(payload.node)
+        else:
+            await self.manager.rebuild_players(payload.node)
         self.manager.spawn(self.manager.restore_247())
 
     @commands.Cog.listener()
     async def on_wavelink_node_disconnected(self, payload: wavelink.NodeDisconnectedEventPayload) -> None:
         logger.warn(
             "MUSIC",
-            f'{self.manager.backend_label()} "{payload.node.identifier}" disconnected; reconnecting automatically',
+            f'{self.manager.label(payload.node)} "{payload.node.identifier}" disconnected; reconnecting automatically',
         )
 
     @commands.Cog.listener()
     async def on_wavelink_node_closed(self, node: wavelink.Node, disconnected: list) -> None:
         logger.warn(
             "MUSIC",
-            f'{self.manager.backend_label()} "{node.identifier}" closed, {len(disconnected)} player(s) disconnected',
+            f'{self.manager.label(node)} "{node.identifier}" closed, {len(disconnected)} player(s) disconnected',
         )
 
     @commands.Cog.listener()
@@ -76,10 +75,16 @@ class MusicEvents(commands.Cog):
         await self.manager.handle_exception(player, payload.track, payload.exception)
 
     @commands.Cog.listener()
+    async def on_wavelink_track_stuck(self, payload: wavelink.TrackStuckEventPayload) -> None:
+        await self.manager.handle_stuck(_player(payload), payload.track)
+
+    @commands.Cog.listener()
     async def on_wavelink_player_update(self, payload: wavelink.PlayerUpdateEventPayload) -> None:
         player = _player(payload)
-        if player is not None and player.current is not None and not player.paused:
-            player.data.touch()
+        if player is not None and player.current is not None:
+            player.data.server_position = payload.position
+            if not player.paused:
+                player.data.touch()
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member: discord.Member, before: discord.VoiceState, after: discord.VoiceState) -> None:
@@ -90,6 +95,11 @@ class MusicEvents(commands.Cog):
             if before.channel is not None and after.channel is not None and before.channel.id != after.channel.id:
                 await self.manager.on_bot_moved(member.guild)
         await self.manager.on_listener_change(member.guild, before.channel, after.channel)
+
+    @commands.Cog.listener()
+    async def on_guild_available(self, guild: discord.Guild) -> None:
+        if guild.id in self.manager.pending_247:
+            self.manager.spawn(self.manager.restore_247(guild.id))
 
     @commands.Cog.listener()
     async def on_guild_remove(self, guild: discord.Guild) -> None:
