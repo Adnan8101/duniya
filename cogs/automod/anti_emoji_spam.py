@@ -23,7 +23,7 @@ class AntiEmojiSpam(AutomodBase):
             r"[\U0001F900-\U0001F9FF]|"
             r"[\U0001FA00-\U0001FAFF]|"
             r"[\U00002700-\U000027BF]|"
-            r"[\U0001F1E6-\U0001F1FF]|"
+            r"[\U0001F1E6-\U0001F1FF]{2}|"
             r"[\U0001F004-\U0001F0CF]|"
             r"[\U00002B05-\U00002B07]|"
             r"[\U00002934-\U00002935]|"

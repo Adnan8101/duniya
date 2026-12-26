@@ -19,23 +19,25 @@ from utils .config import OWNER_IDS
 from core import Cog ,Bot ,Context
 import sqlite3
 import os
-import requests
+import aiohttp
 from io import BytesIO
 from utils .config import OWNER_IDS
 from discord .errors import Forbidden
 from discord import Embed
 from discord .ui import Button ,View
 from db.adminlock_db import adminlock_db
+from cogs.moderation.message import bot_purge_args
 
-BADGE_URLS ={
-"owner":emoji_url(E.DIAMOND),
-"staff":emoji_url(E.HAMMER),
-"partner":emoji_url(E.CLAIM),
-"sponsor":emoji_url(E.BOOST),
-"friend":emoji_url(E.LIKES),
-"early":emoji_url(E.STAR),
-"vip":emoji_url(E.WINNER),
-"bug":emoji_url(E.CODE)
+# Names in utils/emojis.py, looked up when used: the ids are only known after the bot is ready.
+BADGE_EMOJIS ={
+"owner":"DIAMOND",
+"staff":"HAMMER",
+"partner":"CLAIM",
+"sponsor":"BOOST",
+"friend":"LIKES",
+"early":"STAR",
+"vip":"WINNER",
+"bug":"CODE"
 }
 
 BADGE_NAMES ={
@@ -293,23 +295,21 @@ class Owner (commands .Cog ):
     @commands .is_owner ()
     async def _sync (self ,ctx ):
         await ctx .reply (view=V2.simple("Syncing..."),mention_author =False )
-        with open ('events.json','r')as f :
-            data =json .load (f )
-        for guild in self .client .guilds :
-            if str (guild .id )not in data ['guild']:
-                data ['guilds'][str (guild .id )]='on'
-                with open ('events.json','w')as f :
-                    json .dump (data ,f ,indent =4 )
-            else :
-                pass
-        with open ('config.json','r')as f :
-            data =json .load (f )
-        for op in data ["guilds"]:
-            g =self .client .get_guild (int (op ))
-            if not g :
-                data ["guilds"].pop (str (op ))
-                with open ('config.json','w')as f :
-                    json .dump (data ,f ,indent =4 )
+        guild_ids ={str (guild .id )for guild in self .client .guilds }
+        synced =[]
+        if os .path .exists ('events.json'):
+            data =read_json ('events.json')
+            for guild_id in guild_ids :
+                data .setdefault ('guilds',{}).setdefault (guild_id ,'on')
+            write_json ('events.json',data )
+            synced .append ('events.json')
+        if os .path .exists ('config.json'):
+            data =read_json ('config.json')
+            data ['guilds']={op :value for op ,value in data .get ('guilds',{}).items ()if op in guild_ids }
+            write_json ('config.json',data )
+            synced .append ('config.json')
+        result =f"Synced {', '.join(synced)}."if synced else "Nothing to sync: all settings are already in the databases."
+        await ctx .send (view=V2.simple(result))
 
     @commands .command (name ="serveralert",aliases =["salert"])
     @commands .is_owner ()
@@ -466,8 +466,9 @@ class Owner (commands .Cog ):
                 )
                 await ctx.reply(mention_author=False, delete_after=5, view=V2.embed_to_v2(embed))
                 await ctx .message .delete ()
-            except discord .HTTPException :
+            except discord .HTTPException as e :
                 embed =discord .Embed (
+                description =f"{E.WARN} Could not ban **{member.name}**: {e}",
                 color =0x000000
                 )
                 await ctx.reply(mention_author=False, delete_after=5, view=V2.embed_to_v2(embed))
@@ -479,29 +480,32 @@ class Owner (commands .Cog ):
     @commands .command (name ="ownerunban",aliases =["forceunban"])
     @commands .is_owner ()
     async def _ownerunban (self ,ctx :Context ,user_id :int ,*,reason :str ="No reason provided"):
+        # Banned users share no server with the bot, so they are usually not in its cache.
         user =self .client .get_user (user_id )
-        if user :
-            try :
-                await ctx .guild .unban (user ,reason =reason )
-                embed =discord .Embed (
-                title ="Successfully Unbanned",
-                description =f"{E.VERIFIED}| **{user.name}** has been successfully unbanned from {ctx.guild.name} by the Bot Owner.",
-                color =0x000000
-                )
-                await ctx.reply(mention_author=False, view=V2.embed_to_v2(embed))
-            except discord .Forbidden :
-                embed =discord .Embed (
-                description =f"{E.WARN} I do not have permission to unban **{user.name}** in this guild.",
-                color =0x000000
-                )
-                await ctx.reply(mention_author=False, view=V2.embed_to_v2(embed))
-            except discord .HTTPException :
-                embed =discord .Embed (
-                color =0x000000
-                )
-                await ctx.reply(mention_author=False, view=V2.embed_to_v2(embed))
-        else :
-            await ctx .reply (view=V2.simple("User not found."),mention_author =False )
+        name =user .name if user else str (user_id )
+        try :
+            await ctx .guild .unban (discord .Object (id =user_id ),reason =reason )
+            embed =discord .Embed (
+            title ="Successfully Unbanned",
+            description =f"{E.VERIFIED}| **{name}** has been successfully unbanned from {ctx.guild.name} by the Bot Owner.",
+            color =0x000000
+            )
+        except discord .NotFound :
+            embed =discord .Embed (
+            description =f"{E.WARN} **{name}** is not banned in this guild.",
+            color =0x000000
+            )
+        except discord .Forbidden :
+            embed =discord .Embed (
+            description =f"{E.WARN} I do not have permission to unban **{name}** in this guild.",
+            color =0x000000
+            )
+        except discord .HTTPException as e :
+            embed =discord .Embed (
+            description =f"{E.WARN} Could not unban **{name}**: {e}",
+            color =0x000000
+            )
+        await ctx.reply(mention_author=False, view=V2.embed_to_v2(embed))
 
     @commands .command (name ="globalunban")
     @commands .is_owner ()
@@ -510,15 +514,13 @@ class Owner (commands .Cog ):
         error_guilds =[]
 
         for guild in self .client .guilds :
-            bans =[entry async for entry in guild .bans ()]
-            if any (ban_entry .user .id ==user .id for ban_entry in bans ):
-                try :
-                    await guild .unban (user ,reason ="Global Unban")
-                    success_guilds .append (guild .name )
-                except discord .HTTPException :
-                    error_guilds .append (guild .name )
-                except discord .Forbidden :
-                    error_guilds .append (guild .name )
+            try :
+                await guild .unban (user ,reason ="Global Unban")
+                success_guilds .append (guild .name )
+            except discord .NotFound :
+                pass  # not banned there
+            except discord .HTTPException :
+                error_guilds .append (guild .name )
 
         user_mention =f"{user.mention} (**{user.name}**)"
 
@@ -684,9 +686,9 @@ class Owner (commands .Cog ):
     async def add (self ,ctx ,member :discord .Member ,badge :str ):
         badge =badge .lower ()
         user_id =member .id
-        if badge in BADGE_URLS or badge =='bug'or badge =='all':
+        if badge in BADGE_EMOJIS or badge =='bug'or badge =='all':
             if badge =='all':
-                for b in BADGE_URLS .keys ():
+                for b in BADGE_EMOJIS .keys ():
                     add_badge (user_id ,b )
                 add_badge (user_id ,'bug')
                 embed =discord .Embed (description =f"All badges added to {member.mention}.",color =0x000000 )
@@ -710,9 +712,9 @@ class Owner (commands .Cog ):
     async def remove (self ,ctx ,member :discord .Member ,badge :str ):
         badge =badge .lower ()
         user_id =member .id
-        if badge in BADGE_URLS or badge =='bug'or badge =='all':
+        if badge in BADGE_EMOJIS or badge =='bug'or badge =='all':
             if badge =='all':
-                for b in BADGE_URLS .keys ():
+                for b in BADGE_EMOJIS .keys ():
                     remove_badge (user_id ,b )
                 remove_badge (user_id ,'bug')
                 embed =discord .Embed (description =f"All badges removed from {member.mention}.",color =0x000000 )
@@ -735,6 +737,7 @@ class Owner (commands .Cog ):
     @commands .is_owner ()
     @commands .bot_has_permissions (manage_messages =True )
     async def _purgebot (self ,ctx ,prefix =None ,search =100 ):
+        prefix ,search =bot_purge_args (prefix ,search )
 
         await ctx .message .delete ()
 
@@ -767,31 +770,16 @@ class Owner (commands .Cog ):
 
         try :
 
-            self .client .status_rotation .cancel ()
-
-            if hasattr (self .client ,'db')and self .client .db :
-                await self .client .db .close ()
-
-            import gc
-            for obj in gc .get_objects ():
-                if hasattr (obj ,'close')and 'aiosqlite'in str (type (obj )):
-                    try :
-                        await obj .close ()
-                    except :
-                        pass
-
-            cogs_to_remove =list (self .client .cogs .keys ())
-            for cog_name in cogs_to_remove :
-                try :
-                    await self .client .remove_cog (cog_name )
-                except Exception as e :
-                    print (f"Failed to remove cog {cog_name}: {e}")
-
-            await self .client .close ()
+            if self .client .status_rotation_task :
+                self .client .status_rotation_task .cancel ()
+            await asyncio .wait_for (self .client .close (),timeout =15 )  # also unloads every cog
 
         except Exception as e :
             print (f"Error during reboot: {e}")
-        finally :
+        try :
+            restart_program ()
+        except OSError as e :
+            print (f"Could not start again, leaving it to the process manager: {e}")
             os ._exit (0 )
 
     @commands .command (name ="adminlock")
@@ -837,6 +825,7 @@ class Badges (commands .Cog ):
 
         member =member or ctx .author
         user_id =member .id
+        joined_at =getattr (member ,'joined_at',None )  # a plain user in DMs has none
 
         c .execute ("SELECT * FROM badges WHERE user_id = ?",(user_id ,))
         badges =c .fetchone ()
@@ -844,7 +833,7 @@ class Badges (commands .Cog ):
         if badges :
             badges =dict (zip ([column [0 ]for column in c .description ],badges ))
         else :
-            badges ={k :0 for k in BADGE_URLS .keys ()}
+            badges ={k :0 for k in BADGE_EMOJIS .keys ()}
 
         badge_size =120
         padding =80
@@ -866,22 +855,34 @@ class Badges (commands .Cog ):
             x_positions =[padding +i *((image_width -2 *padding )//(num_columns -1 ))for i in range (num_columns )]
 
             badge_positions =[]
-            for badge in BADGE_URLS .keys ():
+            for badge in BADGE_EMOJIS .keys ():
                 if badges [badge ]:
                     badge_positions .append (badge )
 
             for i ,badge in enumerate (badge_positions ):
                 y =upper_y if i <num_columns else lower_y
                 x =x_positions [i %num_columns ]
-                response =requests .get (BADGE_URLS [badge ])
-                badge_img =Image .open (BytesIO (response .content )).resize ((badge_size ,badge_size ))
-                img .paste (badge_img ,(x -badge_size //2 ,y ),badge_img )
+                if badge in badge_images :
+                    badge_img =badge_images [badge ]
+                    img .paste (badge_img ,(x -badge_size //2 ,y ),badge_img )
                 text_width ,text_height =calculate_text_dimensions (BADGE_NAMES [badge ],font )
                 draw .text ((x -text_width //2 ,y +badge_size +5 ),BADGE_NAMES [badge ],fill =(255 ,0 ,0 ),font =font )
 
         has_badges =any (value ==1 for value in badges .values ())
 
+        badge_images ={}
         if has_badges :
+            async with aiohttp .ClientSession (timeout =aiohttp .ClientTimeout (total =10 ))as session :
+                for badge ,emoji_name in BADGE_EMOJIS .items ():
+                    if not badges [badge ]:
+                        continue
+                    try :
+                        async with session .get (emoji_url (getattr (E ,emoji_name )))as response :
+                            response .raise_for_status ()
+                            data =await response .read ()
+                        badge_images [badge ]=Image .open (BytesIO (data )).convert ('RGBA').resize ((badge_size ,badge_size ))
+                    except (aiohttp .ClientError ,asyncio .TimeoutError ,OSError ,ValueError )as e :
+                        print (f"Badge image {badge} could not be loaded: {e}")
 
             img =Image .new ('RGBA',(image_width ,image_height ),(255 ,255 ,255 ,0 ))
             draw =ImageDraw .Draw (img )
@@ -904,7 +905,7 @@ class Badges (commands .Cog ):
             else :
                 embed .set_thumbnail (url =member .default_avatar .url )
             embed .add_field (name ="__**Account Created At**__",value =f"<t:{int(member.created_at.timestamp())}:F>",inline =True )
-            embed .add_field (name ="__**Joined This Guild At**__",value =f"<t:{int(member.joined_at.timestamp())}:F>",inline =True )
+            embed .add_field (name ="__**Joined This Guild At**__",value =f"<t:{int(joined_at.timestamp())}:F>"if joined_at else "Not in a server",inline =True )
 
             user_flags =member .public_flags
             user_badges =[]
@@ -965,7 +966,7 @@ class Badges (commands .Cog ):
             else :
                 embed .set_thumbnail (url =member .default_avatar .url )
             embed .add_field (name ="__**Account Created At**__",value =f"<t:{int(member.created_at.timestamp())}:F>",inline =True )
-            embed .add_field (name ="__**Joined This Guild At**__",value =f"<t:{int(member.joined_at.timestamp())}:F>",inline =True )
+            embed .add_field (name ="__**Joined This Guild At**__",value =f"<t:{int(joined_at.timestamp())}:F>"if joined_at else "Not in a server",inline =True )
 
             user_flags =member .public_flags
             user_badges =[]

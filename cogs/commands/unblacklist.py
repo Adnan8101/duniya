@@ -5,6 +5,7 @@ from discord .ext import commands
 import aiosqlite
 from utils.emojis import E
 from core.v2 import V2
+from cogs.antinuke._base import invalidate_settings
 
 class Unblacklist (commands .Cog ):
 
@@ -38,6 +39,8 @@ class Unblacklist (commands .Cog ):
             changes =db .total_changes
 
             await db .commit ()
+
+        invalidate_settings (guild_id )
 
         if changes :
 

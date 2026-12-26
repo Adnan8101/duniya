@@ -4,6 +4,8 @@ import aiosqlite
 from utils.Tools import *
 from utils.emojis import E
 from core.v2 import V2
+from cogs.antinuke._base import invalidate_settings
+from cogs.antinuke.database_migration import ensure_schema
 
 class Unwhitelist(commands.Cog):
     def __init__(self, bot):
@@ -11,6 +13,7 @@ class Unwhitelist(commands.Cog):
         self.bot.loop.create_task(self.initialize_db())
 
     async def initialize_db(self):
+        await ensure_schema()
         self.db = await aiosqlite.connect("db/anti.db")
 
     @commands.hybrid_command(name="unwhitelist", aliases=["unwl"], help="Unwhitelist a user from antinuke")
@@ -18,9 +21,9 @@ class Unwhitelist(commands.Cog):
     @blacklist_check()
     @ignore_check()
     @commands.cooldown(1, 10, commands.BucketType.user)
-    @commands.max_concurrency(1, per=commands.BucketType.default, wait=False)
+    @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
     @commands.guild_only()
-    async def unwhitelist(self, ctx, member: discord.Member = None):
+    async def unwhitelist(self, ctx, member: discord.User = None):
         if ctx.guild.member_count < 2:
             embed = discord.Embed(
                 color=0x08FF00,
@@ -89,6 +92,7 @@ class Unwhitelist(commands.Cog):
             (ctx.guild.id, member.id),
         )
         await self.db.commit()
+        invalidate_settings(ctx.guild.id)
 
         embed = discord.Embed(
             title=f"{E.VERIFIED} Success",

@@ -3,22 +3,29 @@ from discord import *
 import discord
 import aiosqlite
 from typing import Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from discord.ui import View, Button, Select
 from discord import ui
 from utils.config import OWNER_IDS, SUPPORT_LINK, log_channel as get_log_channel
 from utils import Paginator, DescriptionEmbedPaginator
 from utils.emojis import E
+from utils.Tools import invalidate_np_users
 from core.v2 import V2
 
 def load_owner_ids():
     return OWNER_IDS
 
-async def is_staff(user, staff_ids):
-    return user.id in staff_ids
-
 async def is_owner_or_staff(ctx):
-    return await is_staff(ctx.author, ctx.cog.staff) or ctx.author.id in OWNER_IDS
+    if ctx.author.id in OWNER_IDS:
+        return True
+    # Read every time: staff_add and staff_remove are in another cog and must count at once.
+    async with aiosqlite.connect('db/np.db') as db:
+        async with db.execute("SELECT 1 FROM staff WHERE id = ?", (ctx.author.id,)) as cursor:
+            return await cursor.fetchone() is not None
+
+def unix_time(moment: datetime) -> int:
+    """Expiry times are stored as UTC without a timezone."""
+    return int(moment.replace(tzinfo=timezone.utc).timestamp())
 
 class TimeSelect(Select):
     def __init__(self, user, db_path, author):
@@ -65,11 +72,12 @@ class TimeSelect(Select):
             expiry_str = None
 
         async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("INSERT INTO np (id, expiry_time) VALUES (?, ?)", (self.user.id, expiry_str))
+            await db.execute("INSERT OR REPLACE INTO np (id, expiry_time, source) VALUES (?, ?, 'manual')", (self.user.id, expiry_str))
             await db.commit()
+        invalidate_np_users()
 
         expiry_text = "**Lifetime**" if selected_duration == "lifetime" else f"{expiry_time.strftime('%Y-%m-%d %H:%M:%S')} UTC"
-        expiry_timestamp = "None (Permanent)" if selected_duration == "lifetime" else f"<t:{int(expiry_time.timestamp())}:f>"
+        expiry_timestamp = "None (Permanent)" if selected_duration == "lifetime" else f"<t:{unix_time(expiry_time)}:f>"
 
 
         log_channel = get_log_channel(interaction.client)
@@ -98,9 +106,7 @@ class TimeSelectView(View):
 class NoPrefix(commands.Cog):
     def __init__(self, client):
         self.client = client
-        self.staff = set()
         self.db_path = 'db/np.db'
-        self.client.loop.create_task(self.load_staff())
         self.client.loop.create_task(self.setup_database())
         self.expiry_check.start()
 
@@ -127,6 +133,10 @@ class NoPrefix(commands.Cog):
                     ALTER TABLE np ADD COLUMN expiry_time TEXT NULL;
                 ''')
 
+            if "source" not in columns:
+                # 'manual' or 'boost'. Empty for grants from before this column existed.
+                await db.execute("ALTER TABLE np ADD COLUMN source TEXT")
+
             await db.execute('''
                 UPDATE np
                 SET expiry_time = NULL
@@ -140,12 +150,6 @@ class NoPrefix(commands.Cog):
 
             await db.commit()
 
-    async def load_staff(self):
-        await self.client.wait_until_ready()
-        async with aiosqlite.connect(self.db_path) as db:
-            async with db.execute('SELECT id FROM staff') as cursor:
-                self.staff = {row[0] for row in await cursor.fetchall()}
-
     @tasks.loop(minutes=10)
     async def expiry_check(self):
         async with aiosqlite.connect(self.db_path) as db:
@@ -156,6 +160,7 @@ class NoPrefix(commands.Cog):
             if expired_users:
                 async with db.execute("DELETE FROM np WHERE id IN ({})".format(",".join("?" * len(expired_users))), expired_users):
                     await db.commit()
+                invalidate_np_users()
 
                 for user_id in expired_users:
                     user = self.client.get_user(user_id)
@@ -174,7 +179,10 @@ class NoPrefix(commands.Cog):
                             )
                             embed_log.set_thumbnail(url=user.display_avatar.url if user.avatar else user.default_avatar.url)
                             embed_log.set_footer(text="No Prefix Removal Log")
-                            await log_channel.send(view=V2.embed_to_v2(embed_log))
+                            try:
+                                await log_channel.send(view=V2.embed_to_v2(embed_log))
+                            except discord.HTTPException:
+                                pass  # an error here would stop this loop for good
 
                         embed = discord.Embed(
                             description=f"{E.WARN} Your No Prefix status has **Expired**. You will now require the prefix to use commands.",
@@ -188,7 +196,7 @@ class NoPrefix(commands.Cog):
                             view.add_item(Button(label='Support', style=discord.ButtonStyle.link, url=SUPPORT_LINK))
 
                         try:
-                            await user.send(f'{user.mention}', view=V2.from_view(embed, view))
+                            await user.send(view=V2.with_content(V2.from_view(embed, view), user.mention))
                         except discord.Forbidden:
                             pass
                         except discord.HTTPException:
@@ -222,19 +230,21 @@ class NoPrefix(commands.Cog):
                     await ctx.reply(view=empty_view, mention_author=False)
                     return
 
-                user_list = "\n".join([
-                    f"`#{no+1}`  [Profile URL](https://discord.com/users/{mem}) (ID: {mem})"
-                    for no, mem in enumerate(ids, start=0)
-                ])
-
-                list_container = ui.Container(
-                    ui.TextDisplay(f"-# {E.BOT} No Prefix Users [{len(ids)}]"),
-                    ui.TextDisplay(user_list),
-                    accent_color=None
-                )
-                list_view = ui.LayoutView()
-                list_view.add_item(list_container)
-                await ctx.reply(view=list_view)
+        entries = [
+            f"`#{no}`  [Profile URL](https://discord.com/users/{mem}) (ID: {mem})"
+            for no, mem in enumerate(ids, start=1)
+        ]
+        paginator = Paginator(
+            source=DescriptionEmbedPaginator(
+                entries=entries,
+                description="",
+                title=f"{E.BOT} No Prefix Users [{len(ids)}]",
+                color=0x000000,
+                per_page=20,
+            ),
+            ctx=ctx,
+        )
+        await paginator.paginate()
 
     @_np.command(name="add", help="Add user to no-prefix with time options")
     @commands.check(is_owner_or_staff)
@@ -296,22 +306,13 @@ class NoPrefix(commands.Cog):
                 expiry_str = None
 
             async with aiosqlite.connect(self.db_path) as db:
-                await db.execute("INSERT INTO np (id, expiry_time) VALUES (?, ?)", (user.id, expiry_str))
+                await db.execute("INSERT OR REPLACE INTO np (id, expiry_time, source) VALUES (?, ?, 'manual')", (user.id, expiry_str))
                 await db.commit()
+            invalidate_np_users()
 
             expiry_text = "**Lifetime**" if selected_duration == "lifetime" else f"{expiry_time.strftime('%Y-%m-%d %H:%M:%S')} UTC"
-            expiry_timestamp = "None (Permanent)" if selected_duration == "lifetime" else f"<t:{int(expiry_time.timestamp())}:f>"
+            expiry_timestamp = "None (Permanent)" if selected_duration == "lifetime" else f"<t:{unix_time(expiry_time)}:f>"
 
-
-            log_channel = get_log_channel(interaction.client)
-            if log_channel:
-                embed = discord.Embed(
-                    title="User Added to No Prefix",
-                    description=f"**User**: [{user}](https://discord.com/users/{user.id})\n**{E.TAG} User Mention**: {user.mention}\n**{E.BULLET} ID**: {user.id}\n\n** Added By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n**{E.BULLET} Expiry Time**: {expiry_text}\n**{E.BULLET} Timestamp**: {expiry_timestamp}\n\n**{E.BULLET} Tier**: **{interaction.data['values'][0].upper()}**",
-                    color=0x000000
-                )
-                embed.set_thumbnail(url=user.avatar.url if user.avatar else user.default_avatar.url)
-                await log_channel.send(view=V2.embed_to_v2(embed))
 
             success_container = ui.Container(
                 ui.TextDisplay(f"-# {E.BOT} Added No Prefix"),
@@ -322,6 +323,16 @@ class NoPrefix(commands.Cog):
             success_view.add_item(success_container)
 
             await interaction.response.edit_message(view=success_view)
+
+            log_channel = get_log_channel(interaction.client)
+            if log_channel:
+                embed = discord.Embed(
+                    title="User Added to No Prefix",
+                    description=f"**User**: [{user}](https://discord.com/users/{user.id})\n**{E.TAG} User Mention**: {user.mention}\n**{E.BULLET} ID**: {user.id}\n\n** Added By**: [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})\n**{E.BULLET} Expiry Time**: {expiry_text}\n**{E.BULLET} Timestamp**: {expiry_timestamp}\n\n**{E.BULLET} Tier**: **{interaction.data['values'][0].upper()}**",
+                    color=0x000000
+                )
+                embed.set_thumbnail(url=user.avatar.url if user.avatar else user.default_avatar.url)
+                await log_channel.send(view=V2.embed_to_v2(embed))
 
         select_menu.children[0].callback = select_callback
         container.add_item(select_menu)
@@ -345,7 +356,7 @@ class NoPrefix(commands.Cog):
 
             await db.execute("DELETE FROM np WHERE id = ?", (user.id,))
             await db.commit()
-
+        invalidate_np_users()
 
         success_container = ui.Container(
             ui.TextDisplay(f"-# {E.BOT} Removed No Prefix"),
@@ -396,7 +407,7 @@ class NoPrefix(commands.Cog):
 
             if expires and expires != "Null":
                 expire_time = datetime.fromisoformat(expires)
-                expire_timestamp = f"<t:{int(expire_time.timestamp())}:F>"
+                expire_timestamp = f"<t:{unix_time(expire_time)}:F>"
             else:
                 expire_time = "Lifetime"
                 expire_timestamp = "Lifetime"
@@ -494,8 +505,7 @@ class NoPrefix(commands.Cog):
             async with db.execute("SELECT 1 FROM autonp WHERE guild_id = ?", (user.guild.id,)) as cursor:
                 if not await cursor.fetchone():
                     return
-        if await self.is_user_in_np(user.id):
-            await self.remove_np(user)
+        if await self.remove_np(user):
             log_channel = get_log_channel(self.client)
             if log_channel:
                 embed = discord.Embed(
@@ -512,8 +522,9 @@ class NoPrefix(commands.Cog):
     async def add_np(self, user, duration):
         expiry_time = datetime.utcnow() + duration
         async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("INSERT INTO np (id, expiry_time) VALUES (?, ?)", (user.id, expiry_time.isoformat()))
+            await db.execute("INSERT OR IGNORE INTO np (id, expiry_time, source) VALUES (?, ?, 'boost')", (user.id, expiry_time.isoformat()))
             await db.commit()
+        invalidate_np_users()
 
         embed = discord.Embed(
             title="Congratulations you got 2 months No Prefix!",
@@ -530,16 +541,15 @@ class NoPrefix(commands.Cog):
 
     async def remove_np(self, user):
         async with aiosqlite.connect(self.db_path) as db:
-            async with db.execute("SELECT 1 FROM np WHERE id = ?", (user.id,)) as cursor:
-                row = await cursor.fetchone()
-                if row is None:
-                    return
-
-            await db.execute("DELETE FROM np WHERE id = ?", (user.id,))
+            # Only what the boost gave: a grant from an owner or staff member stays.
+            cursor = await db.execute("DELETE FROM np WHERE id = ? AND source = 'boost'", (user.id,))
             await db.commit()
+        if not cursor.rowcount:
+            return False
+        invalidate_np_users()
 
         embed = discord.Embed(title=f"{E.WARN} Global No Prefix Expired",
-                              description=f"Hey {user.mention}, your global no prefix has expired!\n\n__**Reason:**__ Unboosting our partnered Server.\nIf you think this is a mistake then please reach out [Support Server](https://discord.strelix.xyz).",
+                              description=f"Hey {user.mention}, your global no prefix has expired!\n\n__**Reason:**__ Unboosting our partnered Server." + (f"\nIf you think this is a mistake then please reach out [Support Server]({SUPPORT_LINK})." if SUPPORT_LINK else ""),
                               color=0x000000)
 
         try:
@@ -548,4 +558,4 @@ class NoPrefix(commands.Cog):
             pass
         except discord.HTTPException:
             pass
-
+        return True

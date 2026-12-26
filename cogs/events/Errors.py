@@ -1,19 +1,18 @@
 import discord
 import logging
-import asyncio
 import traceback
 import os
 import aiohttp
 from datetime import datetime, timezone, timedelta
+from discord import app_commands
 from discord .ext import commands
-from utils .Tools import get_ignore_data
 from core import Bot ,Cog ,Context
 from utils.logger import logger as custom_logger
 from utils.modrole import ModroleLimitReached ,ModroleAccessDenied ,format_duration
 from core.v2 import V2
 from utils.emojis import E, emoji_url
-
-_error_handled =set ()
+from utils.config import OWNER_IDS
+from db.adminlock_db import adminlock_db
 
 logger =logging .getLogger (__name__ )
 if not logger .handlers :
@@ -29,32 +28,8 @@ if not logger .handlers :
 discord_logger =logging .getLogger ('discord')
 class CheckFailureFilter (logging .Filter ):
     def filter (self ,record ):
-        message =record .getMessage ().lower ()
-
-        if any (embed_phrase in message for embed_phrase in [
-        'embed',
-        'discord.embed',
-        'embeds',
-        'embed_',
-        'set_embed'
-        ]):
-            return True
-
-        if any (phrase in message for phrase in [
-        'check functions for command',
-        'failed',
-        'command raised an exception'
-        ]):
-            return False
-
-        if 'error'in message and not any (embed_phrase in message for embed_phrase in [
-        'embed',
-        'discord.embed',
-        'embeds'
-        ]):
-            return False
-
-        return True
+        # A failed check is an expected answer to the user. Everything else must stay visible.
+        return 'check functions for command'not in record .getMessage ().lower ()
 
 discord_logger .addFilter (CheckFailureFilter ())
 for handler in discord_logger .handlers :
@@ -65,12 +40,15 @@ commands_logger .addFilter (CheckFailureFilter ())
 for handler in commands_logger .handlers :
     handler .addFilter (CheckFailureFilter ())
 
+# Answers to what the user typed or may not do. Not worth a log entry.
+EXPECTED_ERRORS =(
+commands .CheckFailure ,app_commands .CheckFailure ,commands .UserInputError ,app_commands .TransformerError ,
+commands .CommandOnCooldown ,commands .MaxConcurrencyReached ,commands .DisabledCommand ,
+)
+
 class Errors (Cog ):
     def __init__ (self ,client :Bot ):
         self .client =client
-        self ._error_cache =set ()
-        self ._processing_errors =set ()
-        self ._sent_errors =set ()
 
     @staticmethod
     def _utc_to_ist(dt):
@@ -122,40 +100,38 @@ class Errors (Cog ):
     async def cog_load (self ):
         custom_logger .info ("INIT", "Error handling cog loaded successfully")
 
-        self .client .loop .create_task (self ._cleanup_task ())
+    async def _is_silent (self ,ctx ):
+        """True when the bot must not answer a failed check: blacklisted, ignored or already answered."""
+        if ctx .author .id not in OWNER_IDS and await adminlock_db .is_locked ():
+            return True  # the maintenance check has already answered
+        for check in ctx .command .checks :
+            if self ._check_name (check )in ('blacklist_check','ignore_check')and not await check (ctx ):
+                return True
+        return False
 
-    async def _cleanup_task (self ):
-        while True :
-            try :
-                await asyncio .sleep (300 )
-
-                if len (self ._sent_errors )>50 :
-                    self ._sent_errors .clear ()
-                if len (self ._processing_errors )>50 :
-                    self ._processing_errors .clear ()
-            except Exception as e :
-                pass
+    @staticmethod
+    def _check_name (check ):
+        return getattr (check ,'__qualname__','').split ('.')[0 ]
 
     @commands .Cog .listener ()
     async def on_command_error (self ,ctx :Context ,error ):
         if ctx .command is None :
             return
 
-        command_key =(ctx .message .id ,ctx .command .name )
-        error_key =(ctx .message .id ,ctx .command .name ,type (error ).__name__ )
-
-        if command_key in self ._sent_errors or error_key in self ._processing_errors :
+        if getattr (ctx ,'_error_answered',False ):
             return
-
-        _error_handled .add (command_key )
-
-        self ._processing_errors .add (error_key )
-        self ._sent_errors .add (command_key )
+        ctx ._error_answered =True
 
         try :
 
-            if isinstance (error ,commands .CommandInvokeError ):
+            # A slash command wraps the real error twice: HybridCommandError, then CommandInvokeError.
+            if isinstance (error ,commands .HybridCommandError ):
                 error =error .original
+            if isinstance (error ,(commands .CommandInvokeError ,app_commands .CommandInvokeError )):
+                error =error .original
+
+            if isinstance (error ,(commands .CheckFailure ,app_commands .CheckFailure ))and await self ._is_silent (ctx ):
+                return
 
             if isinstance (error ,ModroleAccessDenied ):
                 await ctx .reply (view =V2 .simple (f"{E.ERROR} {error}",title ="Access Denied"),
@@ -170,20 +146,10 @@ class Errors (Cog ):
                 ))
                 return
 
-            if isinstance (error ,commands .CheckFailure ):
-                from utils.config import OWNER_IDS
-                embed = discord.Embed(color=0x000000)
-                embed.set_author(name="Access Denied", icon_url=self.client.user.avatar.url if self.client.user else None)
-                if ctx.author.id not in OWNER_IDS:
-                    embed.description = f"{ctx.author.mention} You are **not registered** as a bot owner.\n\nAdd your Discord ID to `OWNER_IDS` in the `.env` file and **restart** the bot."
-                else:
-                    embed.description = f"{ctx.author.mention} You don't have permission to use this command."
-                await ctx.reply(view=V2.embed_to_v2(embed))
-                return
-
-            logger .error (f"Error in command {ctx.command} invoked by {ctx.author} ({ctx.author.id}): {error}",exc_info =True )
-
-            await self._log_error_to_webhook(ctx, error)
+            if not isinstance (error ,EXPECTED_ERRORS ):
+                logger .error (f"Error in command {ctx.command} invoked by {ctx.author} ({ctx.author.id}): {error}",
+                exc_info =(type (error ),error ,error .__traceback__ ))
+                await self._log_error_to_webhook(ctx, error)
 
             if isinstance (error ,commands .MissingRequiredArgument ):
                 await ctx .send_help (ctx .command )
@@ -230,7 +196,7 @@ class Errors (Cog ):
                 color =0x000000 ,
                 description =f"{ctx.author.mention} This command is already in progress. Please let it finish and try again afterward."
                 )
-                embed .set_author (name ="Command in Progress",icon_url =self .client .user .avatar .url )
+                embed .set_author (name ="Command in Progress",icon_url =self .client .user .display_avatar .url )
                 embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
@@ -247,7 +213,7 @@ class Errors (Cog ):
                 color =0x000000 ,
                 description =f"You lack the **{fmt}** permission(s) to run the **{ctx.command.name}** command!"
                 )
-                embed .set_author (name ="Missing Permissions",icon_url =self .client .user .avatar .url )
+                embed .set_author (name ="Missing Permissions",icon_url =self .client .user .display_avatar .url )
                 embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
@@ -257,7 +223,7 @@ class Errors (Cog ):
                 ctx .command .reset_cooldown (ctx )
                 return
 
-            if isinstance (error ,commands .BadArgument ):
+            if isinstance (error ,(commands .UserInputError ,app_commands .TransformerError )):
                 await ctx .send_help (ctx .command )
                 ctx .command .reset_cooldown (ctx )
                 return
@@ -269,7 +235,7 @@ class Errors (Cog ):
                 color =0x000000 ,
                 description =f"I need the **{fmt}** permission(s) to run the **{ctx.command.qualified_name}** command!"
                 )
-                embed .set_author (name ="Bot Missing Permissions",icon_url =self .client .user .avatar .url )
+                embed .set_author (name ="Bot Missing Permissions",icon_url =self .client .user .display_avatar .url )
                 embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
@@ -278,12 +244,29 @@ class Errors (Cog ):
                 await ctx.reply(delete_after=10, view=V2.embed_to_v2(embed))
                 return
 
+            if isinstance (error ,(commands .CheckFailure ,app_commands .CheckFailure )):
+                checks ={self ._check_name (check )for check in ctx .command .checks }
+                if 'top_check'in checks :
+                    return  # has already answered
+                if isinstance (error ,commands .NotOwner )or checks &{'is_owner_or_staff','<lambda>'}:
+                    message = f"{ctx.author.mention} You are **not registered** as a bot owner.\n\nAdd your Discord ID to `OWNER_IDS` in the `.env` file and **restart** the bot."
+                else:
+                    message = f"{ctx.author.mention} You don't have permission to use this command."
+                embed = discord.Embed(color=0x000000, description=message)
+                embed.set_author(name="Access Denied", icon_url=self.client.user.display_avatar.url)
+                await ctx.reply(view=V2.embed_to_v2(embed))
+                return
+
+            if isinstance (error ,commands .DisabledCommand ):
+                await ctx.reply(view=V2.simple(f"{E.ERROR} This command is currently disabled."), delete_after=10)
+                return
+
             if isinstance (error ,discord .Forbidden ):
                 embed =discord .Embed (
                 color =0x000000 ,
                 description ="I don't have permission to perform this action."
                 )
-                embed .set_author (name ="Permission Error",icon_url =self .client .user .avatar .url )
+                embed .set_author (name ="Permission Error",icon_url =self .client .user .display_avatar .url )
                 embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
@@ -297,7 +280,7 @@ class Errors (Cog ):
                 color =0x000000 ,
                 description ="A Discord API error occurred. Please try again later."
                 )
-                embed .set_author (name ="API Error",icon_url =self .client .user .avatar .url )
+                embed .set_author (name ="API Error",icon_url =self .client .user .display_avatar .url )
                 embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
@@ -311,7 +294,7 @@ class Errors (Cog ):
                 color =0x000000 ,
                 description ="A database error occurred. Please try again later."
                 )
-                embed .set_author (name ="Database Error",icon_url =self .client .user .avatar .url )
+                embed .set_author (name ="Database Error",icon_url =self .client .user .display_avatar .url )
                 embed .set_thumbnail (url =emoji_url(E.ERROR))
                 embed .set_footer (
                 text =f"Requested by {ctx.author}",
@@ -324,7 +307,7 @@ class Errors (Cog ):
             color =0x000000 ,
             description ="An unexpected error occurred. Please try again later."
             )
-            embed .set_author (name ="Unexpected Error",icon_url =self .client .user .avatar .url )
+            embed .set_author (name ="Unexpected Error",icon_url =self .client .user .display_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.ERROR))
             embed .set_footer (
             text =f"Requested by {ctx.author}",
@@ -334,16 +317,7 @@ class Errors (Cog ):
 
         except Exception as send_error :
 
-            logger .error (f"Failed to send error message for command {ctx.command}: {send_error}")
-
-        finally :
-
-            self ._processing_errors .discard (error_key )
-
-            if len (self ._processing_errors )>100 :
-                self ._processing_errors .clear ()
-            if len (self ._sent_errors )>200 :
-                self ._sent_errors .clear ()
+            logger .error (f"Failed to send error message for command {ctx.command}: {send_error}",exc_info =True )
 
     @commands .Cog .listener ()
     async def on_application_command_error (self ,interaction :discord .Interaction ,error ):

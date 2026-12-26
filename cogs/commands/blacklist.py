@@ -66,6 +66,8 @@ async def create_bypass_roles_table ():
 class Blacklist (commands .Cog ):
     def __init__ (self ,bot ):
         self .bot =bot
+        self .filters ={}
+        self .changes =0
         self .bot .loop .create_task (create_blacklist_table ())
         self .bot .loop .create_task (create_bypass_table ())
         self .bot .loop .create_task (create_bypass_roles_table ())
@@ -79,11 +81,13 @@ class Blacklist (commands .Cog ):
         async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("INSERT INTO blacklist (guild_id, word) VALUES (?, ?)",(guild_id ,word ))
             await db .commit ()
+        self .forget_filter (guild_id )
 
     async def remove_word_from_blacklist (self ,guild_id ,word ):
         async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("DELETE FROM blacklist WHERE guild_id = ? AND word = ?",(guild_id ,word ))
             await db .commit ()
+        self .forget_filter (guild_id )
 
     async def get_blacklisted_words (self ,guild_id ):
         async with aiosqlite .connect (DB_PATH )as db :
@@ -99,11 +103,13 @@ class Blacklist (commands .Cog ):
         async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("INSERT INTO bypass (guild_id, user_id) VALUES (?, ?)",(guild_id ,user_id ))
             await db .commit ()
+        self .forget_filter (guild_id )
 
     async def remove_user_from_bypass (self ,guild_id ,user_id ):
         async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("DELETE FROM bypass WHERE guild_id = ? AND user_id = ?",(guild_id ,user_id ))
             await db .commit ()
+        self .forget_filter (guild_id )
 
     async def get_bypassed_users (self ,guild_id ):
         async with aiosqlite .connect (DB_PATH )as db :
@@ -119,11 +125,13 @@ class Blacklist (commands .Cog ):
         async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("INSERT INTO bypass_roles (guild_id, role_id) VALUES (?, ?)",(guild_id ,role_id ))
             await db .commit ()
+        self .forget_filter (guild_id )
 
     async def remove_role_from_bypass (self ,guild_id ,role_id ):
         async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("DELETE FROM bypass_roles WHERE guild_id = ? AND role_id = ?",(guild_id ,role_id ))
             await db .commit ()
+        self .forget_filter (guild_id )
 
     async def get_bypassed_roles (self ,guild_id ):
         async with aiosqlite .connect (DB_PATH )as db :
@@ -134,16 +142,35 @@ class Blacklist (commands .Cog ):
         async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("DELETE FROM blacklist WHERE guild_id = ?",(guild_id ,))
             await db .commit ()
+        self .forget_filter (guild_id )
+
+    async def get_filter (self ,guild_id ):
+        """Words, bypassed users and bypassed roles of a server. Cached: it is read for every message."""
+        settings =self .filters .get (guild_id )
+        if settings is None :
+            changes =self .changes
+            settings =(
+            await self .get_blacklisted_words (guild_id ),
+            set (await self .get_bypassed_users (guild_id )),
+            set (await self .get_bypassed_roles (guild_id )),
+            )
+            if changes ==self .changes :
+                self .filters [guild_id ]=settings
+        return settings
+
+    def forget_filter (self ,guild_id ):
+        """Call after every write, so the next message reads the new settings."""
+        self .changes +=1
+        self .filters .pop (guild_id ,None )
 
     @commands .Cog .listener ()
     async def on_message (self ,message ):
-        if message .author .bot or not message .guild :
+        if message .author .bot or message .webhook_id or not message .guild :
             return
 
-        guild_id =str (message .guild .id )
-        words =await self .get_blacklisted_words (guild_id )
-        bypassed_users =await self .get_bypassed_users (guild_id )
-        bypassed_roles =await self .get_bypassed_roles (guild_id )
+        words ,bypassed_users ,bypassed_roles =await self .get_filter (str (message .guild .id ))
+        if not words :
+            return
 
         if message .author .guild_permissions .administrator or message .author .id in bypassed_users :
             return
@@ -152,14 +179,26 @@ class Blacklist (commands .Cog ):
             if role .id in bypassed_roles :
                 return
 
-        for word in words :
-            if word in message .content .lower ():
+        content =message .content .lower ()
+        if any (word in content for word in words ):
+            try :
                 await message .delete ()
-                warning_message =await message .channel .send (
-                view=V2.simple(f"{message.author.mention} watch your language, your message contains a blacklisted word!")
+            except discord .NotFound :
+                return
+            except discord .Forbidden :
+                pass
+            try :
+                await message .channel .send (
+                view=V2.simple(f"{message.author.mention} watch your language, your message contains a blacklisted word!"),
+                delete_after =3
                 )
-                await warning_message .delete (delay =3 )
-                break
+            except discord .Forbidden :
+                pass
+
+    @commands .Cog .listener ()
+    async def on_message_edit (self ,before ,after ):
+        if before .content !=after .content :
+            await self .on_message (after )
 
     @commands .group (name ="blacklistword",aliases =["blword"],invoke_without_command =True )
     @blacklist_check ()
@@ -399,17 +438,3 @@ class Blacklist (commands .Cog ):
             embed .add_field (name ="Roles",value =", ".join ([role .name for role in bypassed_roles ]),inline =False )
 
         await ctx.send(view=V2.embed_to_v2(embed))
-
-    @add .error
-    @remove .error
-    @reset .error
-    @config .error
-    @bypass_add .error
-    @bypass_remove .error
-    async def command_error (self ,ctx ,error ):
-        if isinstance (error ,commands .CommandError ):
-            if not isinstance (error ,commands .CommandOnCooldown ):
-                embed =discord .Embed (
-                color =discord .Color .from_rgb (0 ,0 ,0 )
-                )
-                await ctx.reply(view=V2.embed_to_v2(embed))

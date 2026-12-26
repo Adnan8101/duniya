@@ -39,7 +39,7 @@ class Global(commands.Cog):
         container = ui.Container(accent_color=None)
         container.add_item(ui.TextDisplay(f"# ⚠️ {title}"))
         container.add_item(ui.Separator())
-        container.add_item(ui.TextDisplay(details.format(mutual_count=mutual_count)))
+        container.add_item(ui.TextDisplay(details.replace("{mutual_count}", str(mutual_count))))
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(warning_text))
 
@@ -55,7 +55,7 @@ class Global(commands.Cog):
                 return await interaction.response.send_message(view=V2.simple("This interaction is not for you."), ephemeral=True)
             proc_view = ui.LayoutView()
             proc_container = ui.Container(accent_color=None)
-            proc_container.add_item(ui.TextDisplay(processing_text.format(mutual_count=mutual_count)))
+            proc_container.add_item(ui.TextDisplay(processing_text.replace("{mutual_count}", str(mutual_count))))
             proc_view.add_item(proc_container)
             await interaction.response.edit_message(view=proc_view)
 
@@ -139,7 +139,7 @@ class Global(commands.Cog):
 
     @global_command.command(name="ban", help="Bans the user from all mutual guilds.")
     @commands.is_owner()
-    async def global_ban(self, ctx: commands.Context, user: discord.User, reason: str = "Severe violations of Discord's terms of service."):
+    async def global_ban(self, ctx: commands.Context, user: discord.User, *, reason: str = "Severe violations of Discord's terms of service."):
         await self._run_global_action(
             ctx,
             user,
@@ -158,7 +158,7 @@ class Global(commands.Cog):
 
     @global_command.command(name="kick", help="Kicks the user from all mutual guilds.")
     @commands.is_owner()
-    async def global_kick(self, ctx: commands.Context, user: discord.User, reason: str = "Severe violations of Discord's terms of service."):
+    async def global_kick(self, ctx: commands.Context, user: discord.User, *, reason: str = "Severe violations of Discord's terms of service."):
         await self._run_global_action(
             ctx,
             user,
@@ -177,7 +177,7 @@ class Global(commands.Cog):
 
     @global_command.command(name="timeout", help="Timeouts the user for 28 days in all mutual guilds.")
     @commands.is_owner()
-    async def global_timeout(self, ctx: commands.Context, user: discord.User, reason: str = "Severe violations of Discord's terms of service."):
+    async def global_timeout(self, ctx: commands.Context, user: discord.User, *, reason: str = "Severe violations of Discord's terms of service."):
         time_delta = timedelta(days=28)
 
         async def _timeout_guild(g: discord.Guild):
@@ -299,8 +299,9 @@ class Global(commands.Cog):
         )
 
     async def nickname_freeze_task(self, user_id: int):
-        while user_id in self.client.frozen_nicknames:
-            user_data = self.client.frozen_nicknames[user_id]
+        # Freezing the same user again stores a new entry, which ends the loop of the old one.
+        user_data = self.client.frozen_nicknames.get(user_id)
+        while user_data is not None and self.client.frozen_nicknames.get(user_id) is user_data:
             frozen_name = user_data["name"]
             for guild_id in user_data["guild_ids"]:
                 guild = self.client.get_guild(guild_id)
@@ -331,15 +332,18 @@ class Global(commands.Cog):
         self.local_frozen_nicks.setdefault(guild_id, {})
         if member.id in self.local_frozen_nicks[guild_id]:
             return await ctx.send(view=V2.simple(f"{member.mention}'s nickname is already being frozen."))
+        if ctx.author.id not in (ctx.guild.owner_id, member.id) and (member.id == ctx.guild.owner_id or member.top_role >= ctx.author.top_role):
+            return await ctx.send(view=V2.simple(f"{E.ERROR} | You can only freeze the nickname of members below your top role."))
+        entry = {"name": nickname}  # freezing again creates a new entry, which ends this loop
         try:
             await member.edit(nick=nickname)
-            self.local_frozen_nicks[guild_id][member.id] = nickname
+            self.local_frozen_nicks.setdefault(guild_id, {})[member.id] = entry
             await ctx.send(view=V2.simple(f"Freezing {member.mention}'s nickname as '{nickname}'."))
         except Exception:
             return await ctx.send(view=V2.simple(f"Could not change {member.mention}'s nickname due to insufficient permissions."))
 
         async def monitor_nickname():
-            while member.id in self.local_frozen_nicks.get(guild_id, {}):
+            while self.local_frozen_nicks.get(guild_id, {}).get(member.id) is entry:
                 current_member = ctx.guild.get_member(member.id)
                 if current_member and current_member.nick != nickname:
                     try:

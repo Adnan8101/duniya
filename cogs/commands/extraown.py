@@ -5,6 +5,8 @@ import aiosqlite
 from utils.emojis import E
 from utils .Tools import *
 from core.v2 import V2
+from cogs.antinuke._base import invalidate_settings
+from cogs.antinuke.database_migration import ensure_schema
 
 class ConfirmView(ui.LayoutView):
     def __init__(self, ctx, action_type, user=None):
@@ -68,25 +70,15 @@ class Extraowner (commands .Cog ):
 
     async def initialize_db (self ):
         from db._db import Database
+        await ensure_schema()
         self .db = Database('db/anti.db')
-        db_conn = await self .db .connect()
-
-        async def create_table():
-            await db_conn.execute('''
-                CREATE TABLE IF NOT EXISTS extraowners (
-                    guild_id INTEGER PRIMARY KEY,
-                    owner_id INTEGER
-                )
-            ''')
-            await db_conn.commit()
-
-        await self.db.execute_with_retries(create_table)
+        await self .db .connect()
 
     @commands .hybrid_command (name ='extraowner',aliases =["owner"],help ="Adds Extraowner to the server")
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     async def extraowner (self ,ctx ,option :str =None ,user :discord .Member =None ):
         guild_id =ctx .guild .id
@@ -162,6 +154,8 @@ class Extraowner (commands .Cog ):
                 db_conn = await self.db.ensure_connection()
 
                 async def set_owner():
+                    # Older installs allow several rows per server, so clear the previous owner first.
+                    await db_conn.execute('DELETE FROM extraowners WHERE guild_id = ?', (guild_id,))
                     await db_conn.execute(
                         'INSERT OR REPLACE INTO extraowners (guild_id, owner_id) VALUES (?, ?)',
                         (guild_id, user.id)
@@ -169,6 +163,7 @@ class Extraowner (commands .Cog ):
                     await db_conn.commit()
 
                 await self.db.execute_with_retries(set_owner)
+                invalidate_settings(guild_id)
 
                 success_view = ui.LayoutView()
                 container = ui.Container(accent_color=None)
@@ -227,6 +222,7 @@ class Extraowner (commands .Cog ):
                         await db_conn.commit()
 
                     await self.db.execute_with_retries(reset_owner)
+                    invalidate_settings(guild_id)
 
                     success_view = ui.LayoutView()
                     container = ui.Container(accent_color=None)
@@ -253,9 +249,9 @@ class Extraowner (commands .Cog ):
                 'SELECT owner_id FROM extraowners WHERE guild_id = ?',
                 (guild_id,)
             ) as cursor:
-                row = await cursor.fetchone()
+                rows = await cursor.fetchall()
 
-            if not row :
+            if not rows :
                 view = ui.LayoutView()
                 container = ui.Container(accent_color=None)
                 container.add_item(ui.TextDisplay("# No Extra Owner"))
@@ -268,7 +264,7 @@ class Extraowner (commands .Cog ):
                 container = ui.Container(accent_color=None)
                 container.add_item(ui.TextDisplay(f"# {ctx.guild.name} Extra Owner"))
                 container.add_item(ui.Separator())
-                container.add_item(ui.TextDisplay(f"Current Extra Owner: <@{row[0]}>"))
+                container.add_item(ui.TextDisplay(f"Current Extra Owner: {', '.join(f'<@{row[0]}>' for row in rows)}"))
                 container.add_item(ui.Separator())
                 container.add_item(ui.TextDisplay(f"**Requested by:** {ctx.author.mention}"))
                 view.add_item(container)

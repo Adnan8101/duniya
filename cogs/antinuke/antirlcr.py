@@ -1,16 +1,14 @@
 import discord
-from discord.ext import commands
 from ._base import AntiNukeBase
 
 class AntiRoleCreate(AntiNukeBase):
-    @commands.Cog.listener()
-    async def on_guild_role_create(self, role: discord.Role):
-        guild = role.guild
-        entry = await self.get_unwhitelisted_entry(guild, discord.AuditLogAction.role_create, "rlcr", "role_create")
-        if not entry:
-            return
-        await self.ban_executor(guild, entry.user, "Role Create | Unwhitelisted User")
-        try:
-            await role.delete(reason="Role Create | Unwhitelisted User")
-        except Exception:
-            pass
+    actions = {discord.AuditLogAction.role_create: ("rlcr", "Role Create")}
+
+    async def applies(self, entry: discord.AuditLogEntry) -> bool:
+        # Discord makes a managed role when a bot is added; Bot Add covers that.
+        role = await self.wait_for(lambda: entry.guild.get_role(entry.target.id), 1)
+        return not (role and role.managed)
+
+    async def recover(self, entry: discord.AuditLogEntry, reason: str) -> None:
+        self.mark_attacker_item(entry.target.id)
+        await self.bot.http.delete_role(entry.guild.id, entry.target.id, reason=reason)

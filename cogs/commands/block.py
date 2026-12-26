@@ -4,6 +4,7 @@ import aiosqlite
 from utils import Paginator ,DescriptionEmbedPaginator
 from utils.emojis import E
 from core.v2 import V2
+from cogs.antinuke._base import invalidate_settings
 
 class Block (commands .Cog ):
   def __init__ (self ,bot ):
@@ -149,6 +150,7 @@ class Block (commands .Cog ):
       else :
         await db .execute ('INSERT INTO guild_blacklist (guild_id) VALUES (?)',(guild_id ,))
         await db .commit ()
+        invalidate_settings (guild_id )
         embed =discord .Embed (
         title =f"{E.VERIFIED}Guild Blacklisted",
         description =f"Guild with ID `{guild_id}` has been added to the blacklist.",
@@ -171,6 +173,7 @@ class Block (commands .Cog ):
       else :
         await db .execute ('DELETE FROM guild_blacklist WHERE guild_id = ?',(guild_id ,))
         await db .commit ()
+        invalidate_settings (guild_id )
         embed =discord .Embed (
         title =f"{E.VERIFIED}Guild Unblacklisted",
         description =f"Guild with ID `{guild_id}` has been removed from the blacklist.",
@@ -201,7 +204,7 @@ class Block (commands .Cog ):
           guild_name =guild .name
           guild_link =f"https://discord.com/guilds/{guild_id}"
           blacklist .append (f"[{guild_name}]({guild_link}) - ({guild_id})")
-        except discord .NotFound :
+        except (discord .NotFound ,discord .Forbidden ):
           blacklist .append (f"Guild ID: {guild_id} (Guild not found)")
       entries =[f"{index+1}. {guild}"for index ,guild in enumerate (blacklist )]
       paginator =Paginator (source =DescriptionEmbedPaginator (

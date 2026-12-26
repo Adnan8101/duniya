@@ -53,6 +53,7 @@ def updateignore(guild_id, data):
 
 _prefix_cache = {}
 _np_users = None
+_np_version = 0  # bumped on every write, so a load that was already running is not cached
 
 async def getConfig(guildID):
     if guildID in _prefix_cache:
@@ -78,16 +79,21 @@ async def updateConfig(guildID, data):
 async def get_np_users() -> set:
     """User ids with no-prefix access. Cached: it is read for every message."""
     global _np_users
-    if _np_users is None:
+    users = _np_users
+    if users is None:
+        version = _np_version
         async with aiosqlite.connect("db/np.db") as db:
             await db.execute("CREATE TABLE IF NOT EXISTS np (id INTEGER PRIMARY KEY, expiry_time TEXT NULL)")
             async with db.execute("SELECT id FROM np") as cursor:
-                _np_users = {row[0] for row in await cursor.fetchall()}
-    return _np_users
+                users = {row[0] for row in await cursor.fetchall()}
+        if version == _np_version:
+            _np_users = users
+    return users
 
 def invalidate_np_users():
     """Call after every write to the np table."""
-    global _np_users
+    global _np_users, _np_version
+    _np_version += 1
     _np_users = None
 
 def restart_program():

@@ -5,6 +5,9 @@ import asyncio
 from utils .Tools import *
 from discord import ui
 from utils.emojis import E
+from utils.logger import logger
+from cogs.antinuke._base import get_settings ,invalidate_settings
+from cogs.antinuke.database_migration import ensure_schema
 
 DEFAULT_LIMITS ={
 'ban':3 ,
@@ -32,48 +35,18 @@ class Antinuke (commands .Cog ):
     self .bot .loop .create_task (self .initialize_db ())
 
   async def initialize_db (self ):
+    await ensure_schema ()
     self .db =await aiosqlite .connect ('db/anti.db')
-    await self .db .execute ('''
-        CREATE TABLE IF NOT EXISTS antinuke (
-            guild_id INTEGER PRIMARY KEY,
-            status BOOLEAN
-        )
-    ''')
-    await self .db .execute ('''
-        CREATE TABLE IF NOT EXISTS limit_settings (
-            guild_id INTEGER,
-            action_type TEXT,
-            action_limit INTEGER,
-            time_window INTEGER,
-            PRIMARY KEY (guild_id, action_type)
-        )
-    ''')
-    await self .db .execute ('''
-        CREATE TABLE IF NOT EXISTS extraowners (
-            guild_id INTEGER,
-            owner_id INTEGER,
-            PRIMARY KEY (guild_id, owner_id)
-        )
-    ''')
-    await self .db .execute ('''
-        CREATE TABLE IF NOT EXISTS whitelisted_users (
-            guild_id INTEGER,
-            user_id INTEGER,
-            ban BOOLEAN DEFAULT 0,
-            kick BOOLEAN DEFAULT 0,
-            chdl BOOLEAN DEFAULT 0,
-            chcr BOOLEAN DEFAULT 0,
-            chup BOOLEAN DEFAULT 0,
-            meneve BOOLEAN DEFAULT 0,
-            rlcr BOOLEAN DEFAULT 0,
-            rldl BOOLEAN DEFAULT 0,
-            rlup BOOLEAN DEFAULT 0,
-            mngweb BOOLEAN DEFAULT 0,
-            prune BOOLEAN DEFAULT 0,
-            PRIMARY KEY (guild_id, user_id)
-        )
-    ''')
-    await self .db .commit ()
+
+  @commands .Cog .listener ()
+  async def on_ready (self ):
+    # Say it at start-up instead of failing silently during an attack.
+    await ensure_schema ()
+    for guild in self .bot .guilds :
+      perms =guild .me .guild_permissions
+      missing =[name for name in ("view_audit_log","ban_members")if not getattr (perms ,name )]
+      if missing and (await get_settings (guild .id )).enabled :
+        logger .warning ("ANTINUKE",f"Antinuke cannot protect {guild.name} ({guild.id}): I am missing {', '.join(missing)}")
 
   async def enable_limit_settings (self ,guild_id ):
     default_limits =DEFAULT_LIMITS
@@ -90,7 +63,7 @@ class Antinuke (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,4 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @commands .guild_only ()
   @commands .has_permissions (administrator =True )
   async def antinuke (self ,ctx ,option :str =None ):
@@ -210,15 +183,18 @@ class Antinuke (commands .Cog ):
         await setup_message .edit (view=setup_view)
 
         try :
-          role =await ctx .guild .create_role (
-          name =f"{self.bot.user.name} Unstoppable Power",
-          color =0x0ba7ff ,
-          permissions =discord .Permissions (administrator =True ),
-          hoist =False ,
-          mentionable =False ,
-          reason ="Antinuke setup Role Creation"
-          )
-          await ctx .guild .me .add_roles (role )
+          role_name =f"{self.bot.user.name} Unstoppable Power"
+          role =discord .utils .get (ctx .guild .me .roles ,name =role_name )
+          if role is None :
+            role =await ctx .guild .create_role (
+            name =role_name ,
+            color =0x0ba7ff ,
+            permissions =discord .Permissions (administrator =True ),
+            hoist =False ,
+            mentionable =False ,
+            reason ="Antinuke setup Role Creation"
+            )
+            await ctx .guild .me .add_roles (role )
         except discord .Forbidden :
           setup_container.clear_items()
           setup_container.add_item(ui.TextDisplay(f"# {E.ANTINUKE} Antinuke Setup"))
@@ -273,14 +249,9 @@ class Antinuke (commands .Cog ):
 
         await self .db .execute ('INSERT OR REPLACE INTO antinuke (guild_id, status) VALUES (?, ?)',(guild_id ,True ))
         await self .db .commit ()
+        invalidate_settings (guild_id )
 
         await self .enable_limit_settings (guild_id )
-
-        try :
-            from cogs .antinuke .database_migration import migrate_whitelist_table
-            await migrate_whitelist_table ()
-        except Exception as e :
-            print (f"Database migration warning: {e}")
 
         await asyncio .sleep (1 )
         await setup_message .delete ()
@@ -296,7 +267,7 @@ class Antinuke (commands .Cog ):
 
         container.add_item(ui.Separator())
 
-        modules_info = f"{E.SETTINGS} **Modules Enabled**\n>>> {E.ENABLED} **Anti Ban**\n{E.ENABLED} **Anti Kick**\n{E.ENABLED} **Anti Bot**\n{E.ENABLED} **Anti Channel Create**\n{E.ENABLED} **Anti Channel Delete**\n{E.ENABLED} **Anti Channel Update**\n{E.ENABLED} **Anti Everyone/Here**\n{E.ENABLED} **Anti Role Create**\n{E.ENABLED} **Anti Role Delete**\n{E.ENABLED} **Anti Role Update**\n{E.ENABLED} **Anti Member Update**\n{E.ENABLED} **Anti Guild Update**\n{E.ENABLED} **Anti Integration**\n{E.ENABLED} **Anti Webhook Create**\n{E.ENABLED} **Anti Webhook Delete**\n{E.ENABLED} **Anti Webhook Update**\n{E.ENABLED} **Anti Prune**\n **Auto Recovery**"
+        modules_info = f"{E.SETTINGS} **Modules Enabled**\n>>> {E.ENABLED} **Anti Ban**\n{E.ENABLED} **Anti Unban**\n{E.ENABLED} **Anti Kick**\n{E.ENABLED} **Anti Bot**\n{E.ENABLED} **Anti Channel Create**\n{E.ENABLED} **Anti Channel Delete**\n{E.ENABLED} **Anti Channel Update**\n{E.ENABLED} **Anti Everyone/Here**\n{E.ENABLED} **Anti Role Create**\n{E.ENABLED} **Anti Role Delete**\n{E.ENABLED} **Anti Role Update**\n{E.ENABLED} **Anti Member Update**\n{E.ENABLED} **Anti Guild Update**\n{E.ENABLED} **Anti Integration**\n{E.ENABLED} **Anti Webhook Create**\n{E.ENABLED} **Anti Webhook Delete**\n{E.ENABLED} **Anti Webhook Update**\n{E.ENABLED} **Anti Prune**\n **Auto Recovery**"
 
         if self.bot.user.avatar:
           container.add_item(
@@ -350,6 +321,7 @@ class Antinuke (commands .Cog ):
       else :
         await self .db .execute ('DELETE FROM antinuke WHERE guild_id = ?',(guild_id ,))
         await self .db .commit ()
+        invalidate_settings (guild_id )
 
         await self .disable_limit_settings (guild_id )
 
@@ -397,7 +369,7 @@ class Antinuke (commands .Cog ):
       container.add_item(ui.Separator())
 
       punishment_info = (
-      "**Anti Ban:** Ban\n"
+      "**Anti Ban/Unban:** Ban\n"
       "**Anti Kick:** Ban\n"
       "**Anti Bot:** Ban the bot Inviter\n"
       "**Anti Channel Create/Delete/Update:** Ban\n"

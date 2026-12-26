@@ -25,8 +25,14 @@ class Database:
         async with self._lock:
             if self.db is None:
                 self.db = await aiosqlite.connect(self.db_path, timeout=timeout)
-                await self.db.execute("PRAGMA journal_mode=WAL;")
-                await self.db.commit()
+                try:
+                    await self.db.execute("PRAGMA journal_mode=WAL;")
+                    await self.db.commit()
+                except aiosqlite.OperationalError as e:
+                    # Another connection is using the file right now. WAL is only an optimisation
+                    # and is stored in the file, so a later start will turn it on.
+                    if "locked" not in str(e).lower():
+                        raise
         return self.db
 
     async def ensure_connection(self):

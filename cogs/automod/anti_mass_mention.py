@@ -7,6 +7,7 @@ class AntiMassMention(AutomodBase):
     feature_name = "Anti Mass Mention"
     action_label = "Mass Mentioning"
     reason_label = "Mass Mention"
+    checks_edits = False  # an edit does not ping anyone
 
     def __init__(self, bot):
         super().__init__(bot)

@@ -5,6 +5,8 @@ from utils .Tools import *
 from discord import ui
 from utils.emojis import E
 from core.v2 import V2
+from cogs.antinuke._base import invalidate_settings
+from cogs.antinuke.database_migration import ensure_schema
 
 class WhitelistLayoutView(ui.LayoutView):
     def __init__(self, cog, ctx, member):
@@ -111,6 +113,7 @@ class WhitelistLayoutView(ui.LayoutView):
             await db_conn.commit()
 
         await self.cog.db.execute_with_retries(update_db)
+        invalidate_settings(self.ctx.guild.id)
 
         for value in values:
             embed_description = embed_description.replace(f"{E.DISABLED} : **{fields[value]}**", f"{E.ENABLED} : **{fields[value]}**")
@@ -140,42 +143,16 @@ class Whitelist (commands .Cog ):
 
     async def initialize_db (self ):
         from db._db import Database
+        await ensure_schema()
         self .db = Database('db/anti.db')
-        db_conn = await self .db .connect()
-
-        async def create_table():
-            await db_conn.execute('''
-                CREATE TABLE IF NOT EXISTS whitelisted_users (
-                    guild_id INTEGER,
-                    user_id INTEGER,
-                    ban BOOLEAN DEFAULT FALSE,
-                    kick BOOLEAN DEFAULT FALSE,
-                    prune BOOLEAN DEFAULT FALSE,
-                    botadd BOOLEAN DEFAULT FALSE,
-                    serverup BOOLEAN DEFAULT FALSE,
-                    memup BOOLEAN DEFAULT FALSE,
-                    chcr BOOLEAN DEFAULT FALSE,
-                    chdl BOOLEAN DEFAULT FALSE,
-                    chup BOOLEAN DEFAULT FALSE,
-                    rlcr BOOLEAN DEFAULT FALSE,
-                    rlup BOOLEAN DEFAULT FALSE,
-                    rldl BOOLEAN DEFAULT FALSE,
-                    meneve BOOLEAN DEFAULT FALSE,
-                    mngweb BOOLEAN DEFAULT FALSE,
-                    mngstemo BOOLEAN DEFAULT FALSE,
-                    PRIMARY KEY (guild_id, user_id)
-                )
-            ''')
-            await db_conn.commit()
-
-        await self.db.execute_with_retries(create_table)
+        await self .db .connect()
 
     @commands .hybrid_command (name ='whitelist',aliases =['wl'],help ="Whitelists a user from antinuke for a specific action.")
 
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,5 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
 
@@ -267,15 +244,16 @@ class Whitelist (commands .Cog ):
             await db_conn.commit()
 
         await self.db.execute_with_retries(insert_user)
+        invalidate_settings(ctx.guild.id)
 
         view = WhitelistLayoutView(self, ctx, member)
-        msg = await ctx.send(view=view)
+        await ctx.send(view=view)
 
     @commands .hybrid_command (name ='whitelisted',aliases =['wlist'],help ="Shows the list of whitelisted users.")
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,5 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def whitelisted (self ,ctx ):
@@ -338,8 +316,8 @@ class Whitelist (commands .Cog ):
             view.add_item(container)
             return await ctx .send (view=view)
 
-        whitelisted_users =[self .bot .get_user (user_id [0 ])for user_id in data ]
-        whitelisted_users_str =", ".join (f"{user.mention}"for user in whitelisted_users if user )
+        # By id, so members who left are listed too. 4000 characters is Discord's limit.
+        whitelisted_users_str =V2 ._clamp (", ".join (f"<@{user_id[0]}>"for user_id in data ),3500 )
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
@@ -347,13 +325,13 @@ class Whitelist (commands .Cog ):
         container.add_item(ui.Separator())
         container.add_item(ui.TextDisplay(whitelisted_users_str))
         view.add_item(container)
-        await ctx .send (view=view)
+        await ctx .send (view=view,allowed_mentions =discord .AllowedMentions .none ())
 
     @commands .hybrid_command (name ="whitelistreset",aliases =['wlreset'],help ="Resets the whitelisted users.")
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def whitelistreset (self ,ctx ):
@@ -422,6 +400,7 @@ class Whitelist (commands .Cog ):
             await db_conn.commit()
 
         await self.db.execute_with_retries(delete_all)
+        invalidate_settings(ctx.guild.id)
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
         container.add_item(ui.TextDisplay(f"# {E.VERIFIED} | Success"))
