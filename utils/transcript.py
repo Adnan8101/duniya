@@ -31,6 +31,9 @@ def format_message_content(content: str, guild: discord.Guild) -> str:
     content = re.sub(r"&lt;@!?(\d+)&gt;", replace_user_mention, content)
     content = re.sub(r"&lt;#(\d+)&gt;", replace_channel_mention, content)
     content = re.sub(r"&lt;@&amp;(\d+)&gt;", replace_role_mention, content)
+    content = re.sub(r"&lt;a?:(\w+):\d+&gt;", r":\1:", content)
+    content = re.sub(r"&lt;t:(\d{1,11})(?::\w)?&gt;", lambda m: f"{datetime.datetime.fromtimestamp(int(m.group(1)), datetime.timezone.utc):%B %d, %Y at %I:%M %p UTC}", content)
+    content = re.sub(r"^(?:#{1,3}|-#) ", "", content, flags=re.MULTILINE)
     content = re.sub(r"```(\w+)?\n?(.*?)```", lambda m: f'<div class="code-block">{m.group(2)}</div>', content, flags=re.DOTALL)
     content = re.sub(r"`([^`]+)`", r'<span class="inline-code">\1</span>', content)
     content = re.sub(r"\*\*(.*?)\*\*", r"<strong>\1</strong>", content)
@@ -39,6 +42,16 @@ def format_message_content(content: str, guild: discord.Guild) -> str:
     content = re.sub(r"~~(.*?)~~", r"<del>\1</del>", content)
     content = re.sub(r"(https?://[^\s<>\"']+)", r'<a href="\1" target="_blank" style="color: #00b0f4; text-decoration: underline;">\1</a>', content)
     return content
+
+def component_text(components) -> str:
+    """Text of a Components V2 message, whose ``content`` is always empty."""
+    parts = []
+    for component in components:
+        if isinstance(component, discord.TextDisplay):
+            parts.append(component.content)
+        else:
+            parts.append(component_text(getattr(component, "children", ())))
+    return "\n".join(part for part in parts if part)
 
 def format_duration(duration: datetime.timedelta) -> str:
     total_seconds = int(duration.total_seconds())
@@ -84,6 +97,7 @@ async def generate_transcript(bot, channel: discord.TextChannel, ticket_info: Di
     duration = closed_time - created_time.replace(tzinfo=None) if created_time else datetime.timedelta(0)
     ticket_num = ticket_info["ticket_number"] if ticket_info else "Unknown"
     category = html.escape(ticket_info["category"]) if ticket_info and ticket_info.get("category") else "General"
+    reason = html.escape((ticket_info or {}).get("reason") or "No reason provided")
     creator_name = html.escape(creator.display_name) if creator else "Unknown"
     claimer_name = html.escape(claimer.display_name) if claimer else "Unclaimed"
     closer_name = html.escape(closer.display_name) if closer else "System"
@@ -93,7 +107,7 @@ async def generate_transcript(bot, channel: discord.TextChannel, ticket_info: Di
         author = message.author
         is_staff = author.id in staff_members
         role_badge = '<span class="badge bot">BOT</span>' if author.bot else ('<span class="badge staff">STAFF</span>' if is_staff else '<span class="badge user">USER</span>')
-        content = format_message_content(message.content, channel.guild)
+        content = format_message_content(message.content or component_text(message.components), channel.guild)
         atts = "".join(f'<div><a href="{a.url}" target="_blank">{html.escape(a.filename)} ({a.size // 1024} KB)</a></div>' for a in message.attachments)
         embeds_html = "".join(
             f'<div class="embed"><strong>{html.escape(e.title or "")}</strong><div>{html.escape(e.description or "")}</div></div>'
@@ -118,11 +132,12 @@ async def generate_transcript(bot, channel: discord.TextChannel, ticket_info: Di
         f".avatar{{width:40px;height:40px;border-radius:50%}}"
         f".badge{{font-size:11px;padding:2px 6px;border-radius:4px;background:#5865f2}}"
         f".badge.staff{{background:#57f287;color:#000}}.badge.user{{background:#fee75c;color:#000}}"
-        f".ts{{color:#8e9297;font-size:12px}}.code-block{{background:#1a1f29;padding:8px;border-radius:6px;font-family:monospace}}"
+        f".text{{white-space:pre-wrap}}.ts{{color:#8e9297;font-size:12px}}.code-block{{background:#1a1f29;padding:8px;border-radius:6px;font-family:monospace}}"
         f".inline-code{{background:#1a1f29;padding:2px 4px;border-radius:4px;font-family:monospace}}"
         f".mention{{background:rgba(88,101,242,.3);padding:1px 4px;border-radius:4px}}</style></head><body>"
         f"<div class='header'><h1>Ticket #{ticket_num} Transcript</h1>"
         f"<p>Server: {html.escape(channel.guild.name)} | Channel: #{html.escape(channel.name)} | Category: {category}</p>"
-        f"<p>Creator: {creator_name} | Claimed By: {claimer_name} | Closed By: {closer_name} | Duration: {format_duration(duration)} | Messages: {len(messages)}</p></div>"
+        f"<p>Creator: {creator_name} | Claimed By: {claimer_name} | Closed By: {closer_name} | Duration: {format_duration(duration)} | Messages: {len(messages)}</p>"
+        f"<p>Reason: {reason}</p></div>"
         f"<div class='messages'>{''.join(msg_rows)}</div></body></html>"
     )

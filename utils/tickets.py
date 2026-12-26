@@ -1,9 +1,7 @@
 import discord
 import aiosqlite
-import logging
 from typing import Optional, List
-
-logger = logging.getLogger("discord")
+from utils.logger import logger
 
 async def check_database_connection() -> bool:
     try:
@@ -11,7 +9,7 @@ async def check_database_connection() -> bool:
             await db.execute("SELECT 1")
             return True
     except Exception as e:
-        logger.error(f"Ticket database connection failed: {e}")
+        logger.error("TICKET", f"Ticket database connection failed: {e}")
         return False
 
 async def get_ticket_channel(bot, guild: discord.Guild) -> Optional[discord.TextChannel]:
@@ -21,7 +19,7 @@ async def get_ticket_channel(bot, guild: discord.Guild) -> Optional[discord.Text
                 result = await cursor.fetchone()
                 return guild.get_channel(result[0]) if result and result[0] else None
     except Exception as e:
-        logger.error(f"Error getting ticket channel for guild {guild.id}: {e}")
+        logger.error("TICKET", f"Error getting ticket channel for guild {guild.id}: {e}")
         return None
 
 async def get_ticket_role(bot, guild: discord.Guild) -> Optional[discord.Role]:
@@ -31,7 +29,7 @@ async def get_ticket_role(bot, guild: discord.Guild) -> Optional[discord.Role]:
                 result = await cursor.fetchone()
                 return guild.get_role(result[0]) if result and result[0] else None
     except Exception as e:
-        logger.error(f"Error getting ticket role for guild {guild.id}: {e}")
+        logger.error("TICKET", f"Error getting ticket role for guild {guild.id}: {e}")
         return None
 
 async def get_additional_support_roles(bot, guild: discord.Guild) -> List[discord.Role]:
@@ -46,7 +44,7 @@ async def get_additional_support_roles(bot, guild: discord.Guild) -> List[discor
                         roles.append(role)
                 return roles
     except Exception as e:
-        logger.error(f"Error getting additional support roles for guild {guild.id}: {e}")
+        logger.error("TICKET", f"Error getting additional support roles for guild {guild.id}: {e}")
         return []
 
 async def validate_ticket_data(guild_id: int) -> bool:
@@ -56,19 +54,18 @@ async def validate_ticket_data(guild_id: int) -> bool:
                 result = await cursor.fetchone()
                 return bool(result and result[0] and result[1])
     except Exception as e:
-        logger.error(f"Error validating ticket data for guild {guild_id}: {e}")
+        logger.error("TICKET", f"Error validating ticket data for guild {guild_id}: {e}")
         return False
 
 async def is_ticket_channel(bot, channel: discord.TextChannel) -> bool:
+    """True for channels this bot opened as a ticket, whether still open or closed."""
     try:
         async with aiosqlite.connect("db/tickets.db") as db:
-            async with db.execute("SELECT 1 FROM ticket_instances WHERE channel_id = ? AND status = 'open'", (channel.id,)) as cursor:
-                if await cursor.fetchone():
-                    return True
-        return channel.name.startswith("ticket-") or (channel.topic and "Ticket" in channel.topic)
+            async with db.execute("SELECT 1 FROM ticket_instances WHERE channel_id = ?", (channel.id,)) as cursor:
+                return await cursor.fetchone() is not None
     except Exception as e:
-        logger.error(f"Error checking if channel {channel.id} is ticket: {e}")
-        return channel.name.startswith("ticket-") or (channel.topic and "Ticket" in channel.topic)
+        logger.error("TICKET", f"Error checking if channel {channel.id} is ticket: {e}")
+        return False
 
 async def user_has_support_role(bot, user: discord.Member) -> bool:
     if not user or not user.guild:
@@ -85,7 +82,7 @@ async def user_has_support_role(bot, user: discord.Member) -> bool:
                 return True
         return False
     except Exception as e:
-        logger.error(f"Error checking support role for user {user.id}: {e}")
+        logger.error("TICKET", f"Error checking support role for user {user.id}: {e}")
         return user.guild_permissions.administrator or user.guild_permissions.manage_guild
 
 async def get_ticket_category(bot, guild: discord.Guild, category_name: str = None) -> Optional[discord.CategoryChannel]:
@@ -102,7 +99,7 @@ async def get_ticket_category(bot, guild: discord.Guild, category_name: str = No
                 result = await cursor.fetchone()
                 return guild.get_channel(result[0]) if result and result[0] else None
     except Exception as e:
-        logger.error(f"Error getting ticket category for guild {guild.id}: {e}")
+        logger.error("TICKET", f"Error getting ticket category for guild {guild.id}: {e}")
         return None
 
 async def get_ticket_log_channel(bot, guild: discord.Guild) -> Optional[discord.TextChannel]:
@@ -112,7 +109,7 @@ async def get_ticket_log_channel(bot, guild: discord.Guild) -> Optional[discord.
                 result = await cursor.fetchone()
                 return guild.get_channel(result[0]) if result and result[0] else None
     except Exception as e:
-        logger.error(f"Error getting ticket log channel for guild {guild.id}: {e}")
+        logger.error("TICKET", f"Error getting ticket log channel for guild {guild.id}: {e}")
         return None
 
 async def get_ticket_ping_role(bot, guild: discord.Guild) -> Optional[discord.Role]:
@@ -122,7 +119,7 @@ async def get_ticket_ping_role(bot, guild: discord.Guild) -> Optional[discord.Ro
                 result = await cursor.fetchone()
                 return guild.get_role(result[0]) if result and result[0] else None
     except Exception as e:
-        logger.error(f"Error getting ticket ping role for guild {guild.id}: {e}")
+        logger.error("TICKET", f"Error getting ticket ping role for guild {guild.id}: {e}")
         return None
 
 async def cleanup_deleted_channels(bot, guild: discord.Guild):
@@ -136,7 +133,7 @@ async def cleanup_deleted_channels(bot, guild: discord.Guild):
                     await db.execute("UPDATE ticket_instances SET status = 'deleted' WHERE channel_id = ?", (channel_id,))
             await db.commit()
     except Exception as e:
-        logger.error(f"Error cleaning up deleted channels for guild {guild.id}: {e}")
+        logger.error("TICKET", f"Error cleaning up deleted channels for guild {guild.id}: {e}")
 
 async def get_user_open_tickets(bot, user_id: int, guild_id: int) -> List[int]:
     try:
@@ -153,7 +150,7 @@ async def get_user_open_tickets(bot, user_id: int, guild_id: int) -> List[int]:
             await db.commit()
             return valid_channels
     except Exception as e:
-        logger.error(f"Error getting open tickets for user {user_id}: {e}")
+        logger.error("TICKET", f"Error getting open tickets for user {user_id}: {e}")
         return []
 
 async def get_all_support_roles(bot, guild_id: int) -> List[discord.Role]:
