@@ -9,6 +9,19 @@ from utils import Paginator ,DescriptionEmbedPaginator ,FieldPagePaginator ,Text
 from utils import *
 from utils.emojis import E, emoji_url
 from core.v2 import V2
+from cogs.moderation._shared import allowed_in ,deny_everyone ,restore_everyone
+
+async def edit_all (members ,**changes ):
+    """Edit every member, going on when one has left or can't be edited."""
+    count =failed =0
+    for member in members :
+        try :
+            await member .edit (**changes )
+            count +=1
+        except discord .HTTPException :
+            failed +=1
+    note =f"\n{E.WARN} {failed} member(s) could not be changed. They left, or I lack the permission."if failed else ""
+    return count ,note
 
 class Voice (commands .Cog ):
 
@@ -31,7 +44,7 @@ class Voice (commands .Cog ):
     @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _kick (self ,ctx ,*,member :discord .Member ):
         if member .voice is None :
             embed =discord .Embed (description =
@@ -61,7 +74,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _kickall (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -71,16 +84,12 @@ class Voice (commands .Cog ):
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
-        count =0
         ch =ctx .author .voice .channel .mention
-        for member in ctx .author .voice .channel .members :
-            await member .edit (
-            voice_channel =None ,
-            reason =f"Disconnect All Command Executed By: {str(ctx.author)}")
-            count +=1
+        count ,note =await edit_all (ctx .author .voice .channel .members ,
+        voice_channel =None ,reason =f"Disconnect All Command Executed By: {str(ctx.author)}")
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
-        description =f"Disconnected {count} members from {ch}",
+        description =f"Disconnected {count} members from {ch}"+note,
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -90,9 +99,11 @@ class Voice (commands .Cog ):
     @vc .command (name ="mute",
     help ="mute a member in voice channel .",
     usage ="voice mute <member>")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_guild_permissions (mute_members =True )
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _mute (self ,ctx ,*,member :discord .Member =None ):
         if member is None :
             embed =discord .Embed (
@@ -147,7 +158,7 @@ class Voice (commands .Cog ):
     @commands .has_guild_permissions (mute_members =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def vcunmute (self ,ctx ,*,member :discord .Member ):
         if member .voice is None :
             embed =discord .Embed (description =
@@ -184,7 +195,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _muteall (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -194,17 +205,11 @@ class Voice (commands .Cog ):
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
-        count =0
         ch =ctx .author .voice .channel .mention
-        for member in ctx .author .voice .channel .members :
-            if member .voice .mute ==False :
-                await member .edit (
-                mute =True ,
-                reason =
-                f"voice muteall Command Executed by {str(ctx.author)}")
-                count +=1
+        count ,note =await edit_all ([member for member in ctx .author .voice .channel .members if member .voice and member .voice .mute ==False ],
+        mute =True ,reason =f"voice muteall Command Executed by {str(ctx.author)}")
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
-        description =f"Muted {count} members in {ch}",
+        description =f"Muted {count} members in {ch}"+note,
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -219,7 +224,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _unmuteall (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -229,17 +234,11 @@ class Voice (commands .Cog ):
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
-        count =0
         ch =ctx .author .voice .channel .mention
-        for member in ctx .author .voice .channel .members :
-            if member .voice .mute ==True :
-                await member .edit (
-                mute =False ,
-                reason =
-                f"Voice unmuteall Command Executed by: {str(ctx.author)}")
-                count +=1
+        count ,note =await edit_all ([member for member in ctx .author .voice .channel .members if member .voice and member .voice .mute ==True ],
+        mute =False ,reason =f"Voice unmuteall Command Executed by: {str(ctx.author)}")
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
-        description =f"Unmuted {count} members in {ch}",
+        description =f"Unmuted {count} members in {ch}"+note,
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -254,7 +253,7 @@ class Voice (commands .Cog ):
     @commands .has_guild_permissions (deafen_members =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _deafen (self ,ctx ,*,member :discord .Member ):
         if member .voice is None :
             embed =discord .Embed (description =
@@ -291,7 +290,7 @@ class Voice (commands .Cog ):
     @commands .has_guild_permissions (deafen_members =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _undeafen (self ,ctx ,*,member :discord .Member ):
         if member .voice is None :
             embed =discord .Embed (description =
@@ -329,7 +328,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _deafenall (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -339,17 +338,11 @@ class Voice (commands .Cog ):
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
-        count =0
         ch =ctx .author .voice .channel .mention
-        for member in ctx .author .voice .channel .members :
-            if member .voice .deaf ==False :
-                await member .edit (
-                deafen =True ,
-                reason =
-                f"voice deafenall Command Executed by {str(ctx.author)}")
-                count +=1
+        count ,note =await edit_all ([member for member in ctx .author .voice .channel .members if member .voice and member .voice .deaf ==False ],
+        deafen =True ,reason =f"voice deafenall Command Executed by {str(ctx.author)}")
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
-        description =f"{E.DEAFEN} Deafened {count} members in {ch}",
+        description =f"{E.DEAFEN} Deafened {count} members in {ch}"+note,
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -364,7 +357,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _undeafall (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -374,18 +367,12 @@ class Voice (commands .Cog ):
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
-        count =0
         ch =ctx .author .voice .channel .mention
-        for member in ctx .author .voice .channel .members :
-            if member .voice .deaf ==True :
-                await member .edit (
-                deafen =False ,
-                reason =
-                f"Voice undeafenall Command Executed by: {str(ctx.author)}")
-                count +=1
+        count ,note =await edit_all ([member for member in ctx .author .voice .channel .members if member .voice and member .voice .deaf ==True ],
+        deafen =False ,reason =f"Voice undeafenall Command Executed by: {str(ctx.author)}")
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
-        description =f"Undeafened {count} members in {ch}",
+        description =f"Undeafened {count} members in {ch}"+note,
         color =self .color )
         embed2 .set_footer (text =f"Requested by: {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
@@ -400,7 +387,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _moveall (self ,ctx ,*,channel :discord .VoiceChannel ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -410,31 +397,18 @@ class Voice (commands .Cog ):
             icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
-        try :
-            ch =ctx .author .voice .channel .mention
-            nch =channel .mention
-            count =0
-            for member in ctx .author .voice .channel .members :
-                await member .edit (
-                voice_channel =channel ,
-                reason =
-                f"voice moveall Command Executed by: {str(ctx.author)}")
-                count +=1
-            embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
+        ch =ctx .author .voice .channel .mention
+        nch =channel .mention
+        count ,note =await edit_all (ctx .author .voice .channel .members ,
+        voice_channel =channel ,reason =f"voice moveall Command Executed by: {str(ctx.author)}")
+        embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
-            description =f"{E.MOVE} {count} Members moved from {ch} to {nch}",
-            color =self .color )
-            embed2 .set_footer (text =f"Requested by: {ctx.author}",
-            icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            embed2 .set_thumbnail (url =emoji_url(E.MEET))
-            await ctx.reply(view=V2.embed_to_v2(embed2))
-        except :
-            embed3 =discord .Embed (description =f"Invalid Voice channel provided",
-            color =self .color )
-            embed3 .set_footer (text =f"Requested by: {ctx.author}",
-            icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-            embed3 .set_thumbnail (url =emoji_url(E.MEET))
-            await ctx.reply(view=V2.embed_to_v2(embed3))
+        description =f"{E.MOVE} {count} Members moved from {ch} to {nch}"+note ,
+        color =self .color )
+        embed2 .set_footer (text =f"Requested by: {ctx.author}",
+        icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
+        embed2 .set_thumbnail (url =emoji_url(E.MEET))
+        await ctx.reply(view=V2.embed_to_v2(embed2))
 
     @vc .command (name ="pullall",
     help ="Move all members of ALL voice channels to a specified voice channel.",
@@ -444,7 +418,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _pullall (self ,ctx ,*,channel :discord .VoiceChannel ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -481,7 +455,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _move (self ,ctx ,member :discord .Member ,channel :discord .VoiceChannel ):
         if member .voice is None :
             embed =discord .Embed (description =
@@ -518,7 +492,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (administrator =True )
 
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _pull (self ,ctx ,member :discord .Member ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -563,7 +537,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (manage_roles =True )
     @commands .bot_has_permissions (manage_roles =True )
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _lock (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -574,9 +548,12 @@ class Voice (commands .Cog ):
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
-        await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
-        connect =False ,
+        if not await allowed_in (ctx ,ctx .author .voice .channel ,"manage_roles"):
+            return await ctx .reply (view=V2.simple(f"You need the **Manage Permissions** permission in {ch} to do that."))
+        result =await deny_everyone ([ctx .author .voice .channel ],"connect",
         reason =f"Locked by {str(ctx.author)}")
+        if result .failed :
+            return await ctx .reply (view=V2.simple(f"{E.ERROR} I couldn't change the permissions of {ch}."))
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been locked.",
@@ -594,7 +571,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (manage_roles =True )
     @commands .bot_has_permissions (manage_roles =True )
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _unlock (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -605,9 +582,14 @@ class Voice (commands .Cog ):
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
-        await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
-        connect =True ,
+        if not await allowed_in (ctx ,ctx .author .voice .channel ,"manage_roles"):
+            return await ctx .reply (view=V2.simple(f"You need the **Manage Permissions** permission in {ch} to do that."))
+        result =await restore_everyone ([ctx .author .voice .channel ],"connect",
         reason =f"Unlocked by {str(ctx.author)}")
+        if result .failed :
+            return await ctx .reply (view=V2.simple(f"{E.ERROR} I couldn't change the permissions of {ch}."))
+        if result .still_closed :
+            return await ctx .reply (view=V2.simple(f"{ch} has no @everyone restriction of its own, but the server's @everyone role lacks **Connect**, so it stays locked."))
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been unlocked.",
@@ -625,7 +607,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (manage_roles =True )
     @commands .bot_has_permissions (manage_roles =True )
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _private (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -636,10 +618,12 @@ class Voice (commands .Cog ):
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
-        await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
-        connect =False ,
-        view_channel =False ,
+        if not await allowed_in (ctx ,ctx .author .voice .channel ,"manage_roles"):
+            return await ctx .reply (view=V2.simple(f"You need the **Manage Permissions** permission in {ch} to do that."))
+        result =await deny_everyone ([ctx .author .voice .channel ],"connect","view_channel",
         reason =f"Made private by {str(ctx.author)}")
+        if result .failed :
+            return await ctx .reply (view=V2.simple(f"{E.ERROR} I couldn't change the permissions of {ch}."))
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been made private.",
@@ -657,7 +641,7 @@ class Voice (commands .Cog ):
     @commands .has_permissions (manage_roles =True )
     @commands .bot_has_permissions (manage_roles =True )
     @commands .cooldown (1 ,10 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def _unprivate (self ,ctx ):
         if ctx .author .voice is None :
             embed =discord .Embed (description =
@@ -668,10 +652,14 @@ class Voice (commands .Cog ):
             embed .set_thumbnail (url =emoji_url(E.MEET))
             return await ctx.reply(view=V2.embed_to_v2(embed))
         ch =ctx .author .voice .channel .mention
-        await ctx .author .voice .channel .set_permissions (ctx .guild .default_role ,
-        connect =True ,
-        view_channel =True ,
+        if not await allowed_in (ctx ,ctx .author .voice .channel ,"manage_roles"):
+            return await ctx .reply (view=V2.simple(f"You need the **Manage Permissions** permission in {ch} to do that."))
+        result =await restore_everyone ([ctx .author .voice .channel ],"connect","view_channel",
         reason =f"Made public by {str(ctx.author)}")
+        if result .failed :
+            return await ctx .reply (view=V2.simple(f"{E.ERROR} I couldn't change the permissions of {ch}."))
+        if result .still_closed :
+            return await ctx .reply (view=V2.simple(f"{ch} has no @everyone restriction of its own, but the server's @everyone role lacks **View Channels** or **Connect**, so it stays private."))
         embed2 =discord .Embed (title =f"{E.VERIFIED}Success",
 
         description =f"{ch} has been made public.",

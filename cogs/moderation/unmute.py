@@ -1,10 +1,12 @@
 import discord
 from discord .ext import commands
 from discord import ui
+import re
 from utils .Tools import *
 from datetime import timedelta
 from utils.emojis import E, emoji_url
 from core.v2 import V2
+from ._shared import Denied ,audit_reason ,check_click ,rank_error ,send_dm ,tell
 
 class MuteUnmuteView (ui .View ):
     def __init__ (self ,user ,author ):
@@ -34,11 +36,6 @@ class MuteUnmuteView (ui .View ):
         modal =MuteReasonModal (user =self .user ,author =self .author ,view =self )
         await interaction .response .send_modal (modal )
 
-        for item in self .children :
-            if item .label !="Delete":
-                item .disabled =True
-        await self .message .edit(content=None, view=V2.refresh(self))
-
     @ui .button (style =discord .ButtonStyle .gray ,emoji =E.DELETE)
     async def delete (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
         await interaction .message .delete ()
@@ -60,22 +57,30 @@ class MuteReasonModal (ui .Modal ):
         time_seconds =self .parse_duration (time_str )
 
         if time_seconds is None :
-            await interaction .response .send_message (view=V2.simple(f"Invalid time format! Please provide in m (minutes), h (hours), or d (days)."),ephemeral =True )
+            await interaction .response .send_message (view=V2.simple("Invalid time format! Please provide in m (minutes), h (hours), or d (days), up to 28 days."),ephemeral =True )
             return
+        if time_str .strip ().isdigit ():
+            time_str =f"{time_str.strip()}m"
+
+        # Same rules as the mute command, checked now: ranks may have changed since the card was sent.
+        member =interaction .guild .get_member (self .user .id )
+        problem =rank_error (interaction .guild ,interaction .user ,member ,"timeout")if member else "That user is not in this server any more."
+        if problem :
+            return await tell (interaction ,f"{E.ERROR} {problem}")
+        try :
+            refund =await check_click (interaction ,"mute","moderate_members")
+        except Denied as error :
+            return await tell (interaction ,str (error ))
+        await interaction .response .defer ()
 
         try :
-            await self .user .edit (timed_out_until =discord .utils .utcnow ()+timedelta (seconds =time_seconds ))
-        except discord .Forbidden :
-            pass
-            return
-
-        try :
-            await self .user .send (view=V2.simple(f"{E.WARN} You have been muted in **{interaction.guild.name}** for {time_str}. Reason: {reason}"))
-            dm_status ="Yes"
-        except discord .Forbidden :
-            dm_status ="No"
+            await member .edit (timed_out_until =discord .utils .utcnow ()+timedelta (seconds =time_seconds ),reason =audit_reason (f"Muted by {self.author} for {time_str}. Reason: {reason}"))
         except discord .HTTPException :
-            dm_status ="No"
+            await refund ()
+            return await tell (interaction ,f"{E.ERROR} I couldn't timeout that user. Check my **Moderate Members** permission and role position.")
+
+        dm =await send_dm (self .user ,f"{E.WARN} You have been muted in **{interaction.guild.name}** for {time_str}. Reason: {reason}")
+        dm_status ="Yes"if dm else "No"
 
         success_embed =discord .Embed (
         description =f"** Target User:** [{self.user}](https://discord.com/users/{self.user.id})\n**User Mention:** {self.user.mention}\n**Reason:** {reason}\n **DM Sent:** {dm_status}",
@@ -87,33 +92,18 @@ class MuteReasonModal (ui .Modal ):
         success_embed .set_footer (text =f"Requested by {self.author}",icon_url =self .author .avatar .url if self .author .avatar else self .author .default_avatar .url )
         success_embed .timestamp =discord .utils .utcnow ()
 
-        await interaction.response.edit_message(content=None, view=V2.from_view(success_embed, self.view))
-
         for item in self .view .children :
             if item .label !="Delete":
                 item .disabled =True
-        await self .view .message .edit(content=None, view=V2.refresh(self.view))
+        await interaction.edit_original_response(content=None, view=V2.from_view(success_embed, self.view))
 
     def parse_duration (self ,duration_str :str )->int :
-        try :
-            if duration_str .endswith ("m"):
-                duration =int (duration_str [:-1 ])
-                return duration *60
-            elif duration_str .endswith ("h"):
-                duration =int (duration_str [:-1 ])
-                return duration *3600
-            elif duration_str .endswith ("d"):
-                duration =int (duration_str [:-1 ])
-                return duration *86400
-            else :
-
-                duration =int (duration_str )
-                if duration >60 :
-                    return (duration //60 )*3600
-                else :
-                    return duration *60
-        except ValueError :
+        """Seconds, or None if it can't be read or is over Discord's 28 days. No unit means minutes."""
+        match =re .fullmatch (r"(\d+)\s*([mhd]?)",duration_str .strip ().lower ())
+        if not match :
             return None
+        seconds =int (match .group (1 ))*{"":60 ,"m":60 ,"h":3600 ,"d":86400 }[match .group (2 )]
+        return seconds if 0 <seconds <=28 *86400 else None
 
 class Unmute (commands .Cog ):
     def __init__ (self ,bot ):
@@ -131,7 +121,7 @@ class Unmute (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,10 ,commands .BucketType .member )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (moderate_members =True )
     @commands .bot_has_permissions (moderate_members =True )

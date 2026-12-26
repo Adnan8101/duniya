@@ -4,6 +4,7 @@ from discord import ui
 from utils.emojis import E
 from utils .Tools import *
 from core.v2 import V2
+from ._shared import Denied ,audit_reason ,check_click ,is_banned ,retract_dm ,send_dm ,tell
 
 class BanSuccessContainer(ui.Container):
     def __init__(self, user, author, dm_status, reason):
@@ -57,23 +58,29 @@ class UnbanModal(ui.Modal):
         reason = self.reason_input.value or "No reason provided"
 
         try:
-            await self.user.send(view=V2.simple(f"{E.VERIFIED} You have been Unbanned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}"))
-            dm_status = "Yes"
-        except (discord.Forbidden, discord.HTTPException):
-            dm_status = "No"
+            refund = await check_click(interaction, "unban", "ban_members")
+        except Denied as error:
+            return await tell(interaction, str(error))
+        await interaction.response.defer()
 
         try:
-            await interaction.guild.unban(self.user, reason=f"Unban requested by {self.author}")
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            pass
+            await interaction.guild.unban(self.user, reason=audit_reason(f"Unban requested by {self.author} for reason: {reason}"))
+        except discord.HTTPException as error:
+            await refund()
+            text = "That user is not banned any more." if isinstance(error, discord.NotFound) else "I couldn't unban that user. Check my **Ban Members** permission."
+            return await tell(interaction, f"{E.ERROR} {text}")
+
+        dm = await send_dm(self.user, f"{E.VERIFIED} You have been Unbanned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}")
+        dm_status = "Yes" if dm else "No"
 
         from .unban import UnbanSuccessContainer
         success_container = UnbanSuccessContainer(self.user, self.author, dm_status, reason)
         self.view.clear_items()
         self.view.add_item(success_container)
+        self.view.wire_buttons()
 
         try:
-            await interaction.response.edit_message(view=self.view)
+            await interaction.edit_original_response(view=self.view)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             pass
 
@@ -90,8 +97,13 @@ class BanLayoutView(ui.LayoutView):
             container = BanSuccessContainer(user, author, dm_status, reason)
 
         self.add_item(container)
+        self.wire_buttons()
+
+    def wire_buttons(self):
         for i in self.walk_children():
-            if isinstance(i, ui.Button): i.callback = self.interaction_handler
+            if isinstance(i, ui.Button):
+                i.callback = self.interaction_handler
+                i.disabled = self.is_finished()
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user != self.author:
@@ -120,6 +132,9 @@ class BanLayoutView(ui.LayoutView):
         if custom_id == "unban_user":
             modal = UnbanModal(user=self.user, author=self.author, view=self)
             await interaction.response.send_modal(modal)
+        elif custom_id == "ban_user":
+            from .unban import ReasonModal
+            await interaction.response.send_modal(ReasonModal(user=self.user, author=self.author, view=self))
         elif custom_id == "delete_message":
             try:
                 await interaction.message.delete()
@@ -143,7 +158,7 @@ class Ban (commands .Cog ):
     @ignore_check ()
     @top_check ()
     @commands .cooldown (1 ,10 ,commands .BucketType .member )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (ban_members =True )
     @commands .bot_has_permissions (ban_members =True )
@@ -157,14 +172,13 @@ class Ban (commands .Cog ):
                 await ctx .send (view=V2.simple(f"User with ID {user.id} not found."))
                 return
 
-        bans =[entry async for entry in ctx .guild .bans ()]
-        if any (ban_entry .user .id ==user .id for ban_entry in bans ):
+        if await is_banned (ctx .guild ,user ):
             view = BanLayoutView(user=user, author=ctx.author, is_banned=True)
             message = await ctx.reply(view=view)
             view.message = message
             return
 
-        if member ==ctx .guild .owner :
+        if user .id ==ctx .guild .owner_id :
             error =discord .Embed (color =self .color ,description ="I can't ban the Server Owner!")
             error .set_author (name ="Error Banning User",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
@@ -187,15 +201,14 @@ class Ban (commands .Cog ):
                     await ctx.reply(view=V2.embed_to_v2(error))
                     return
 
-        try :
-            await user .send (view=V2.simple(f"{E.WARN} You have been banned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}"))
-            dm_status ="Yes"
-        except discord .Forbidden :
-            dm_status ="No"
-        except discord .HTTPException :
-            dm_status ="No"
+        dm =await send_dm (user ,f"{E.WARN} You have been banned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}")
+        dm_status ="Yes"if dm else "No"
 
-        await ctx .guild .ban (user ,reason =f"Ban requested by {ctx.author} for reason: {reason or 'No reason provided'}")
+        try :
+            await ctx .guild .ban (user ,reason =audit_reason (f"Ban requested by {ctx.author} for reason: {reason or 'No reason provided'}"))
+        except discord .HTTPException :
+            await retract_dm (dm )
+            raise
 
         reasonn = reason or "No reason provided"
 

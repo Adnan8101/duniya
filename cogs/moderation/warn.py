@@ -86,7 +86,7 @@ class Warn (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,10 ,commands .BucketType .member )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (moderate_members =True )
 
@@ -149,10 +149,17 @@ class Warn (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,10 ,commands .BucketType .member )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (moderate_members =True )
     async def clearwarns (self ,ctx ,user :discord .Member ):
+        if ctx .author !=ctx .guild .owner :
+            if user ==ctx .author :
+                return await ctx .reply (view=V2.simple("You cannot clear your own warnings."))
+
+            if ctx .author .top_role <=user .top_role :
+                return await ctx .reply (view=V2.simple("You cannot clear the warnings of a member with a higher or equal role."))
+
         try :
             await self .reset_warns (ctx .guild .id ,user .id )
             embed =discord .Embed (description =f"{E.VERIFIED} | All warnings have been cleared for **{user}** in this guild.",color =self .color )

@@ -6,6 +6,7 @@ import re
 from utils.emojis import E
 from utils .Tools import *
 from core.v2 import V2
+from ._shared import Denied ,audit_reason ,check_click ,send_dm ,tell
 
 class TimeoutView (ui .View ):
     def __init__ (self ,user ,author ):
@@ -25,7 +26,10 @@ class TimeoutView (ui .View ):
         for item in self .children :
             item .disabled =True
         if self .message :
-            await self .message .edit(content=None, view=V2.refresh(self))
+            try :
+                await self .message .edit(content=None, view=V2.refresh(self))
+            except discord .HTTPException :
+                pass
 
     @ui .button (label ="Unmute",style =discord .ButtonStyle .success )
     async def unmute (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
@@ -79,12 +83,19 @@ class ReasonModal (ui .Modal ):
     async def on_submit (self ,interaction :discord .Interaction ):
         reason =self .reason_input .value or "No reason provided"
         try :
-            await self .user .send (view=V2.simple(f"You have been Unmuted in **{self.author.guild.name}** by **{self.author}**. Reason: {reason or 'No reason provided'}"))
-            dm_status ="Yes"
-        except discord .Forbidden :
-            dm_status ="No"
+            refund =await check_click (interaction ,"unmute","moderate_members")
+        except Denied as error :
+            return await tell (interaction ,str (error ))
+        await interaction .response .defer ()
+
+        try :
+            await self .user .edit (timed_out_until =None ,reason =audit_reason (f"Unmute requested by {self.author} for reason: {reason}"))
         except discord .HTTPException :
-            dm_status ="No"
+            await refund ()
+            return await tell (interaction ,f"{E.ERROR} I couldn't unmute that user. Check my **Moderate Members** permission and role position.")
+
+        dm =await send_dm (self .user ,f"You have been Unmuted in **{self.author.guild.name}** by **{self.author}**. Reason: {reason}")
+        dm_status ="Yes"if dm else "No"
 
         embed =discord .Embed (description =f"** Target User:** [{self.user}](https://discord.com/users/{self.user.id})\n **User Mention:** {self.user.mention}\n** DM Sent:** {dm_status}\n**Reason:** {reason}",color =0x000000 )
         embed .set_author (name =f"Successfully Unmuted {self.user.name}",icon_url =self .user .avatar .url if self .user .avatar else self .user .default_avatar .url )
@@ -92,11 +103,9 @@ class ReasonModal (ui .Modal ):
         embed .set_footer (text =f"Requested by {self.author}",icon_url =self .author .avatar .url if self .author .avatar else self .author .default_avatar .url )
         embed .timestamp =discord .utils .utcnow ()
 
-        await self .user .edit (timed_out_until =None ,reason =f"Unmute requested by {self.author}")
-        await interaction.response.edit_message(content=None, view=V2.from_view(embed, self.view))
         for item in self .view .children :
             item .disabled =True
-        await interaction .message .edit(content=None, view=V2.refresh(self.view))
+        await interaction.edit_original_response(content=None, view=V2.from_view(embed, self.view))
 
 class Mute (commands .Cog ):
     def __init__ (self ,bot ):
@@ -128,7 +137,7 @@ class Mute (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,10 ,commands .BucketType .member )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (moderate_members =True )
     @commands .bot_has_permissions (moderate_members =True )
@@ -170,15 +179,10 @@ class Mute (commands .Cog ):
             error .set_footer (text =f"Requested by {ctx.author}",icon_url =self .get_user_avatar (ctx .author ))
             return await ctx.send(view=V2.embed_to_v2(error))
 
-        try :
-            await user .send (view=V2.simple(f"{E.WARN} You have been muted in **{ctx.guild.name}** by **{ctx.author}** for {duration_text}. Reason: {reason or 'None'}"))
-            dm_status ="Yes"
-        except discord .Forbidden :
-            dm_status ="No"
-        except discord .HTTPException :
-            dm_status ="No"
+        await user .edit (timed_out_until =discord .utils .utcnow ()+time_delta ,reason =audit_reason (f"Muted by {ctx.author} for {duration_text}. Reason: {reason or 'None'}"))
 
-        await user .edit (timed_out_until =discord .utils .utcnow ()+time_delta ,reason =f"Muted by {ctx.author} for {duration_text}. Reason: {reason or 'None'}")
+        dm =await send_dm (user ,f"{E.WARN} You have been muted in **{ctx.guild.name}** by **{ctx.author}** for {duration_text}. Reason: {reason or 'None'}")
+        dm_status ="Yes"if dm else "No"
 
         embed =discord .Embed (description =f"** Target User:** [{user}](https://discord.com/users/{user.id})\n"
         f" **User Mention:** {user.mention}\n"

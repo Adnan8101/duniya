@@ -4,14 +4,19 @@ from discord import ui
 from utils.emojis import E
 from utils .Tools import *
 from core.v2 import V2
+from ._shared import audit_reason ,retract_dm ,send_dm
 
 class KickView (ui .View ):
-    def __init__ (self ,member ):
+    def __init__ (self ,member ,author ):
         super ().__init__ (timeout =120 )
         self .member =member
+        self .author =author
         self .message =None
 
     async def interaction_check (self ,interaction :discord .Interaction )->bool :
+        if interaction .user !=self .author :
+            await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this!"),ephemeral =True )
+            return False
         return True
 
     async def on_timeout (self ):
@@ -67,20 +72,19 @@ class Kick (commands .Cog ):
             description =f"**Member Not Found:** The specified member does not exist in this server.",
             color =self .color
             )
-            view =KickView (member )
+            view =KickView (member ,ctx .author )
             message =await ctx.send(view=V2.from_view(embed, view))
             view .message =message
             return
 
-        dm_status ="Yes"
-        try :
-            await member .send (view=V2.simple(f"You have been kicked from **{ctx.guild.name}**. Reason: {reason}"))
-        except discord .Forbidden :
-            dm_status ="No"
-        except discord .HTTPException :
-            dm_status ="No"
+        dm =await send_dm (member ,f"You have been kicked from **{ctx.guild.name}**. Reason: {reason}")
+        dm_status ="Yes"if dm else "No"
 
-        await member .kick (reason =f"Kicked by {ctx.author} | Reason: {reason}")
+        try :
+            await member .kick (reason =audit_reason (f"Kicked by {ctx.author} | Reason: {reason}"))
+        except discord .HTTPException :
+            await retract_dm (dm )
+            raise
 
         embed =discord .Embed (
         description =(
@@ -96,6 +100,6 @@ class Kick (commands .Cog ):
         embed .set_footer (text =f"Requested by {ctx.author}",icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         embed .timestamp =discord .utils .utcnow ()
 
-        view =KickView (member )
+        view =KickView (member ,ctx .author )
         message =await ctx.send(view=V2.from_view(embed, view))
         view .message =message

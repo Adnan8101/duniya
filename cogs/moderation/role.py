@@ -15,12 +15,16 @@ import time
 from datetime import datetime ,timezone ,timedelta
 from utils.emojis import E
 from core.v2 import V2
+from utils.logger import logger
+from ._shared import open_db ,role_error
 
 time_regex =re .compile (r"(?:(\d{1,5})(h|s|m|d))+?")
 time_dict ={"h":3600 ,"s":1 ,"m":60 ,"d":86400 }
 
 def convert (argument ):
-  args =argument .lower ()
+  args =argument .strip ().lower ()
+  if not re .fullmatch (r"(\d{1,5}[hsmd])+",args ):
+    raise commands .BadArgument (f"{argument} is not a valid time! Use 30s, 10m, 2h, 1d or 1h30m")
   matches =re .findall (time_regex ,args )
   time =0
   for key ,value in matches :
@@ -38,13 +42,72 @@ class Role (commands .Cog ):
   def __init__ (self ,bot ):
     self .bot =bot
     self .color =0x000000
+    self .temp_tasks ={}
+
+  async def cog_load (self ):
+    self .restore_task =self .bot .loop .create_task (self .restore_temp_roles ())
+
+  async def cog_unload (self ):
+    self .restore_task .cancel ()
+    for task in self .temp_tasks .values ():
+        task .cancel ()
+
+  async def restore_temp_roles (self ):
+    """Pick up temporary roles that were still running when the bot stopped."""
+    await self .bot .wait_until_ready ()
+    async with open_db ()as db :
+        async with db .execute ("SELECT guild_id, user_id, role_id, expires_at FROM temp_roles")as cursor :
+            rows =await cursor .fetchall ()
+    for row in rows :
+        if row [:3 ]not in self .temp_tasks :
+            self .schedule_temp_role (*row )
+
+  def schedule_temp_role (self ,guild_id ,user_id ,role_id ,expires_at ):
+    key =(guild_id ,user_id ,role_id )
+    running =self .temp_tasks .pop (key ,None )
+    if running :
+        running .cancel ()
+    self .temp_tasks [key ]=self .bot .loop .create_task (self .expire_temp_role (key ,expires_at ))
+
+  async def expire_temp_role (self ,key ,expires_at ):
+    guild_id ,user_id ,role_id =key
+    await asyncio .sleep (max (0 ,expires_at -time .time ()))
+    try :
+        for wait in (60 ,600 ,3600 ,None ):
+            try :
+                await self .remove_temp_role (*key )
+                async with open_db ()as db :
+                    await db .execute ("DELETE FROM temp_roles WHERE guild_id = ? AND user_id = ? AND role_id = ?",key )
+                    await db .commit ()
+                return
+            except Exception as e :
+                # The row stays in the table, so the next start tries again as well.
+                logger .error ("ROLE",f"Could not remove temporary role {role_id} from {user_id} in {guild_id}: {e}")
+            if wait :
+                await asyncio .sleep (wait )
+    finally :
+        if self .temp_tasks .get (key )is asyncio .current_task ():
+            del self .temp_tasks [key ]
+
+  async def remove_temp_role (self ,guild_id ,user_id ,role_id ):
+    guild =self .bot .get_guild (guild_id )
+    if guild is None :
+        raise RuntimeError ("server not available")
+    role =guild .get_role (role_id )
+    if role is None :
+        return
+    try :
+        member =guild .get_member (user_id )or await guild .fetch_member (user_id )
+        await member .remove_roles (role ,reason ="Temporary role expired")
+    except discord .NotFound :
+        pass
 
   @commands .group (name ="role",invoke_without_command =True )
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,5 ,commands .BucketType .user )
   @commands .has_permissions (manage_roles =True )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @commands .guild_only ()
   @top_check ()
   @blacklist_check ()
@@ -73,6 +136,10 @@ class Role (commands .Cog ):
         icon_url =ctx .author .display_avatar .url )
         return await ctx.send(view=V2.embed_to_v2(error))
 
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
+
     try :
         if role not in member .roles :
             await member .add_roles (role ,reason =f"Role added by {ctx.author} (ID: {ctx.author.id})")
@@ -98,12 +165,13 @@ class Role (commands .Cog ):
         color =self .color ,
         description =f"{E.WARN} I don't have permission to manage roles for this user!"
         )
-        pass
-    except Exception as e :
+        await ctx.send(view=V2.embed_to_v2(error))
+    except discord .HTTPException :
         error =discord .Embed (
         color =self .color ,
+        description =f"{E.ERROR} Discord refused to change that role. Please try again later."
         )
-        pass
+        await ctx.send(view=V2.embed_to_v2(error))
 
   @role .command (help ="Give role to member for particular time")
   @commands .bot_has_permissions (manage_roles =True )
@@ -133,18 +201,29 @@ class Role (commands .Cog ):
         embed1 .set_footer (text =f"Requested by {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         return await ctx.send(view=V2.embed_to_v2(embed1))
-    seconds =convert (time )
-    await user .add_roles (role ,reason =None )
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
+    try :
+        seconds =convert (time )
+    except commands .BadArgument :
+        seconds =0
+    if seconds <=0 :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} That is not a valid time. Use `30s`, `10m`, `2h`, `1d` or `1h30m`."))
+    await user .add_roles (role ,reason =f"Temporary role ({time}) added by {ctx.author} (ID: {ctx.author.id})")
+    expires_at =discord .utils .utcnow ().timestamp ()+seconds
+    async with open_db ()as db :
+        await db .execute ("INSERT OR REPLACE INTO temp_roles (guild_id, user_id, role_id, expires_at) VALUES (?, ?, ?, ?)",(ctx .guild .id ,user .id ,role .id ,expires_at ))
+        await db .commit ()
+    self .schedule_temp_role (ctx .guild .id ,user .id ,role .id ,expires_at )
     success =discord .Embed (
     description =
-    f"Successfully added {role.mention} to {user.mention} .",
+    f"Successfully added {role.mention} to {user.mention} for **{time}**.",
     color =self .color )
     success .set_author (name ="Success")
     success .set_footer (text =f"Requested by {ctx.author}",
     icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
     await ctx.send(view=V2.embed_to_v2(success))
-    await asyncio .sleep (seconds )
-    await user .remove_roles (role )
 
   @role .command (help ="Delete a role in the guild")
   @blacklist_check ()
@@ -174,9 +253,9 @@ class Role (commands .Cog ):
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
         return await ctx.send(view=V2.embed_to_v2(embed))
 
-    if role is None :
+    if role .managed or role .is_default ():
         embed =discord .Embed (
-        description =f"No role named {role} found in this server.",
+        description =f"{role} can't be deleted because Discord or an integration manages it.",
         color =self .color
         )
         embed .set_author (name ="Error")
@@ -221,7 +300,7 @@ class Role (commands .Cog ):
   @commands .bot_has_permissions (manage_roles =True )
   async def rename (self ,ctx ,role :discord .Role ,*,newname ):
 
-    if role .position >=ctx .author .top_role .position :
+    if ctx .author !=ctx .guild .owner and role .position >=ctx .author .top_role .position :
         embed =discord .Embed (
         description =f"You can't manage the role {role.mention} because it is higher or equal to your top role.",
         color =self .color
@@ -255,10 +334,13 @@ class Role (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,15 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @commands .guild_only ()
   @commands .has_permissions (administrator =True )
   async def role_humans (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
@@ -270,7 +352,10 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Assigning {role.mention} to all humans...")
@@ -325,10 +410,13 @@ class Role (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,10 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @commands .guild_only ()
   @commands .has_permissions (administrator =True )
   async def role_bots (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
@@ -340,7 +428,10 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Adding {role.mention} to all bots...")
@@ -395,10 +486,13 @@ class Role (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,10 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @commands .guild_only ()
   @commands .has_permissions (administrator =True )
   async def role_unverified (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
@@ -410,7 +504,10 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Adding {role.mention} to all unverified members.")
@@ -461,10 +558,13 @@ class Role (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,15 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @commands .guild_only ()
   @commands .has_permissions (administrator =True )
   async def role_all (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
@@ -476,17 +576,21 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Adding {role.mention} to all members.")
                     await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed1))
                     for member in interaction .guild .members :
-                        try :
-                            await member .add_roles (role ,reason =f"Role All Command Executed By: {ctx.author}")
-                            count +=1
-                        except Exception as e :
-                            print (e )
+                        if role not in member .roles :
+                            try :
+                                await member .add_roles (role ,reason =f"Role All Command Executed By: {ctx.author}")
+                                count +=1
+                            except Exception as e :
+                                print (e )
 
                     await interaction .channel .send (
                     view=V2.simple(f"{E.VERIFIED} | Successfully added {role.mention} to {count} member(s)."))
@@ -531,7 +635,7 @@ class Role (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,5 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @commands .guild_only ()
   @blacklist_check ()
   @commands .has_permissions (administrator =True )
@@ -546,6 +650,9 @@ class Role (commands .Cog ):
   @commands .cooldown (1 ,10 ,commands .BucketType .user )
   @commands .has_permissions (administrator =True )
   async def rrole_humans (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
@@ -557,7 +664,10 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Removing {role.mention} from all humans.")
@@ -613,6 +723,9 @@ class Role (commands .Cog ):
   @commands .cooldown (1 ,10 ,commands .BucketType .user )
   @commands .has_permissions (administrator =True )
   async def rrole_bots (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
@@ -624,7 +737,10 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Removing {role.mention} from all bots...")
@@ -680,6 +796,9 @@ class Role (commands .Cog ):
   @commands .cooldown (1 ,10 ,commands .BucketType .user )
   @commands .has_permissions (administrator =True )
   async def rrole_all (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Confirm",
         style =discord .ButtonStyle .green ,
@@ -691,7 +810,10 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             removed_count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Removing {role.mention} from all members.")
@@ -748,6 +870,9 @@ class Role (commands .Cog ):
   @commands .cooldown (1 ,10 ,commands .BucketType .user )
   @commands .has_permissions (administrator =True )
   async def rrole_unverified (self ,ctx ,*,role :discord .Role ):
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
     if ctx .author ==ctx .guild .owner or ctx .author .top_role .position >ctx .guild .me .top_role .position :
         button =Button (label ="Yes",
         style =discord .ButtonStyle .green ,
@@ -759,7 +884,10 @@ class Role (commands .Cog ):
         async def button_callback (interaction :discord .Interaction ):
             count =0
             if interaction .user ==ctx .author :
-                if interaction .guild .me .guild_permissions .manage_roles :
+                problem =role_error (interaction .guild ,interaction .user ,role )
+                if problem :
+                    await interaction.response.edit_message(content=None, view=V2.simple(f"{E.ERROR} {problem}"))
+                elif interaction .guild .me .guild_permissions .manage_roles :
                     embed1 =discord .Embed (
                     color =self .color ,
                     description =f"Removing {role.mention} from all unverified members.")

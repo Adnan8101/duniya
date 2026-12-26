@@ -560,7 +560,7 @@ class Fun (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
-  @commands .max_concurrency (5 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (5 ,per =commands .BucketType .guild ,wait =False )
   async def truth (self ,ctx ):
       status ,data =await self .fetch_json ("https://api.truthordarebot.xyz/api/truth")
       question =(data or {}).get ("question")if status ==200 else None
@@ -579,7 +579,7 @@ class Fun (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
-  @commands .max_concurrency (5 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (5 ,per =commands .BucketType .guild ,wait =False )
   async def dare (self ,ctx ):
       status ,data =await self .fetch_json ("https://api.truthordarebot.xyz/api/dare")
       question =(data or {}).get ("question")if status ==200 else None

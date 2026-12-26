@@ -3,6 +3,18 @@ from discord .ext import commands
 from datetime import datetime ,timezone
 from utils.emojis import E
 from utils .Tools import *
+from core.v2 import V2
+
+def quote (text ,limit ):
+    """Message text as a code block that fits the message and can't be closed from inside."""
+    text =(text or 'No text content').replace ('```','`\u200b``')
+    return f"```{text if len(text) <= limit else text[:limit - 1] + chr(8230)}```"
+
+async def author_only (view ,interaction ):
+    if interaction .user !=view .author :
+        await interaction .response .send_message (view=V2.simple("You are not allowed to interact with this!"),ephemeral =True )
+        return False
+    return True
 
 class Snipe (commands .Cog ):
     def __init__ (self ,bot ):
@@ -17,7 +29,7 @@ class Snipe (commands .Cog ):
         if message .channel .id not in self .snipes :
             self .snipes [message .channel .id ]=[]
         if len (self .snipes [message .channel .id ])>=10 :
-            self .snipes [message .channel .id ].pop (0 )
+            self .snipes [message .channel .id ].pop ()
 
         attachments =[]
         if message .attachments :
@@ -31,6 +43,7 @@ class Snipe (commands .Cog ):
         'author_avatar':message .author .avatar .url if message .author .avatar else None ,
         'author_id':message .author .id ,
         'content':message .content or None ,
+        'sent_at':int (message .created_at .timestamp ()),
         'deleted_at':deleted_at ,
         'attachments':attachments
         })
@@ -44,7 +57,7 @@ class Snipe (commands .Cog ):
         if before .channel .id not in self .editsnipes :
             self .editsnipes [before .channel .id ]=[]
         if len (self .editsnipes [before .channel .id ])>=10 :
-            self .editsnipes [before .channel .id ].pop (0 )
+            self .editsnipes [before .channel .id ].pop ()
 
         attachments_before =[]
         if before .attachments :
@@ -86,7 +99,7 @@ class Snipe (commands .Cog ):
 
         channel_snipes = channel_snipes[:5]
 
-        view = SnipeView(channel_snipes, 0)
+        view = SnipeView(channel_snipes, 0, ctx.author)
         await ctx.send(view=view)
 
     @commands .hybrid_command (name ='editsnipe',help ="Shows the recently edited messages in the channel.")
@@ -107,12 +120,13 @@ class Snipe (commands .Cog ):
 
         channel_editsnipes = channel_editsnipes[:5]
 
-        view = EditSnipeView(channel_editsnipes, 0)
+        view = EditSnipeView(channel_editsnipes, 0, ctx.author)
         await ctx.send(view=view)
 
 class SnipeView(discord.ui.LayoutView):
-    def __init__(self, snipes, current_page=0):
+    def __init__(self, snipes, current_page=0, author=None):
         super().__init__(timeout=300.0)
+        self.author = author
         self.snipes = snipes
         self.current_page = current_page
         self.total_pages = len(snipes)
@@ -122,6 +136,9 @@ class SnipeView(discord.ui.LayoutView):
         self.add_item(self.container)
 
         self.setup_buttons()
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await author_only(self, interaction)
 
     def setup_content(self):
         self.container.clear_items()
@@ -138,15 +155,14 @@ class SnipeView(discord.ui.LayoutView):
         author_info = f"Author: [{server_display_name}](https://discord.com/users/{uid})"
         self.container.add_item(discord.ui.TextDisplay(author_info))
 
-        sent_at = f"Sent at: <t:{deleted_at}:F>"
+        sent_at = f"Sent at: <t:{current_snipe['sent_at']}:F>\nDeleted at: <t:{deleted_at}:F>"
         self.container.add_item(discord.ui.TextDisplay(sent_at))
 
-        content = current_snipe['content'] or 'No text content'
-        self.container.add_item(discord.ui.TextDisplay(f"__**Message Content**__\n```{content}```"))
+        self.container.add_item(discord.ui.TextDisplay(f"__**Message Content**__\n{quote(current_snipe['content'], 2400)}"))
 
         if current_snipe['attachments']:
             attachment_links = "\n".join([f"[{attachment['name']}]({attachment['url']})" for attachment in current_snipe['attachments']])
-            self.container.add_item(discord.ui.TextDisplay(f"**📎 Attachments:**\n{attachment_links}"))
+            self.container.add_item(discord.ui.TextDisplay(f"**📎 Attachments:**\n{V2._clamp(attachment_links, 1000)}"))
 
         self.container.add_item(discord.ui.Separator())
 
@@ -209,15 +225,16 @@ class SnipeView(discord.ui.LayoutView):
         try:
             await interaction.message.delete()
         except discord.Forbidden:
-            await interaction.followup.edit_message(interaction.message.id, content="Message deleted.", view=None)
+            await interaction.followup.edit_message(interaction.message.id, view=V2.simple("Message deleted."))
         except discord.NotFound:
             pass
         finally:
             self.stop()
 
 class EditSnipeView(discord.ui.LayoutView):
-    def __init__(self, editsnipes, current_page=0):
+    def __init__(self, editsnipes, current_page=0, author=None):
         super().__init__(timeout=300.0)
+        self.author = author
         self.editsnipes = editsnipes
         self.current_page = current_page
         self.total_pages = len(editsnipes)
@@ -227,6 +244,9 @@ class EditSnipeView(discord.ui.LayoutView):
         self.add_item(self.container)
 
         self.setup_buttons()
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await author_only(self, interaction)
 
     def setup_content(self):
         self.container.clear_items()
@@ -246,12 +266,12 @@ class EditSnipeView(discord.ui.LayoutView):
         edited_time = f"Edited at: <t:{edited_at}:F>"
         self.container.add_item(discord.ui.TextDisplay(edited_time))
 
-        content_before = current_editsnipe['content_before'] or 'No text content'
-        self.container.add_item(discord.ui.TextDisplay(f"__**Message Content**__\n```{content_before}```"))
+        self.container.add_item(discord.ui.TextDisplay(f"__**Before**__\n{quote(current_editsnipe['content_before'], 1200)}"))
+        self.container.add_item(discord.ui.TextDisplay(f"__**After**__\n{quote(current_editsnipe['content_after'], 1200)}"))
 
         if current_editsnipe['attachments_before']:
             attachment_links = "\n".join([f"[{attachment['name']}]({attachment['url']})" for attachment in current_editsnipe['attachments_before']])
-            self.container.add_item(discord.ui.TextDisplay(f"**📎 Attachments:**\n{attachment_links}"))
+            self.container.add_item(discord.ui.TextDisplay(f"**📎 Attachments:**\n{V2._clamp(attachment_links, 1000)}"))
 
         self.container.add_item(discord.ui.Separator())
 
@@ -314,7 +334,7 @@ class EditSnipeView(discord.ui.LayoutView):
         try:
             await interaction.message.delete()
         except discord.Forbidden:
-            await interaction.followup.edit_message(interaction.message.id, content="Message deleted.", view=None)
+            await interaction.followup.edit_message(interaction.message.id, view=V2.simple("Message deleted."))
         except discord.NotFound:
             pass
         finally:

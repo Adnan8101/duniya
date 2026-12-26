@@ -26,6 +26,7 @@ from typing import *
 from utils.emojis import E
 from discord .utils import utcnow
 from core.v2 import V2
+from ._shared import allowed_in ,deny_everyone ,restore_everyone ,role_error
 
 time_regex =re .compile (r"(?:(\d{1,5})(h|s|m|d))+?")
 time_dict ={"h":3600 ,"s":1 ,"m":60 ,"d":86400 }
@@ -84,18 +85,70 @@ _SAFE_OPS = {
     ast.Pow: lambda a, b: _op.pow(a, b) if abs(b) <= 1000 else (_ for _ in ()).throw(ValueError("Exponent too large")),
     ast.USub: _op.neg, ast.UAdd: _op.pos,
 }
+# Limits for the calculator. Sizes are checked before anything is computed, so a short
+# expression like ((9**1000)**1000)**1000 can't keep the bot busy.
+MAX_CALC_LENGTH = 500
+MAX_CALC_BITS = 8192
+
+class CalcTooLarge(ValueError):
+    pass
+
+def _check_size(op, left, right):
+    if not isinstance(left, int):
+        return
+    if isinstance(op, ast.Mult) and isinstance(right, int):
+        bits = left.bit_length() + right.bit_length()
+    elif isinstance(op, ast.Pow):
+        bits = left.bit_length() * abs(right)
+    else:
+        return
+    if bits > MAX_CALC_BITS:
+        raise CalcTooLarge("Result too large")
+
 def _safe_math_eval(expr: str):
+    if len(expr) > MAX_CALC_LENGTH:
+        raise CalcTooLarge("Expression too long")
     def _eval(node):
         if isinstance(node, ast.Expression):
             return _eval(node.body)
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            if isinstance(node.value, int) and node.value.bit_length() > MAX_CALC_BITS:
+                raise CalcTooLarge("Number too large")
             return node.value
         if isinstance(node, ast.BinOp) and type(node.op) in _SAFE_OPS:
-            return _SAFE_OPS[type(node.op)](_eval(node.left), _eval(node.right))
+            left, right = _eval(node.left), _eval(node.right)
+            _check_size(node.op, left, right)
+            return _SAFE_OPS[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and type(node.op) in _SAFE_OPS:
             return _SAFE_OPS[type(node.op)](_eval(node.operand))
         raise ValueError("Unsupported expression")
     return _eval(ast.parse(expr, mode="eval"))
+
+MAX_ICON_BYTES = 256 * 1024  # Discord's own limit for role icons
+
+async def fetch_icon (url ):
+    timeout =aiohttp .ClientTimeout (total =10 )
+    async with aiohttp .ClientSession (timeout =timeout )as session :
+        async with session .get (url ,allow_redirects =False )as r :
+            if r .status !=200 :
+                raise ValueError (f"Icon download returned HTTP {r.status}")
+            data =bytearray ()
+            async for chunk in r .content .iter_chunked (65536 ):
+                data +=chunk
+                if len (data )>MAX_ICON_BYTES :
+                    raise ValueError ("Icon is larger than 256 KB")
+            return bytes (data )
+
+def all_note (result ,state ,undo =None ):
+    """What a lockall/hideall style command left alone, so the total is not misleading."""
+    note =""
+    if result .untouched and undo :
+        note +=f"\n{result.untouched} channel(s) stay {state} because I have no record of closing them. Use `{undo} <channel>` to open one."
+    elif result .untouched :
+        note +=f"\n{result.untouched} channel(s) were already {state}."
+    if result .failed :
+        note +=f"\n{E.WARN} {result.failed} channel(s) could not be changed. Check my permissions there."
+    return note
 
 class Moderation (commands .Cog ):
 
@@ -122,6 +175,8 @@ class Moderation (commands .Cog ):
   @ ignore_check ()
   @ commands .cooldown (1 ,3 ,commands .BucketType .user )
   async def enlarge (self ,ctx ,emoji :Union [discord .Emoji ,discord .PartialEmoji ,str ]):
+    if isinstance (emoji ,str ):
+        return await ctx .send (view=V2.simple(f"{E.ERROR} Please provide a custom emoji."))
     url =emoji .url
     await ctx .send (url )
 
@@ -130,7 +185,7 @@ class Moderation (commands .Cog ):
   usage ="unlockall")
   @ blacklist_check ()
   @ ignore_check ()
-  @ commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @ commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @ commands .guild_only ()
   @ commands .has_permissions (administrator =True )
   @ commands .cooldown (1 ,15 ,commands .BucketType .channel )
@@ -143,25 +198,16 @@ class Moderation (commands .Cog ):
           style =discord .ButtonStyle .red ,
           emoji =E.WARN)
           async def button_callback (interaction :discord .Interaction ):
-              a =0
               if interaction .user ==ctx .author :
                   if interaction .guild .me .guild_permissions .manage_roles :
                       embed1 =discord .Embed (
                       color =self .color ,
                       description =f"Unlocking all channels in {ctx.guild.name} .")
                       await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed1))
-                      for channel in interaction .guild .channels :
-                          try :
-                              await channel .set_permissions (
-                              ctx .guild .default_role ,
-                              overwrite =discord .PermissionOverwrite (send_messages =True ,
-                              read_messages =True ),
-                              reason ="Unlockall Command Executed By: {}".format (ctx .author ))
-                              a +=1
-                          except Exception as e :
-                              print (e )
+                      result =await restore_everyone (interaction .guild .channels ,"send_messages",remembered_only =True ,
+                      reason ="Unlockall Command Executed By: {}".format (ctx .author ))
                       await interaction .channel .send (
-                      view=V2.simple(f"{E.UNLOCK} | Successfully Unlocked {a} Channels"))
+                      view=V2.simple(f"{E.UNLOCK} | Successfully Unlocked {result.changed} Channels"+all_note (result ,"locked","unlock")))
                       return
                   else :
                     await interaction.response.edit_message(content=None, view=V2.simple(f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage roles` permissions and try again."))
@@ -200,7 +246,7 @@ class Moderation (commands .Cog ):
   usage ="lockall")
   @ blacklist_check ()
   @ ignore_check ()
-  @ commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @ commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @ commands .guild_only ()
   @ commands .has_permissions (administrator =True )
   @ commands .cooldown (1 ,15 ,commands .BucketType .channel )
@@ -213,25 +259,16 @@ class Moderation (commands .Cog ):
           style =discord .ButtonStyle .red ,
           emoji =E.ERROR)
           async def button_callback (interaction :discord .Interaction ):
-              a =0
               if interaction .user ==ctx .author :
                   if interaction .guild .me .guild_permissions .manage_roles :
                       embed1 =discord .Embed (
                       color =self .color ,
                       description =f"Locking all channels in {ctx.guild.name}...")
                       await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed1))
-                      for channel in interaction .guild .channels :
-                          try :
-                              await channel .set_permissions (ctx .guild .default_role ,
-                              overwrite =discord .PermissionOverwrite (
-                              send_messages =False ,
-                              read_messages =True ),
-                              reason ="Lockall command executed by: {}".format (ctx .author ))
-                              a +=1
-                          except Exception as e :
-                              print (e )
+                      result =await deny_everyone (interaction .guild .channels ,"send_messages",
+                      reason ="Lockall command executed by: {}".format (ctx .author ))
                       await interaction .channel .send (
-                      view=V2.simple(f"{E.VERIFIED}| Successfully locked {a} Channels"))
+                      view=V2.simple(f"{E.VERIFIED}| Successfully locked {result.changed} Channels"+all_note (result ,"locked")))
                       return
                   else :
                     await interaction.response.edit_message(content=None, view=V2.simple(f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage roles` permissions and try again."))
@@ -300,6 +337,10 @@ class Moderation (commands .Cog ):
         icon_url =ctx .author .display_avatar .url )
         return await ctx.send(view=V2.embed_to_v2(error))
 
+    problem =role_error (ctx .guild ,ctx .author ,role )
+    if problem :
+        return await ctx .send (view=V2.simple(f"{E.ERROR} {problem}"))
+
     try :
         if role not in member .roles :
             await member .add_roles (role ,reason =f"Role added by {ctx.author} (ID: {ctx.author.id})")
@@ -325,18 +366,19 @@ class Moderation (commands .Cog ):
         color =self .color ,
         description =f"{E.WARN} I don't have permission to manage roles for this user!"
         )
-        pass
-    except Exception as e :
+        await ctx.send(view=V2.embed_to_v2(error))
+    except discord .HTTPException :
         error =discord .Embed (
         color =self .color ,
+        description =f"{E.ERROR} Discord refused to change that role. Please try again later."
         )
-        pass
+        await ctx.send(view=V2.embed_to_v2(error))
 
   @ commands .hybrid_command (name ="hideall",help ="Hides all the channels .",
   usage ="hideall")
   @ blacklist_check ()
   @ ignore_check ()
-  @ commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @ commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @ commands .guild_only ()
   @ commands .has_permissions (administrator =True )
   @ commands .cooldown (1 ,15 ,commands .BucketType .channel )
@@ -349,22 +391,16 @@ class Moderation (commands .Cog ):
           style =discord .ButtonStyle .red ,
           emoji =E.ERROR)
           async def button_callback (interaction :discord .Interaction ):
-              a =0
               if interaction .user ==ctx .author :
                   if interaction .guild .me .guild_permissions .manage_roles :
                       embed1 =discord .Embed (
                       color =self .color ,
                       description =f"Hiding all channels in {ctx.guild.name} ...")
                       await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed1))
-                      for channel in interaction .guild .channels :
-                          try :
-                              await channel .set_permissions (ctx .guild .default_role ,view_channel =False ,
-                              reason ="Hideall Executed by: {}".format (ctx .author ))
-                              a +=1
-                          except Exception as e :
-                              print (e )
+                      result =await deny_everyone (interaction .guild .channels ,"view_channel",
+                      reason ="Hideall Executed by: {}".format (ctx .author ))
                       await interaction .channel .send (
-                      view=V2.simple(f"{E.VERIFIED} | Successfully Hidden {a} Channel(s) ."))
+                      view=V2.simple(f"{E.VERIFIED} | Successfully Hidden {result.changed} Channel(s) ."+all_note (result ,"hidden")))
                       return
                   else :
                     await interaction.response.edit_message(content=None, view=V2.simple(f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage channels` permissions and try again."))
@@ -402,7 +438,7 @@ class Moderation (commands .Cog ):
   usage ="unhideall")
   @ blacklist_check ()
   @ ignore_check ()
-  @ commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @ commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @ commands .guild_only ()
   @ commands .has_permissions (administrator =True )
   @ commands .cooldown (1 ,15 ,commands .BucketType .channel )
@@ -415,22 +451,16 @@ class Moderation (commands .Cog ):
           style =discord .ButtonStyle .red ,
           emoji =E.ERROR)
           async def button_callback (interaction :discord .Interaction ):
-              a =0
               if interaction .user ==ctx .author :
                   if interaction .guild .me .guild_permissions .manage_roles :
                       embed1 =discord .Embed (
                       color =self .color ,
                       description =f"Unhiding all channels in {ctx.guild.name} .")
                       await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed1))
-                      for channel in interaction .guild .channels :
-                          try :
-                              await channel .set_permissions (ctx .guild .default_role ,view_channel =True ,
-                              reason ="Unhideall Command Executed By: {}".format (ctx .author ))
-                              a +=1
-                          except Exception as e :
-                              print (e )
+                      result =await restore_everyone (interaction .guild .channels ,"view_channel",remembered_only =True ,
+                      reason ="Unhideall Command Executed By: {}".format (ctx .author ))
                       await interaction .channel .send (
-                      view=V2.simple(f"{E.VERIFIED} | Successfully Unhidden {a} Channel(s) ."))
+                      view=V2.simple(f"{E.VERIFIED} | Successfully Unhidden {result.changed} Channel(s) ."+all_note (result ,"hidden","unhide")))
                       return
                   else :
                     await interaction.response.edit_message(content=None, view=V2.simple(f"{E.WARN} | It seems I'm missing the necessary permissions. Please grant me the `manage channels` permissions and try again."))
@@ -472,7 +502,7 @@ class Moderation (commands .Cog ):
   @ ignore_check ()
   @ commands .has_permissions (administrator =True )
   @ commands .cooldown (1 ,10 ,commands .BucketType .user )
-  @ commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @ commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @ commands .guild_only ()
   async def _prefix (self ,ctx :commands .Context ,prefix :str ):
       if not prefix :
@@ -501,6 +531,8 @@ class Moderation (commands .Cog ):
   @ ignore_check ()
   @ commands .has_permissions (manage_channels =True )
   async def clone (self ,ctx :commands .Context ,channel :discord .TextChannel ):
+    if not await allowed_in (ctx ,channel ,"manage_channels"):
+        return await ctx .send (view=V2.simple(f"You need the **Manage Channels** permission in {channel.mention} to do that."))
 
     if not ctx .guild .me .guild_permissions .manage_channels :
         error =discord .Embed (
@@ -510,7 +542,7 @@ class Moderation (commands .Cog ):
         error .set_author (name ="Error",icon_url ="https://i.ibb.co/TxtQNnyH/2400e46b-9674-4142-b2dc-73244e769c3b.png")
         error .set_footer (text =f"Requested by {ctx.author}",
         icon_url =ctx .author .avatar .url if ctx .author .avatar else ctx .author .default_avatar .url )
-        return
+        return await ctx.send(view=V2.embed_to_v2(error))
 
     try :
 
@@ -602,12 +634,13 @@ class Moderation (commands .Cog ):
         color =self .color ,
         description =f"{E.WARN} | I don't have permission to manage this user's nickname!"
         )
-        pass
-    except Exception as e :
+        await ctx.send(view=V2.embed_to_v2(error))
+    except discord .HTTPException :
         error =discord .Embed (
         color =self .color ,
+        description =f"{E.ERROR} | Discord refused that nickname. It can be at most 32 characters long."
         )
-        pass
+        await ctx.send(view=V2.embed_to_v2(error))
 
   @ commands .hybrid_command (name ="nuke",help ="Nukes a channel",usage ="nuke")
   @ blacklist_check ()
@@ -745,7 +778,10 @@ class Moderation (commands .Cog ):
   @ ignore_check ()
   @ commands .cooldown (1 ,2 ,commands .BucketType .user )
   @ commands .has_permissions (manage_messages =True )
+  @ commands .bot_has_permissions (manage_channels =True )
   async def _slowmode (self ,ctx :commands .Context ,seconds :int =0 ):
+    if seconds <0 :
+      return await ctx .send (view=V2.simple(f"{E.ERROR} Slowmode can't be negative."))
     if seconds >120 :
       embed =discord .Embed (description ="Slowmode can not be over 2 minutes",
       color =self .color )
@@ -773,7 +809,7 @@ class Moderation (commands .Cog ):
   @ ignore_check ()
   @ commands .cooldown (1 ,2 ,commands .BucketType .user )
   @ commands .has_permissions (manage_messages =True )
-  @ commands .bot_has_permissions (manage_messages =True )
+  @ commands .bot_has_permissions (manage_channels =True )
   async def _unslowmode (self ,ctx :commands .Context ):
     await ctx .channel .edit (slowmode_delay =0 )
     embed =discord .Embed (description ="Successfully Disabled slowmode",color =self .color )
@@ -792,6 +828,8 @@ class Moderation (commands .Cog ):
   async def _calc (self ,ctx :commands .Context ,*,expression :str ):
     try :
         allowed_chars ="0123456789+-*/.() "
+        if len (expression )>MAX_CALC_LENGTH :
+            raise CalcTooLarge ("Expression too long")
         cleaned_expression =''.join (char for char in expression if char in allowed_chars )
 
         if not cleaned_expression .strip ():
@@ -837,6 +875,8 @@ class Moderation (commands .Cog ):
         )
         error_view.add_item(error_container)
         await ctx .send (view=error_view)
+    except CalcTooLarge :
+        await ctx .send (view=V2.simple(f"🧮 **Calculator Error**\n\n{E.ERROR} **Too Large**\n\nThat calculation is too big. Use smaller numbers and at most {MAX_CALC_LENGTH} characters."))
     except (ValueError ,SyntaxError ,TypeError ):
         error_view = discord.ui.LayoutView()
         error_container = discord.ui.Container(
@@ -958,8 +998,7 @@ class Moderation (commands .Cog ):
 
         if attachment_found :
             try :
-                async with aiohttp .request ("GET",attachment_url )as r :
-                    image_data =await r .read ()
+                image_data =await fetch_icon (attachment_url )
                 await role .edit (display_icon =image_data )
                 success_embed =discord .Embed (
                 description =f"Successfully changed the icon of {role.mention}.",
@@ -990,8 +1029,7 @@ class Moderation (commands .Cog ):
     if isinstance (icon ,discord .Emoji )or isinstance (icon ,discord .PartialEmoji ):
         emoji_url =f"https://cdn.discordapp.com/emojis/{icon.id}.png"
         try :
-            async with aiohttp .request ("GET",emoji_url )as r :
-                image_data =await r .read ()
+            image_data =await fetch_icon (emoji_url )
             await role .edit (display_icon =image_data )
             success_embed =discord .Embed (
             description =f"Successfully changed the icon for {role.mention} to {icon}.",
@@ -1011,8 +1049,7 @@ class Moderation (commands .Cog ):
         if not icon .startswith ("https://"):
             return await ctx .reply (view=V2.simple("Please provide a valid link."))
         try :
-            async with aiohttp .request ("GET",icon )as r :
-                image_data =await r .read ()
+            image_data =await fetch_icon (icon )
             await role .edit (display_icon =image_data )
             success_embed =discord .Embed (
             description =f"{E.VERIFIED}| Successfully changed the icon for {role.mention}.",
@@ -1021,14 +1058,14 @@ class Moderation (commands .Cog ):
             return await ctx.reply(mention_author=False, view=V2.embed_to_v2(success_embed))
         except Exception as e :
             print (e )
-            return
+            return await ctx .reply (view=V2.simple("Failed to change the icon of the role."))
 
   @ commands .hybrid_command (name ="unbanall",
   help ="Unbans all banned members in the server.",
   usage ="unbanall")
   @ blacklist_check ()
   @ ignore_check ()
-  @ commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @ commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @ commands .guild_only ()
   @ commands .has_permissions (administrator =True )
   @ commands .cooldown (1 ,15 ,commands .BucketType .channel )
@@ -1148,7 +1185,7 @@ class Moderation (commands .Cog ):
   @ commands .has_permissions (view_audit_log =True )
   @ commands .bot_has_permissions (view_audit_log =True )
   @ commands .cooldown (1 ,5 ,commands .BucketType .user )
-  @ commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @ commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
   @ commands .guild_only ()
   async def auditlog (self ,ctx ,limit :int ):
     if limit >=31 :

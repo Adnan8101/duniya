@@ -2,7 +2,11 @@ import discord
 from discord .ext import commands
 from discord import ui
 from utils.emojis import E
+from utils .Tools import *
 from core.v2 import V2
+from ._shared import Denied ,allowed_in ,check_click ,deny_everyone ,everyone_lacks ,restore_everyone ,tell
+
+STILL_HIDDEN ="{} has no @everyone restriction of its own, but the server's @everyone role lacks **View Channels**, so it stays hidden. Allow it for a role in the channel settings to open it."
 
 class HideUnhideView (ui .View ):
     def __init__ (self ,channel ,author ,ctx ):
@@ -30,8 +34,18 @@ class HideUnhideView (ui .View ):
 
     @ui .button (label ="Unhide",style =discord .ButtonStyle .success )
     async def unhide (self ,interaction :discord .Interaction ,button :discord .ui .Button ):
-        await self .channel .set_permissions (interaction .guild .default_role ,read_messages =True )
-        await interaction .response .send_message (view=V2.simple(f"{self.channel.mention} has been unhidden."),ephemeral =True )
+        try :
+            refund =await check_click (interaction ,"unhide","manage_roles",channel =self .channel )
+        except Denied as error :
+            return await tell (interaction ,str (error ))
+        await interaction .response .defer ()
+        result =await restore_everyone ([self .channel ],"view_channel",reason =f"Unhide request by {self.author}")
+        if result .failed :
+            await refund ()
+            return await tell (interaction ,f"{E.ERROR} I couldn't change the permissions of {self.channel.mention}.")
+        if result .still_closed :
+            return await tell (interaction ,STILL_HIDDEN .format (self .channel .mention ))
+        await tell (interaction ,f"{self.channel.mention} has been unhidden.")
 
         embed =discord .Embed (
         description =f"{E.HASHTAG} **Channel**: {self.channel.mention}\n{E.VERIFIED} **Status**: Unhidden\n {E.TEXT} **Reason:** Unhide request by {self.author}",
@@ -60,11 +74,17 @@ class Hide (commands .Cog ):
     help ="Hides a channel from the default role (@everyone).",
     usage ="hide <channel>",
     aliases =["hidechannel"])
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (manage_roles =True )
     @commands .bot_has_permissions (manage_roles =True )
     async def hide_command (self ,ctx ,channel :discord .TextChannel =None ):
         channel =channel or ctx .channel
-        if not channel .permissions_for (ctx .guild .default_role ).read_messages :
+        if isinstance (channel ,discord .Thread ):
+            return await ctx .send (view=V2.simple("Threads can't be hidden. Use this in a channel or mention one."))
+        if not await allowed_in (ctx ,channel ,"manage_roles"):
+            return await ctx .send (view=V2.simple(f"You need the **Manage Permissions** permission in {channel.mention} to do that."))
+        if everyone_lacks (channel ,"view_channel"):
             embed =discord .Embed (
             description =f"**{E.HASHTAG} Channel**: {channel.mention}\n{E.VERIFIED} **Status**: Already Hidden",
             color =self .color
@@ -76,7 +96,9 @@ class Hide (commands .Cog ):
             view .message =message
             return
 
-        await channel .set_permissions (ctx .guild .default_role ,read_messages =False )
+        result =await deny_everyone ([channel ],"view_channel",reason =f"Hide request by {ctx.author}")
+        if result .failed :
+            return await ctx .send (view=V2.simple(f"{E.ERROR} I couldn't change the permissions of {channel.mention}."))
 
         embed =discord .Embed (
         description =f"{E.HASHTAG} **Channel**: {channel.mention}\n{E.VERIFIED} **Status**: Hidden\n{E.TEXT} **Reason:** Hide request by {ctx.author}",

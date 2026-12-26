@@ -3,6 +3,7 @@ from discord .ext import commands
 import aiosqlite
 import asyncio
 from utils.emojis import E
+from utils .Tools import blacklist_check ,ignore_check
 from core.v2 import V2
 
 class TopCheck (commands .Cog ):
@@ -43,6 +44,8 @@ class TopCheck (commands .Cog ):
     name ="topcheck",
     help ="Manage topcheck settings for the server.",
     invoke_without_command =True )
+    @blacklist_check ()
+    @ignore_check ()
     @commands .guild_only ()
     async def topcheck (self ,ctx ):
         embed =discord .Embed (title ="Top Check System",
@@ -67,6 +70,8 @@ class TopCheck (commands .Cog ):
     @topcheck .command (
     name ="enable",
     help ="Enable topcheck for the guild")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .guild_only ()
     async def topcheck_enable (self ,ctx ):
         if ctx .author .id !=ctx .guild .owner_id :
@@ -79,6 +84,8 @@ class TopCheck (commands .Cog ):
     @topcheck .command (
     name ="disable",
     help ="Disable topcheck for the guild")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .guild_only ()
     async def topcheck_disable (self ,ctx ):
         if ctx .author .id !=ctx .guild .owner_id :

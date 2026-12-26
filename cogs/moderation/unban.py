@@ -4,6 +4,7 @@ from discord import ui
 from utils.emojis import E
 from utils .Tools import *
 from core.v2 import V2
+from ._shared import Denied ,audit_reason ,check_click ,is_banned ,rank_error ,retract_dm ,send_dm ,tell
 
 class BanContainer(ui.Container):
     def __init__(self, user, author):
@@ -71,23 +72,35 @@ class ReasonModal(ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         reason = self.reason_input.value or "No reason provided"
 
+        # Same rules as the ban command, checked now: ranks may have changed since the card was sent.
+        member = interaction.guild.get_member(self.user.id)
+        problem = "I can't ban the Server Owner!" if self.user.id == interaction.guild.owner_id else None
+        if member is not None:
+            problem = rank_error(interaction.guild, interaction.user, member, "ban")
+        if problem:
+            return await tell(interaction, f"{E.ERROR} {problem}")
         try:
-            await self.user.send(view=V2.simple(f"{E.WARN} You have been Banned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}"))
-            dm_status = "Yes"
-        except (discord.Forbidden, discord.HTTPException):
-            dm_status = "No"
+            refund = await check_click(interaction, "ban", "ban_members", top_check=True)
+        except Denied as error:
+            return await tell(interaction, str(error))
+        await interaction.response.defer()
+
+        dm = await send_dm(self.user, f"{E.WARN} You have been Banned from **{self.author.guild.name}** by **{self.author}**. Reason: {reason}")
+        dm_status = "Yes" if dm else "No"
 
         try:
-            await interaction.guild.ban(self.user, reason=f"Ban requested by {self.author}")
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            pass
+            await interaction.guild.ban(self.user, reason=audit_reason(f"Ban requested by {self.author} for reason: {reason}"))
+        except discord.HTTPException:
+            await retract_dm(dm)
+            await refund()
+            return await tell(interaction, f"{E.ERROR} I couldn't ban that user. Check my **Ban Members** permission and role position.")
 
         success_container = BanSuccessContainer(self.user, self.author, dm_status, reason)
         self.view.clear_items()
         self.view.add_item(success_container)
 
         try:
-            await interaction.response.edit_message(view=self.view)
+            await interaction.edit_original_response(view=self.view)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             pass
 
@@ -160,26 +173,21 @@ class Unban(commands.Cog):
     @blacklist_check()
     @ignore_check()
     @commands.cooldown(1, 10, commands.BucketType.member)
-    @commands.max_concurrency(1, per=commands.BucketType.default, wait=False)
+    @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
     @commands.guild_only()
     @commands.has_permissions(ban_members=True)
     @commands.bot_has_permissions(ban_members=True)
     async def unban(self, ctx, user: discord.User, *, reason=None):
-        bans = [entry async for entry in ctx.guild.bans()]
-
-        if not any(ban_entry.user.id == user.id for ban_entry in bans):
+        if not await is_banned(ctx.guild, user):
             view = UnbanLayoutView(user=user, author=ctx.author, is_banned=False)
             message = await ctx.reply(view=view)
             view.message = message
             return
 
-        try:
-            await user.send(view=V2.simple(f"{E.VERIFIED} You have been unbanned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}"))
-            dm_status = "Yes"
-        except (discord.Forbidden, discord.HTTPException):
-            dm_status = "No"
+        await ctx.guild.unban(user, reason=audit_reason(f"Unban requested by {ctx.author} for reason: {reason or 'No reason provided'}"))
 
-        await ctx.guild.unban(user, reason=f"Unban requested by {ctx.author} for reason: {reason or 'No reason provided'}")
+        dm = await send_dm(user, f"{E.VERIFIED} You have been unbanned from **{ctx.guild.name}** by **{ctx.author}**. Reason: {reason or 'No reason provided'}")
+        dm_status = "Yes" if dm else "No"
 
         reasonn = reason or "No reason provided"
 

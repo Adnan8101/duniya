@@ -35,6 +35,12 @@ def convert (argument ):
       raise commands .BadArgument (f"{key} is not a number!")
   return round (time )
 
+def bot_purge_args (prefix ,search ):
+  """`purgebots 50` means the last 50 messages, not bot messages plus those starting with "50"."""
+  if prefix and prefix .isdigit ()and search ==100 :
+      return None ,int (prefix )
+  return prefix ,search
+
 async def do_removal (ctx ,limit ,predicate ,*,before =None ,after =None ):
   if limit >2000 :
       return await ctx .send (view=V2.simple(f"Too many messages to search given ({limit}/2000)"))
@@ -195,7 +201,7 @@ class PurgeAmountModal(ui.Modal, title="Purge Amount"):
                 return m.webhook_id is None and m.author.bot
             await do_removal(self.view.ctx, amount, predicate)
         elif self.purge_type == "files":
-            await do_removal(self.view.ctx, amount, lambda e: len(e.attachments) or len(e.embeds))
+            await do_removal(self.view.ctx, amount, lambda e: len(e.attachments))
         elif self.purge_type == "embeds":
             await do_removal(self.view.ctx, amount, lambda e: len(e.embeds))
         elif self.purge_type == "emojis":
@@ -461,6 +467,9 @@ class Message (commands .Cog ):
         await do_removal (ctx ,search ,lambda e :True )
 
   @clear .command (help ="Clears the messages of a specific user")
+  @blacklist_check ()
+  @ignore_check ()
+  @commands .cooldown (1 ,3 ,commands .BucketType .user )
   @commands .has_permissions (manage_messages =True )
   @commands .bot_has_permissions (manage_messages =True )
   async def user (self ,ctx ,member :discord .Member ,search =100 ):
@@ -489,6 +498,7 @@ class Message (commands .Cog ):
   @commands .has_permissions (manage_messages =True )
   @commands .bot_has_permissions (manage_messages =True )
   async def _bot (self ,ctx ,prefix =None ,search =100 ):
+        prefix ,search =bot_purge_args (prefix ,search )
 
         await ctx .message .delete ()
 
@@ -544,6 +554,7 @@ class Message (commands .Cog ):
   @commands .has_permissions (manage_messages =True )
   @commands .bot_has_permissions (manage_messages =True )
   async def _purgebot (self ,ctx ,prefix =None ,search =100 ):
+    prefix ,search =bot_purge_args (prefix ,search )
 
     await ctx .message .delete ()
 
