@@ -43,6 +43,7 @@ from discord.ext import commands
 __all__ = (
     "modrole",
     "modrole_exempt",
+    "role_assign_error",
     "ModroleLimitReached",
     "ModroleAccessDenied",
     "PermissionEntry",
@@ -232,6 +233,18 @@ def _command_category(command: commands.Command) -> str:
         "Invcrole": "VC Roles",
         "NotifCommands": "Notifications",
     }.get(name, name)
+
+
+def role_assign_error(author: discord.Member, role: discord.Role) -> Optional[str]:
+    """Why ``author`` may not configure ``role`` to be handed out by the bot, or None if they may."""
+    guild = role.guild
+    if role.is_default() or role.managed:
+        return f"{role.mention} is managed by Discord or an integration and can't be handed out."
+    if role >= guild.me.top_role:
+        return f"{role.mention} is not below my top role, so I can't hand it out."
+    if author.id != guild.owner_id and role >= author.top_role:
+        return f"{role.mention} is not below your own top role, so you can't configure it."
+    return None
 
 
 class PermissionRegistry:

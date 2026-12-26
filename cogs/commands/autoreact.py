@@ -1,3 +1,4 @@
+import asyncio
 import discord
 from discord import ui
 from discord .ext import commands
@@ -6,32 +7,62 @@ import re
 from utils.emojis import E
 from utils .Tools import *
 
+DB_PATH ="db/autoreact.db"
+
+# Custom emojis, flags, keycaps, and any other emoji with its skin tone and joined parts.
+_BASE =(r"[\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u21aa\u231a-\u23ff\u24c2\u25aa-\u25fe\u2600-\u27bf"
+r"\u2934\u2935\u2b05-\u2b55\u3030\u303d\u3297\u3299\U0001f000-\U0001f1e5\U0001f200-\U0001faff]"
+r"\ufe0f?[\U0001f3fb-\U0001f3ff]?")
+EMOJI_RE =re .compile (
+r"<a?:\w+:\d+>|[\U0001f1e6-\U0001f1ff]{2}|[0-9#*]\ufe0f?\u20e3|"
++_BASE +r"(?:\u200d"+_BASE +r")*[\U000e0020-\U000e007f]*")
+
+_db_lock =asyncio .Lock ()
+_triggers =None  # {guild_id: [(trigger, emojis), ...]}, shared with cogs/events/autoreact.py
+
+async def get_triggers (guild_id ):
+    """The guild's triggers. Cached: they are read for every message."""
+    global _triggers
+    if _triggers is None :
+        async with _db_lock ,aiosqlite .connect (DB_PATH )as db :
+            cursor =await db .execute ("SELECT guild_id, trigger, emojis FROM autoreact")
+            loaded ={}
+            for row_guild ,trigger ,emojis in await cursor .fetchall ():
+                loaded .setdefault (row_guild ,[]).append ((trigger ,emojis ))
+            _triggers =loaded
+            return loaded .get (guild_id ,[])
+    return _triggers .get (guild_id ,[])
+
+async def write_triggers (sql ,params ):
+    global _triggers
+    async with _db_lock ,aiosqlite .connect (DB_PATH )as db :
+        await db .execute (sql ,params )
+        await db .commit ()
+        _triggers =None
+
 class AutoReaction (commands .Cog ):
     def __init__ (self ,bot ):
         self .bot =bot
-        self .db_path ='db/autoreact.db'
         self .bot .loop .create_task (self .setup_database ())
 
     async def setup_database (self ):
-        async with aiosqlite .connect (self .db_path )as db :
+        async with aiosqlite .connect (DB_PATH )as db :
             await db .execute ("""
                 CREATE TABLE IF NOT EXISTS autoreact (
                     guild_id INTEGER,
                     trigger TEXT,
-                    emojis TEXT
+                    emojis TEXT,
+                    PRIMARY KEY(guild_id, trigger)
                 )
             """)
             await db .commit ()
 
     async def get_triggers (self ,guild_id ):
-        async with aiosqlite .connect (self .db_path )as db :
-            cursor =await db .execute ("SELECT trigger, emojis FROM autoreact WHERE guild_id = ?",(guild_id ,))
-            return await cursor .fetchall ()
+        return await get_triggers (guild_id )
 
     async def trigger_exists (self ,guild_id ,trigger ):
-        async with aiosqlite .connect (self .db_path )as db :
-            cursor =await db .execute ("SELECT 1 FROM autoreact WHERE guild_id = ? AND trigger = ?",(guild_id ,trigger ))
-            return await cursor .fetchone ()
+        # Older rows may hold capital letters.
+        return next ((t for t ,_ in await get_triggers (guild_id )if t .lower ()==trigger ),None )
 
     async def send_message(self, ctx, title=None, description=None):
         view = ui.LayoutView(timeout=60.0)
@@ -51,7 +82,7 @@ class AutoReaction (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,4 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def react (self ,ctx ):
@@ -63,7 +94,7 @@ class AutoReaction (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,4 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def add (self ,ctx ,trigger :str ,*,emojis :str ):
@@ -71,7 +102,13 @@ class AutoReaction (commands .Cog ):
             await self.send_message(ctx, title=f"{E.ERROR} | Invalid Trigger", description="Triggers can only be one word.")
             return
 
-        emoji_list =re .findall (r"<a?:\w+:\d+>|[\u263a-\U0001f645]",emojis )
+        # Messages are compared in lower case.
+        trigger =trigger .strip ().lower ()
+        emoji_list =EMOJI_RE .findall (emojis )
+        if not emoji_list :
+            await self.send_message(ctx, title=f"{E.ERROR} | No Emojis Found", description="Please provide at least one emoji to react with.")
+            return
+
         if len (emoji_list )>10 :
             await self.send_message(ctx, title=f"{E.ERROR} | Too Many Emojis", description="You can only set up to **10** emojis per trigger.")
             return
@@ -85,10 +122,8 @@ class AutoReaction (commands .Cog ):
             await self.send_message(ctx, title=f"{E.WARN} | Trigger Exists", description=f"The trigger '{trigger}' already exists. Remove it before adding it again.")
             return
 
-        async with aiosqlite .connect (self .db_path )as db :
-            await db .execute ("INSERT INTO autoreact (guild_id, trigger, emojis) VALUES (?, ?, ?)",
-            (ctx .guild .id ,trigger ," ".join (emoji_list )))
-            await db .commit ()
+        await write_triggers ("INSERT INTO autoreact (guild_id, trigger, emojis) VALUES (?, ?, ?)",
+        (ctx .guild .id ,trigger ," ".join (emoji_list )))
 
         await self.send_message(ctx, title=f"{E.VERIFIED}| Trigger Added", description=f"Successfully added trigger '{trigger}' with emojis {', '.join(emoji_list)}.")
 
@@ -96,17 +131,16 @@ class AutoReaction (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,4 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def remove (self ,ctx ,trigger :str ):
-        if not await self .trigger_exists (ctx .guild .id ,trigger ):
+        stored =await self .trigger_exists (ctx .guild .id ,trigger .strip ().lower ())
+        if not stored :
             await self.send_message(ctx, title=f"{E.ERROR} | Trigger Not Found", description=f"The trigger '{trigger}' does not exist.")
             return
 
-        async with aiosqlite .connect (self .db_path )as db :
-            await db .execute ("DELETE FROM autoreact WHERE guild_id = ? AND trigger = ?",(ctx .guild .id ,trigger ))
-            await db .commit ()
+        await write_triggers ("DELETE FROM autoreact WHERE guild_id = ? AND trigger = ?",(ctx .guild .id ,stored ))
 
         await self.send_message(ctx, title=f"{E.VERIFIED}| Trigger Removed", description=f"Successfully removed trigger '{trigger}'.")
 
@@ -114,7 +148,7 @@ class AutoReaction (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,4 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def list (self ,ctx ):
@@ -130,7 +164,7 @@ class AutoReaction (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,4 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def reset (self ,ctx ):
@@ -139,9 +173,7 @@ class AutoReaction (commands .Cog ):
             await self.send_message(ctx, title=f"{E.ERROR} | No Triggers Set", description="There are no auto-reaction triggers set to reset.")
             return
 
-        async with aiosqlite .connect (self .db_path )as db :
-            await db .execute ("DELETE FROM autoreact WHERE guild_id = ?",(ctx .guild .id ,))
-            await db .commit ()
+        await write_triggers ("DELETE FROM autoreact WHERE guild_id = ?",(ctx .guild .id ,))
 
         await self.send_message(ctx, title=f"{E.VERIFIED}| All Triggers Reseted", description="Successfully removed all auto-reaction triggers.")
 

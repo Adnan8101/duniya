@@ -16,8 +16,9 @@ class Autorole (Cog ):
         prefix =data .get ("prefix","!")
 
         try:
-            async for entry in guild .audit_logs (limit =3 ):
-                if entry .action ==discord .AuditLogAction .bot_add :
+            async for entry in guild .audit_logs (limit =10 ,action =discord .AuditLogAction .bot_add ):
+                # Other bots may have been added recently too: only thank whoever added this one.
+                if getattr (entry .target ,"id",None )==self .bot .user .id :
                     view = ui.LayoutView()
                     container = ui.Container(accent_color=None)
 
@@ -45,6 +46,7 @@ class Autorole (Cog ):
                         await entry .user .send (view=view)
                     except Exception as e :
                         print (f"Failed to send welcome message: {e}")
+                    break
         except discord.Forbidden:
             print(f"Missing permissions to view audit logs in {guild.name}")
         except Exception as e:

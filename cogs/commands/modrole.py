@@ -285,7 +285,9 @@ class ModroleEditor(OwnedLayout):
                 label=role.name[:100], value=str(role.id), default=role.id == self.role_id,
                 description=f"{count} permission{'s' if count != 1 else ''}" + (" · unsaved" if self._dirty(role.id) else ""),
             ))
-        select = ui.Select(placeholder="Select a Modrole", options=options)
+        if not options:  # every Modrole's Discord role was deleted while the editor was open
+            options.append(discord.SelectOption(label="No Modroles left", value="0"))
+        select = ui.Select(placeholder="Select a Modrole", options=options, disabled=options[0].value == "0")
 
         async def callback(interaction: discord.Interaction) -> None:
             self.role_id = int(select.values[0])
@@ -710,6 +712,8 @@ class Modrole(commands.Cog):
 
     async def cog_unload(self) -> None:
         self.prune_actions.cancel()
+        # An open SQLite connection keeps its thread alive and would block shutdown.
+        await modrole.store.close()
 
     @tasks.loop(hours=1)
     async def prune_actions(self) -> None:

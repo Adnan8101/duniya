@@ -61,6 +61,11 @@ class Mention (commands .Cog ):
 
             return
 
+        # Free checks first: almost every message stops here without a database query.
+        if self .bot .user not in message .mentions or len (message .content .strip ().split ())!=1 :
+
+            return
+
         if await self .is_blacklisted (message ):
 
             return
@@ -85,20 +90,17 @@ class Mention (commands .Cog ):
 
         prefix =data ["prefix"]
 
-        if self .bot .user in message .mentions :
-            if len (message .content .strip ().split ())==1 :
+        from discord import ui
 
-                from discord import ui
+        view = ui.LayoutView()
+        container = ui.Container(accent_color=None)
 
-                view = ui.LayoutView()
-                container = ui.Container(accent_color=None)
-
-                content = (
-                    f"### 👋 Hey [{message.author.display_name}](https://discord.com/users/{message.author.id})!\n"
-                    f"I'm **{self.bot.user.name}**, your intelligent and friendly companion. {E.WAVE}\n"
-                    f"> - **Server Prefix:** `{prefix}`\n"
-                    f"> - **Total Commands:** `{len(set(self.bot.walk_commands()))}`"
-                )
-                container.add_item(ui.TextDisplay(content))
-                view.add_item(container)
-                await message .channel .send (view=view)
+        content = (
+            f"### 👋 Hey [{message.author.display_name}](https://discord.com/users/{message.author.id})!\n"
+            f"I'm **{self.bot.user.name}**, your intelligent and friendly companion. {E.WAVE}\n"
+            f"> - **Server Prefix:** `{prefix}`\n"
+            f"> - **Total Commands:** `{len(set(self.bot.walk_commands()))}`"
+        )
+        container.add_item(ui.TextDisplay(content))
+        view.add_item(container)
+        await message .channel .send (view=view)

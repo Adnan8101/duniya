@@ -23,6 +23,9 @@ class Ignore(commands.Cog):
       await db.execute("CREATE TABLE IF NOT EXISTS bypassed_users (guild_id INTEGER, user_id INTEGER)")
       await db.commit()
 
+  def find_command(self, name: str):
+    return self.bot.get_command(" ".join(name.strip().strip('"').lower().split()))
+
   async def send_message(self, ctx, title=None, description=None):
     view = ui.LayoutView(timeout=60.0)
     container = ui.Container(accent_color=None)
@@ -41,7 +44,7 @@ class Ignore(commands.Cog):
   @blacklist_check()
   @ignore_check()
   @commands.cooldown(1, 5, commands.BucketType.user)
-  @commands.max_concurrency(1, per=commands.BucketType.default, wait=False)
+  @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
   @commands.guild_only()
   @commands.has_permissions(administrator=True)
   async def _ignore(self, ctx):
@@ -53,7 +56,7 @@ class Ignore(commands.Cog):
   @blacklist_check()
   @ignore_check()
   @commands.cooldown(1, 5, commands.BucketType.user)
-  @commands.max_concurrency(1, per=commands.BucketType.default, wait=False)
+  @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
   @commands.guild_only()
   @commands.has_permissions(administrator=True)
   async def _command(self, ctx):
@@ -64,39 +67,41 @@ class Ignore(commands.Cog):
   @_command.command(name="add", help="Adds a command to the ignore list.")
   @commands.has_permissions(administrator=True)
   @blacklist_check()
-  async def command_add(self, ctx: commands.Context, command_name: str):
-      command_name_normalized = command_name.strip().lower()
-      command = self.bot.get_command(command_name_normalized)
+  async def command_add(self, ctx: commands.Context, *, command_name: str):
+      command = self.find_command(command_name)
       if not command:
           await self.send_message(ctx, description=f"`{command_name}` is not a valid command.")
           return
+      # ignore_check resolves stored names, so keep the full path ("sticky setup").
+      name = command.qualified_name.lower()
       async with aiosqlite.connect(self.db_path) as db:
-          cursor = await db.execute("SELECT COUNT(*) FROM ignored_commands WHERE guild_id = ?", (ctx.guild.id,))
-          count = await cursor.fetchone()
-          if count[0] >= 25:
+          cursor = await db.execute("SELECT command_name FROM ignored_commands WHERE guild_id = ?", (ctx.guild.id,))
+          stored = [row[0] for row in await cursor.fetchall()]
+          if any(self.find_command(row) == command for row in stored):
+              await self.send_message(ctx, description=f"`{name}` is already in the ignore commands list.")
+              return
+          if len(stored) >= 25:
               await self.send_message(ctx, description="You can only add up to 25 commands to the ignore list.")
               return
-          cursor = await db.execute("SELECT command_name FROM ignored_commands WHERE guild_id = ? AND command_name = ?", (ctx.guild.id, command_name_normalized))
-          result = await cursor.fetchone()
-          if result:
-              await self.send_message(ctx, description=f"`{command_name}` is already in the ignore commands list.")
-          else:
-              await db.execute("INSERT INTO ignored_commands (guild_id, command_name) VALUES (?, ?)", (ctx.guild.id, command_name_normalized))
-              await db.commit()
-              await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully added `{command_name}` to the ignore commands list.")
+          await db.execute("INSERT INTO ignored_commands (guild_id, command_name) VALUES (?, ?)", (ctx.guild.id, name))
+          await db.commit()
+          await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully added `{name}` to the ignore commands list.")
 
   @_command.command(name="remove", help="Removes a command from the ignore list.")
   @commands.has_permissions(administrator=True)
   @blacklist_check()
-  async def command_remove(self, ctx: commands.Context, command_name: str):
-      command_name_normalized = command_name.strip().lower()
+  async def command_remove(self, ctx: commands.Context, *, command_name: str):
+      command = self.find_command(command_name)
+      typed = command_name.strip().strip('"').lower()
       async with aiosqlite.connect(self.db_path) as db:
-          cursor = await db.execute("SELECT command_name FROM ignored_commands WHERE guild_id = ? AND command_name = ?", (ctx.guild.id, command_name_normalized))
-          result = await cursor.fetchone()
-          if not result:
+          cursor = await db.execute("SELECT command_name FROM ignored_commands WHERE guild_id = ?", (ctx.guild.id,))
+          # Older rows may hold an alias of the command, so match on the command as well.
+          matches = [row[0] for row in await cursor.fetchall()
+                     if row[0].strip().lower() == typed or (command and self.find_command(row[0]) == command)]
+          if not matches:
               await self.send_message(ctx, description=f"`{command_name}` is not in the ignore commands list.")
           else:
-              await db.execute("DELETE FROM ignored_commands WHERE guild_id = ? AND command_name = ?", (ctx.guild.id, command_name_normalized))
+              await db.executemany("DELETE FROM ignored_commands WHERE guild_id = ? AND command_name = ?", [(ctx.guild.id, name) for name in matches])
               await db.commit()
               await self.send_message(ctx, title=f"{E.VERIFIED} Success", description=f"Successfully removed `{command_name}` from the ignore commands list.")
 
@@ -118,7 +123,7 @@ class Ignore(commands.Cog):
   @_ignore.group(name="channel", help="Manage ignored channels in this guild.", invoke_without_command=True)
   @blacklist_check()
   @commands.cooldown(1, 5, commands.BucketType.user)
-  @commands.max_concurrency(1, per=commands.BucketType.default, wait=False)
+  @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
   @commands.guild_only()
   @commands.has_permissions(administrator=True)
   async def _channel(self, ctx):
@@ -183,7 +188,7 @@ class Ignore(commands.Cog):
   @blacklist_check()
   @ignore_check()
   @commands.cooldown(1, 5, commands.BucketType.user)
-  @commands.max_concurrency(1, per=commands.BucketType.default, wait=False)
+  @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
   @commands.guild_only()
   @commands.has_permissions(administrator=True)
   async def _user(self, ctx):
@@ -246,7 +251,7 @@ class Ignore(commands.Cog):
 
   @_ignore.group(name="bypass", help="Manage bypassed users in this guild.", invoke_without_command=True)
   @commands.cooldown(1, 5, commands.BucketType.user)
-  @commands.max_concurrency(1, per=commands.BucketType.default, wait=False)
+  @commands.max_concurrency(1, per=commands.BucketType.guild, wait=False)
   @commands.guild_only()
   @commands.has_permissions(administrator=True)
   async def _bypass(self, ctx):

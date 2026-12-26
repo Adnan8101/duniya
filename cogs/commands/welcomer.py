@@ -7,6 +7,15 @@ import re
 import json
 from utils.emojis import E, emoji_url
 from core.v2 import V2
+from utils .Tools import blacklist_check ,ignore_check
+
+def is_image_url (text ):
+    # Discord rejects the whole welcome message when an image URL is malformed.
+    return text in ("{avatar}","{server_icon}")or re .fullmatch (r"https?://[^\s/]+\.[^\s/]+(/\S*)?",text )is not None
+
+def parse_color (code ):
+    # "f0a" is short for "ff00aa".
+    return int ("".join (c *2 for c in code )if len (code )==3 else code ,16 )
 
 class VariableButton (Button ):
     def __init__ (self ,author ):
@@ -72,14 +81,18 @@ class Welcomer (commands .Cog ):
         return re .sub (r"\{(\w+)\}",replace_var ,text or "")
 
     @commands .group (invoke_without_command =True ,name ="welcome",aliases =["greet"])
+    @blacklist_check ()
+    @ignore_check ()
     async def greet (self ,ctx :commands .Context ):
         if ctx .invoked_subcommand is None :
             await ctx .send_help (ctx .command )
 
     @greet .command (name ="setup",help ="Configures a welcome message for new members joining the server.")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,6 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def greet_setup (self ,ctx ):
         async with aiosqlite .connect ("db/welcome.db")as db :
             async with db .execute ("SELECT welcome_type, welcome_message, channel_id, embed_data FROM welcome WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
@@ -110,10 +123,7 @@ class Welcomer (commands .Cog ):
                 await interaction .response .defer ()
                 await interaction .message .delete ()
 
-                async with aiosqlite .connect ("db/welcome.db")as db :
-                    await db .execute ("DELETE FROM welcome WHERE guild_id = ?",(ctx .guild .id ,))
-                    await db .commit ()
-
+                # The current welcome stays live until the new one is submitted.
                 await self ._start_setup_flow (ctx )
 
             async def view_config_callback (interaction :discord .Interaction ):
@@ -146,6 +156,7 @@ class Welcomer (commands .Cog ):
                 if interaction .user !=ctx .author :
                     await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                     return
+                await interaction .response .defer ()
                 await interaction .message .delete ()
 
             reconfigure_button =Button (label ="Reconfigure",style =discord .ButtonStyle .primary )
@@ -219,6 +230,7 @@ class Welcomer (commands .Cog ):
         setup_view =View (timeout =600 )
         first =View (timeout =600 )
         message_content =[]
+        cancelled =False
 
         placeholders ={
         "mention":ctx .author .mention ,
@@ -264,16 +276,22 @@ class Welcomer (commands .Cog ):
             await ctx .send (view=V2.simple("Enter the updated welcome message:"))
             try :
                 msg =await self .bot .wait_for ("message",timeout =600 ,check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel )
+                if cancelled :
+                    return
                 message_content .clear ()
                 message_content .append (msg .content )
                 await update_preview (msg .content )
             except asyncio .TimeoutError :
-                await ctx .send (view=V2.simple("Editing timed out."))
+                if not cancelled :
+                    await ctx .send (view=V2.simple("Editing timed out."))
 
         async def cancel_callback (interaction ):
+            nonlocal cancelled
             if interaction .user !=ctx .author :
                 await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
+            cancelled =True
+            await interaction .response .defer ()
             await preview_message .delete ()
 
         submit_button =Button (label ="Submit",style =discord .ButtonStyle .success )
@@ -334,6 +352,8 @@ class Welcomer (commands .Cog ):
         "timestamp":discord .utils .format_dt (discord .utils .utcnow ())
         }
 
+        cancelled =False
+
         async def update_preview ():
             content =self .safe_format (embed_data ["message"],placeholders )or "Message Content."
             embed =discord .Embed (
@@ -361,6 +381,7 @@ class Welcomer (commands .Cog ):
                 return
 
             selected_option =select_menu .values [0 ]
+            previous =embed_data [selected_option ]
             await interaction .response .defer ()
 
             try :
@@ -384,7 +405,7 @@ class Welcomer (commands .Cog ):
                     msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                     color_code =msg .content .lstrip ("#")
                     if all (c in "0123456789abcdefABCDEF"for c in color_code )and len (color_code )in {3 ,6 }:
-                        embed_data ["color"]=int (color_code .lstrip ("#"),16 )
+                        embed_data ["color"]=parse_color (color_code )
                     else :
                         await ctx .send (view=V2.simple("Invalid color code. Please enter a valid hex color."))
 
@@ -393,17 +414,24 @@ class Welcomer (commands .Cog ):
                     msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                     url_or_text =msg .content
                     if selected_option in ["footer_icon","author_icon","thumbnail","image"]:
-                        if url_or_text .startswith ("http")or url_or_text in ["{avatar}","{server_icon}"]:
+                        if is_image_url (url_or_text ):
                             embed_data [selected_option ]=url_or_text
                         else :
                             await ctx .send (view=V2.simple("Invalid URL. Please enter a valid image URL or a supported placeholder ({avatar} or {server_icon})."))
                     else :
                         embed_data [selected_option ]=url_or_text
 
+                if cancelled :
+                    return
                 await update_preview ()
                 await interaction .followup .send (view=V2.simple(f"{selected_option.capitalize()} updated."),ephemeral =True )
             except asyncio .TimeoutError :
-                await ctx .send (view=V2.simple("You took too long to respond. Please try again."))
+                if not cancelled :
+                    await ctx .send (view=V2.simple("You took too long to respond. Please try again."))
+            except discord .HTTPException as e :
+                # The preview was refused, so the real welcome would be too: drop the value.
+                embed_data [selected_option ]=previous
+                await ctx .send (view=V2.simple(f"Discord rejected that value, so it was not changed: {e}"))
             except Exception as e :
                 await ctx .send (view=V2.simple(f"An error occurred: {e}"))
 
@@ -438,7 +466,7 @@ class Welcomer (commands .Cog ):
 
             for item in setup_view .children :
                 item .disabled =True
-            await preview_message .edit (view =setup_view )
+            await update_preview ()
 
         submit_button =Button (label ="Submit",style =discord .ButtonStyle .success )
         submit_button .callback =submit_callback
@@ -446,9 +474,11 @@ class Welcomer (commands .Cog ):
         setup_view .add_item (VariableButton (ctx .author ))
 
         async def cancel_callback (interaction ):
+            nonlocal cancelled
             if interaction .user !=ctx .author :
                 await interaction .response .send_message (view=V2.simple("You cannot interact with this setup."),ephemeral =True )
                 return
+            cancelled =True
             await preview_message .delete ()
             await interaction .response .send_message (view=V2.simple("Embed setup cancelled."),ephemeral =True )
 
@@ -459,9 +489,11 @@ class Welcomer (commands .Cog ):
         await update_preview ()
 
     @greet .command (name ="reset",aliases =["disable"],help ="Resets and deletes the current welcome configuration for the server.")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,6 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def greet_reset (self ,ctx ):
         async with aiosqlite .connect ("db/welcome.db")as db :
             cursor =await db .execute ("SELECT 1 FROM welcome WHERE guild_id = ?",(ctx .guild .id ,))
@@ -493,7 +525,7 @@ class Welcomer (commands .Cog ):
             embed .color =discord .Color (0x000000 )
             embed .title =f"{E.VERIFIED} Success"
             embed .description ="Welcome configuration has been successfully reset."
-            await interaction.message.edit(content=None, view=V2.embed_to_v2(embed))
+            await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed))
 
         async def no_button_callback (interaction ):
             if interaction .user !=ctx .author :
@@ -503,7 +535,7 @@ class Welcomer (commands .Cog ):
             embed .color =discord .Color (0x000000 )
             embed .title ="Cancelled"
             embed .description ="Greet Reset operation has been cancelled."
-            await interaction.message.edit(content=None, view=V2.embed_to_v2(embed))
+            await interaction.response.edit_message(content=None, view=V2.embed_to_v2(embed))
 
         yes_button .callback =yes_button_callback
         no_button .callback =no_button_callback
@@ -515,9 +547,11 @@ class Welcomer (commands .Cog ):
         await ctx.send(view=V2.from_view(embed, view))
 
     @greet .command (name ="channel",help ="Sets the channel where welcome messages will be sent.")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,6 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def greet_channel (self ,ctx ):
         async with aiosqlite .connect ("db/welcome.db")as db :
             async with db .execute ("SELECT welcome_type, channel_id FROM welcome WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
@@ -601,9 +635,11 @@ class Welcomer (commands .Cog ):
         await ctx.send(view=V2.from_view(embed, generate_view(current_page)))
 
     @greet .command (name ="test",help ="Sends a test welcome message to preview the setup.")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,6 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def greet_test (self ,ctx ):
         async with aiosqlite .connect ("db/welcome.db")as db :
             async with db .execute ("SELECT welcome_type, welcome_message, channel_id, embed_data FROM welcome WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
@@ -641,7 +677,7 @@ class Welcomer (commands .Cog ):
 
         try :
             if welcome_type =="simple"and welcome_message :
-                await welcome_channel .send (self .safe_format (welcome_message ,placeholders ))
+                await welcome_channel .send (view=V2.simple(self .safe_format (welcome_message ,placeholders )or "\u200b"))
 
             elif welcome_type =="embed"and embed_data :
                 embed_info =json .loads (embed_data )
@@ -683,9 +719,11 @@ class Welcomer (commands .Cog ):
             await ctx .send (view=V2.simple(f"An error occurred while testing: {e}"))
 
     @greet .command (name ="config",help ="Shows the current welcome configuration.")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,6 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def greet_config (self ,ctx ):
         async with aiosqlite .connect ("db/welcome.db")as db :
             async with db .execute ("SELECT * FROM welcome WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
@@ -730,10 +768,15 @@ class Welcomer (commands .Cog ):
             await ctx.send(view=V2.embed_to_v2(error))
 
     @greet .command (name ="autodelete",aliases =["autodel"],help ="Sets the auto-delete duration for the welcome message.")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,6 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def greet_autodelete (self ,ctx ,time :str ):
+        if not re .fullmatch (r"\d+[sm]",time ):
+            await ctx .send (view=V2.simple("Invalid time format. Please use 's' for seconds and 'm' for minutes."))
+            return
         if time .endswith ("s"):
             seconds =int (time [:-1 ])
             if 3 <=seconds <=300 :
@@ -741,31 +784,34 @@ class Welcomer (commands .Cog ):
             else :
                 await ctx .send (view=V2.simple("Auto delete time should be between 3 seconds and 300 seconds."))
                 return
-        elif time .endswith ("m"):
+        else :
             minutes =int (time [:-1 ])
             if 1 <=minutes <=5 :
                 auto_delete_duration =minutes *60
             else :
                 await ctx .send (view=V2.simple("Auto delete time should be between 1 minute and 5 minutes."))
                 return
-        else :
-            await ctx .send (view=V2.simple("Invalid time format. Please use 's' for seconds and 'm' for minutes."))
-            return
 
         async with aiosqlite .connect ("db/welcome.db")as db :
-            await db .execute ("""
+            cursor =await db .execute ("""
             UPDATE welcome
             SET auto_delete_duration = ?
             WHERE guild_id = ?
             """,(auto_delete_duration ,ctx .guild .id ))
             await db .commit ()
 
+        if not cursor .rowcount :
+            await ctx .send (view=V2.simple(f"No welcome message has been set for {ctx.guild.name}! Please set a welcome message first using `{ctx.prefix}welcome setup`"))
+            return
+
         await ctx .send (view=V2.simple(f"{E.VERIFIED} Auto delete duration has been set to **{auto_delete_duration}** seconds."))
 
     @greet .command (name ="edit",help ="Edits the current welcome settings for the server.")
+    @blacklist_check ()
+    @ignore_check ()
     @commands .has_permissions (administrator =True )
     @commands .cooldown (1 ,6 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     async def greet_edit (self ,ctx ):
         async with aiosqlite .connect ("db/welcome.db")as db :
             async with db .execute ("SELECT welcome_type, welcome_message, embed_data FROM welcome WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
@@ -815,12 +861,14 @@ class Welcomer (commands .Cog ):
                     timeout =600
                     )
                     if cancel_flag :
-                        await ctx .send (view=V2.simple("Setup was canceled. No changes were made."))
                         return
-                    await new_message .delete ()
                     async with aiosqlite .connect ("db/welcome.db")as db :
                         await db .execute ("UPDATE welcome SET welcome_message = ? WHERE guild_id = ?",(new_message .content ,ctx .guild .id ))
                         await db .commit ()
+                    try :
+                        await new_message .delete ()
+                    except discord .HTTPException :  # needs Manage Messages; the change is saved either way
+                        pass
 
                     embed .description =f"**Response Type:** Simple\n**Message Content:** {new_message.content}"
                     edit_button .disabled =True
@@ -828,7 +876,8 @@ class Welcomer (commands .Cog ):
                     await interaction.message.edit(content=None, view=V2.from_view(embed, view))
                     await ctx .send (view=V2.simple("Welcome has been successfully updated."))
                 except asyncio .TimeoutError :
-                    await ctx .send (view=V2.simple("You took too long to respond."))
+                    if not cancel_flag :
+                        await ctx .send (view=V2.simple("You took too long to respond."))
                 except Exception as e :
                     await ctx .send (view=V2.simple(f"An error occurred: {e}"))
 
@@ -904,7 +953,7 @@ class Welcomer (commands .Cog ):
                             msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                             color_code =msg .content .lstrip ("#")
                             if all (c in "0123456789abcdefABCDEF"for c in color_code )and len (color_code )in {3 ,6 }:
-                                embed_data_json ["color"]=int (color_code .lstrip ("#"),16 )
+                                embed_data_json ["color"]=parse_color (color_code )
                             else :
                                 await ctx .send (view=V2.simple("Invalid color code. Please enter a valid hex color."))
                                 continue
@@ -914,13 +963,16 @@ class Welcomer (commands .Cog ):
                             msg =await self .bot .wait_for ("message",check =lambda m :m .author ==ctx .author and m .channel ==ctx .channel ,timeout =600 )
                             url_or_text =msg .content
                             if selected_option in ["footer_icon","author_icon","thumbnail","image"]:
-                                if url_or_text .startswith ("http")or url_or_text in ["{avatar}","{server_icon}"]:
+                                if is_image_url (url_or_text ):
                                     embed_data_json [selected_option ]=url_or_text
                                 else :
                                     await ctx .send (view=V2.simple("Invalid URL. Please enter a valid image URL or a supported placeholder ({avatar} or {server_icon})."))
                                     continue
                             else :
                                 embed_data_json [selected_option ]=url_or_text
+
+                        if cancel_flag :
+                            return
 
                         async with aiosqlite .connect ("db/welcome.db")as db :
                             await db .execute ("UPDATE welcome SET embed_data = ? WHERE guild_id = ?",(json .dumps (embed_data_json ),ctx .guild .id ))
@@ -932,7 +984,8 @@ class Welcomer (commands .Cog ):
                         await ctx .send (view=V2.simple("Embed data has been successfully updated."))
                         break
                     except asyncio .TimeoutError :
-                        await ctx .send (view=V2.simple("You took too long to respond."))
+                        if not cancel_flag :
+                            await ctx .send (view=V2.simple("You took too long to respond."))
                         break
                     except Exception as e :
                         await ctx .send (view=V2.simple(f"An error occurred: {e}"))

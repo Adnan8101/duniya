@@ -8,6 +8,8 @@ from typing import List ,Dict
 from utils.emojis import E
 from utils .Tools import *
 from core.v2 import V2
+from utils.modrole import role_assign_error
+from cogs.events.autorole import parse_role_ids
 
 logging .basicConfig (
 level =logging .INFO ,
@@ -84,7 +86,7 @@ class AutoRole (commands .Cog ):
 
     @commands .group (name ="autorole",invoke_without_command =True )
     @commands .cooldown (1 ,5 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole (self ,ctx ):
@@ -94,7 +96,7 @@ class AutoRole (commands .Cog ):
 
     @_autorole .command (name ="config",help ="Shows the current autorole configuration")
     @commands .cooldown (1 ,5 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @blacklist_check ()
     @ignore_check ()
@@ -102,7 +104,7 @@ class AutoRole (commands .Cog ):
     async def _ar_config (self ,ctx ):
 
         data =await self .get_autorole (ctx .guild .id )
-        if data :
+        if data ["humans"]or data ["bots"]:
             fetched_humans =[ctx .guild .get_role (role_id )for role_id in data ["humans"]if ctx .guild .get_role (role_id )]
             fetched_bots =[ctx .guild .get_role (role_id )for role_id in data ["bots"]if ctx .guild .get_role (role_id )]
 
@@ -122,7 +124,7 @@ class AutoRole (commands .Cog ):
             await self.send_message(ctx, description="No autorole configuration found in this Guild.")
 
     @_autorole .group (name ="reset",help ="Clear autorole config in the Guild")
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @blacklist_check ()
     @ignore_check ()
@@ -134,7 +136,7 @@ class AutoRole (commands .Cog ):
 
     @_autorole_reset .command (name ="humans",help ="Clear autorole configuration for humans")
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @blacklist_check ()
     @ignore_check ()
@@ -144,7 +146,7 @@ class AutoRole (commands .Cog ):
             async with db .execute ("SELECT humans FROM autorole WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
                 data =await cursor .fetchone ()
 
-        if data and data [0 ]:
+        if data and parse_role_ids (data [0 ]):
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("UPDATE autorole SET humans = ? WHERE guild_id = ?",('[]',ctx .guild .id ))
                 await db .commit ()
@@ -154,7 +156,7 @@ class AutoRole (commands .Cog ):
 
     @_autorole_reset .command (name ="bots",help ="Clear autorole configuration for bots")
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @blacklist_check ()
     @ignore_check ()
@@ -164,7 +166,7 @@ class AutoRole (commands .Cog ):
             async with db .execute ("SELECT bots FROM autorole WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
                 data =await cursor .fetchone ()
 
-        if data and data [0 ]:
+        if data and parse_role_ids (data [0 ]):
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("UPDATE autorole SET bots = ? WHERE guild_id = ?",('[]',ctx .guild .id ))
                 await db .commit ()
@@ -176,7 +178,7 @@ class AutoRole (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole_reset_all (self ,ctx ):
@@ -184,7 +186,7 @@ class AutoRole (commands .Cog ):
             async with db .execute ("SELECT humans, bots FROM autorole WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
                 data =await cursor .fetchone ()
 
-        if data and (data [0 ]or data [1 ]):
+        if data and (parse_role_ids (data [0 ])or parse_role_ids (data [1 ])):
             async with aiosqlite .connect (DATABASE_PATH )as db :
                 await db .execute ("UPDATE autorole SET humans = ?, bots = ? WHERE guild_id = ?",('[]','[]',ctx .guild .id ))
                 await db .commit ()
@@ -195,7 +197,7 @@ class AutoRole (commands .Cog ):
     @_autorole .group (name ="humans",help ="Setup autoroles for human")
     @blacklist_check ()
     @ignore_check ()
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole_humans (self ,ctx ):
@@ -207,16 +209,21 @@ class AutoRole (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole_humans_add (self ,ctx ,*,role :discord .Role ):
+        error =role_assign_error (ctx .author ,role )
+        if error :
+            return await self.send_message(ctx, title=f"{E.WARN} Access Denied", description=error)
+
         async with aiosqlite .connect (DATABASE_PATH )as db :
             async with db .execute ("SELECT humans FROM autorole WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
                 data =await cursor .fetchone ()
 
         if data :
-            humans =eval (data [0 ])
+            # Skip deleted roles: they could never be removed and would use up the 10 slots.
+            humans =[role_id for role_id in parse_role_ids (data [0 ])if ctx .guild .get_role (role_id )]
             if role .id in humans :
                 await self.send_message(ctx, title=f"{E.WARN} Access Denied", description=f"{role.mention} is already in human autoroles.")
             elif len (humans )>=10 :
@@ -238,7 +245,7 @@ class AutoRole (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole_humans_remove (self ,ctx ,*,role :discord .Role ):
@@ -247,7 +254,7 @@ class AutoRole (commands .Cog ):
                 data =await cursor .fetchone ()
 
         if data :
-            humans =eval (data [0 ])
+            humans =parse_role_ids (data [0 ])
             if role .id not in humans :
                 await self.send_message(ctx, description=f"{role.mention} is not in human autoroles.")
             else :
@@ -262,7 +269,7 @@ class AutoRole (commands .Cog ):
     @_autorole .group (name ="bots",help ="Setup autoroles for bots")
     @blacklist_check ()
     @ignore_check ()
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole_bots (self ,ctx ):
@@ -274,16 +281,21 @@ class AutoRole (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole_bots_add (self ,ctx ,*,role :discord .Role ):
+        error =role_assign_error (ctx .author ,role )
+        if error :
+            return await self.send_message(ctx, title=f"{E.WARN} Access Denied", description=error)
+
         async with aiosqlite .connect (DATABASE_PATH )as db :
             async with db .execute ("SELECT bots FROM autorole WHERE guild_id = ?",(ctx .guild .id ,))as cursor :
                 data =await cursor .fetchone ()
 
         if data :
-            bots =eval (data [0 ])
+            # Skip deleted roles: they could never be removed and would use up the 10 slots.
+            bots =[role_id for role_id in parse_role_ids (data [0 ])if ctx .guild .get_role (role_id )]
             if role .id in bots :
                 await self.send_message(ctx, title=f"{E.WARN} Access Denied", description=f"{role.mention} is already in bot autoroles.")
             elif len (bots )>=10 :
@@ -305,7 +317,7 @@ class AutoRole (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
-    @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+    @commands .max_concurrency (1 ,per =commands .BucketType .guild ,wait =False )
     @commands .guild_only ()
     @commands .has_permissions (administrator =True )
     async def _autorole_bots_remove (self ,ctx ,*,role :discord .Role ):
@@ -314,7 +326,7 @@ class AutoRole (commands .Cog ):
                 data =await cursor .fetchone ()
 
         if data :
-            bots =eval (data [0 ])
+            bots =parse_role_ids (data [0 ])
             if role .id not in bots :
                 await self.send_message(ctx, description=f"{role.mention} is not in bot autoroles.")
             else :

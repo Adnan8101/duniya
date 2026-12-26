@@ -9,6 +9,7 @@ from typing import Optional
 import time
 from utils.emojis import E
 from core.v2 import V2
+from utils.modrole import role_assign_error
 
 DB_PATH ="db/vanity.db"
 
@@ -67,18 +68,19 @@ class VanityRoles (commands .Cog ):
                 vanity_clean =vanity_clean .replace (prefix ,"")
         return vanity_clean
 
-    async def _test_vanity_url (self ,vanity :str )->tuple [bool ,str ]:
+    async def _test_vanity_url (self ,vanity :str )->tuple [Optional [bool ],str ]:
+        """True if active, False only if Discord confirms it does not exist, None if unknown."""
         try :
-            async with aiohttp .ClientSession ()as session :
+            async with aiohttp .ClientSession (timeout =aiohttp .ClientTimeout (total =15 ))as session :
                 async with session .get (f"https://discord.com/api/v10/invites/{vanity}")as response :
                     if response .status ==200 :
                         return True ,"Active"
                     elif response .status ==404 :
                         return False ,"Not Found"
                     else :
-                        return False ,f"Error ({response.status})"
+                        return None ,f"Error ({response.status})"
         except Exception :
-            return False ,"Connection Error"
+            return None ,"Connection Error"
 
     @commands .group (name ="vanityroles",invoke_without_command =True )
     @blacklist_check ()
@@ -167,6 +169,11 @@ class VanityRoles (commands .Cog ):
             embed .add_field (name ="Solution",value ="Move the bot's role above the target role",inline =False )
             return await ctx.send(view=V2.embed_to_v2(embed))
 
+        error =role_assign_error (ctx .author ,role )
+        if error :
+            embed =discord .Embed (title ="Role Hierarchy Error",description =error ,color =0x000000 )
+            return await ctx.send(view=V2.embed_to_v2(embed))
+
         vanity_clean =self ._clean_vanity_url (vanity )
 
         is_valid ,status_msg =await self ._test_vanity_url (vanity_clean )
@@ -181,9 +188,10 @@ class VanityRoles (commands .Cog ):
                     INSERT OR REPLACE INTO vanity_roles
                     (guild_id, vanity, role_id, log_channel_id, current_status, created_at, last_checked, total_assigned, total_removed, enabled)
                     VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 1)
-                """,(ctx .guild .id ,vanity_clean ,role .id ,channel .id ,"active"if is_valid else "inactive",int (time .time ()),int (time .time ())))
+                """,(ctx .guild .id ,vanity_clean ,role .id ,channel .id ,"inactive"if is_valid is False else "pending",int (time .time ()),int (time .time ())))
                 await db .commit ()
 
+            # "pending" makes the next check treat a working vanity as newly active and assign the role.
             embed =discord .Embed (
             title ="Configuration Complete",
             description ="Vanity role system has been successfully configured with advanced monitoring.",
@@ -241,7 +249,7 @@ class VanityRoles (commands .Cog ):
                 role =ctx .guild .get_role (role_id )
                 channel =ctx .guild .get_channel (log_channel_id )
 
-                status_indicator ="Active"if current_status =="active"else "Inactive"
+                status_indicator ={"active":"Active","pending":"Waiting for first check"}.get (current_status ,"Inactive")
                 enabled_status ="Enabled"if enabled else "Disabled"
                 created_time =f"<t:{created_at}:R>"if created_at else "Unknown"
                 last_check_time =f"<t:{last_checked}:R>"if last_checked else "Never"
@@ -408,11 +416,13 @@ class VanityRoles (commands .Cog ):
         color =0x000000
         )
         embed .add_field (name ="URL Status",value =status_msg ,inline =True )
-        embed .add_field (name ="Accessible",value ="Yes"if is_valid else "No",inline =True )
+        embed .add_field (name ="Accessible",value ="Yes"if is_valid else "Unknown"if is_valid is None else "No",inline =True )
         embed .add_field (name ="Test Time",value =f"<t:{int(time.time())}:T>",inline =True )
 
         if is_valid :
             embed .add_field (name ="Recommendation",value ="This vanity URL is active and can be used for role assignment",inline =False )
+        elif is_valid is None :
+            embed .add_field (name ="Recommendation",value ="Discord could not be asked right now. Roles are left unchanged until a check succeeds",inline =False )
         else :
             embed .add_field (name ="Recommendation",value ="This vanity URL is not accessible and will not trigger role assignments",inline =False )
 
@@ -500,6 +510,10 @@ class VanityRoles (commands .Cog ):
 
                     is_active ,_ =await self ._test_vanity_url (vanity )
 
+                    # Rate limits and outages say nothing about the vanity: retry next minute.
+                    if is_active is None :
+                        continue
+
                     await self ._update_check_time (guild_id ,vanity )
 
                     if is_active and current_status !="active":
@@ -513,6 +527,9 @@ class VanityRoles (commands .Cog ):
                         await self ._update_status_and_stats (guild_id ,vanity ,"inactive",0 ,removed )
                         await self ._send_log_message (log_channel ,vanity ,role ,"inactive",removed )
                         self .stats ["roles_removed"]+=removed
+
+                    elif not is_active and current_status =="pending":
+                        await self ._update_status_and_stats (guild_id ,vanity ,"inactive",0 ,0 )
 
         except Exception as e :
             print (f"[FATAL] Vanity check loop crashed: {e}")

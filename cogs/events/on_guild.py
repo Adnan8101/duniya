@@ -59,13 +59,20 @@ class Guild(Cog):
     @commands.Cog.listener(name="on_guild_join")
     async def on_guild_join(self, guild: discord.Guild):
         try:
-            rope = [inv for inv in await guild.invites() if inv.max_age == 0 and inv.max_uses == 0]
-            ch = get_log_channel(self.client)
-            if ch:
-                embed = self._build_guild_embed(guild, "Guild Joined", f"Added in {guild.name}")
-                await ch.send(f'{rope[0]}' if rope else 'No Pre-Made Invite Found', view=V2.embed_to_v2(embed))
             if not guild.chunked:
                 await guild.chunk()
+        except Exception as e:
+            logging.error(f"Error chunking {guild.id} in on_guild_join: {e}")
+        try:
+            ch = get_log_channel(self.client)
+            if not ch:
+                return
+            try:
+                rope = [inv for inv in await guild.invites() if inv.max_age == 0 and inv.max_uses == 0]
+            except discord.HTTPException:  # needs Manage Server, which the bot may not have
+                rope = []
+            embed = self._build_guild_embed(guild, "Guild Joined", f"Added in {guild.name}")
+            await ch.send(view=V2.with_content(V2.embed_to_v2(embed), f'{rope[0]}' if rope else 'No Pre-Made Invite Found'))
         except Exception as e:
             logging.error(f"Error in on_guild_join: {e}")
 
