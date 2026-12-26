@@ -13,8 +13,7 @@ import json
 import aiohttp
 from datetime import datetime ,timedelta
 from typing import Optional ,Dict ,Any ,List ,Tuple
-from sympy import symbols ,factorial ,sqrt ,pi ,I ,simplify ,latex ,parse_expr
-import sympy as sp
+from fractions import Fraction
 from utils.emojis import E
 from core.v2 import V2
 
@@ -90,8 +89,20 @@ LANGUAGES ={
 
 class AdvancedMathParser :
 
-    def __init__ (self ):
-        self .x =symbols ('x')
+    """Evaluates what members type, without ever running it as code.
+
+    Numbers, + - * / // % ^ **, brackets, roots, factorials, pi and e only. Every
+    limit is checked before the calculation, so no expression can stall the bot.
+    """
+
+    MAX_LENGTH =500
+    MAX_DEPTH =40
+    MAX_BITS =4096
+    MAX_EXPONENT =1000
+    MAX_FACTORIAL =200
+    MAX_RESULT =10 **15
+
+    TOKEN =re .compile (r'(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(?<![a-zA-Z])(sqrt|factorial|pi|[eE])(?![a-zA-Z])|(\*\*|//|[-+*/%()!√])',re .ASCII )
 
     @classmethod
     def normalize_expression (cls ,expression :str )->str :
@@ -100,22 +111,9 @@ class AdvancedMathParser :
 
         expression =expression .replace ('×','*').replace ('·','*').replace ('⋅','*')
 
-        expression =expression .replace ('÷','/')
+        expression =expression .replace ('÷','/').replace ('^','**').replace ('π','pi')
 
-        expression =re .sub (r'√(\d+(?:\.\d+)?)',r'sqrt(\1)',expression )
-
-        expression =re .sub (r'(\d+)!',r'factorial(\1)',expression )
-
-        expression =expression .replace ('^','**')
-
-        expression =re .sub (r'(\d+(?:\.\d+)?)e([+-]?\d+)',r'\1*10**\2',expression )
-
-        expression =expression .replace ('i','*I').replace ('j','*I')
-
-        expression =expression .replace ('π','pi').replace ('e','E')
-
-        expression =re .sub (r'\s+','',expression )
-        return expression
+        return re .sub (r'\s+','',expression )
 
     @classmethod
     def convert_unicode_digits (cls ,text :str )->str :
@@ -141,23 +139,169 @@ class AdvancedMathParser :
         return text
 
     @classmethod
-    def safe_eval (cls ,expression :str )->complex :
+    def safe_eval (cls ,expression :str ):
+        """Return the value as a Fraction or float, or raise ValueError."""
+        if len (expression )>cls .MAX_LENGTH :
+            raise ValueError ("Expression is too long")
         try :
-            expression =cls .normalize_expression (expression )
-
-            parsed =parse_expr (expression ,transformations ='all',evaluate =True )
-
-            result_numeric =parsed .evalf ()
-
-            if hasattr (result_numeric ,'as_real_imag'):
-                real_part ,imag_part =result_numeric .as_real_imag ()
-                return complex (float (real_part ),float (imag_part ))
-            else :
-                return complex (float (result_numeric ))
-        except (ValueError ,TypeError ,AttributeError ,SyntaxError )as e :
+            parser =cls ()
+            parser .tokens =parser ._tokenize (cls .normalize_expression (expression ))
+            parser .index =0
+            result =parser ._sum (0 )
+            if parser .index !=len (parser .tokens ):
+                raise ValueError (f"Unexpected {parser._peek()!r}")
+        except (ArithmeticError ,RecursionError )as e :
             raise ValueError (f"Invalid mathematical expression: {e}")
-        except Exception as e :
-            raise ValueError (f"Error evaluating expression: {e}")
+        if abs (result )>cls .MAX_RESULT :
+            raise ValueError ("Result is too large")
+        return result
+
+    @classmethod
+    def _tokenize (cls ,text :str )->list :
+        tokens =[]
+        position =0
+        while position <len (text ):
+            match =cls .TOKEN .match (text ,position )
+            if not match :
+                raise ValueError (f"Unexpected character {text[position]!r}")
+            number ,name ,symbol =match .groups ()
+            tokens .append (cls ._number (number )if number else (name or symbol ))
+            position =match .end ()
+        if not tokens :
+            raise ValueError ("Empty expression")
+        return tokens
+
+    @classmethod
+    def _number (cls ,text :str )->Fraction :
+        digits ,_ ,exponent =text .lower ().partition ('e')
+        if len (digits )>1 and digits .isdigit ()and digits [0 ]=='0':
+            raise ValueError ("Leading zeros are not a number")
+        if len (exponent )>5 :
+            raise ValueError ("Exponent is too large")
+        value =Fraction (digits )
+        return cls ._check (value *cls ._power (Fraction (10 ),Fraction (int (exponent ))))if exponent else cls ._check (value )
+
+    @classmethod
+    def _check (cls ,value ):
+        """Reject anything too big to keep calculating with."""
+        if isinstance (value ,Fraction ):
+            if max (value .numerator .bit_length (),value .denominator .bit_length ())>cls .MAX_BITS :
+                raise ValueError ("Number is too large")
+        elif not isinstance (value ,float )or not math .isfinite (value ):
+            raise ValueError ("Not a real number")
+        return value
+
+    @classmethod
+    def _power (cls ,base ,exponent ):
+        if abs (exponent )>cls .MAX_EXPONENT :
+            raise ValueError ("Exponent is too large")
+        if isinstance (base ,Fraction )and isinstance (exponent ,Fraction )and exponent .denominator ==1 :
+            size =max (base .numerator .bit_length (),base .denominator .bit_length ())
+            if size *abs (exponent .numerator )>cls .MAX_BITS :
+                raise ValueError ("Power is too large")
+            return cls ._check (base **exponent .numerator )
+        return cls ._check (float (base )**float (exponent ))
+
+    @classmethod
+    def _sqrt (cls ,value ):
+        if value <0 :
+            raise ValueError ("Square root of a negative number")
+        if isinstance (value ,Fraction ):
+            top ,bottom =math .isqrt (value .numerator ),math .isqrt (value .denominator )
+            if top *top ==value .numerator and bottom *bottom ==value .denominator :
+                return Fraction (top ,bottom )
+        return cls ._check (math .sqrt (value ))
+
+    @classmethod
+    def _factorial (cls ,value ):
+        if not isinstance (value ,Fraction )or value .denominator !=1 or not 0 <=value <=cls .MAX_FACTORIAL :
+            raise ValueError ("Factorial is out of range")
+        return Fraction (math .factorial (value .numerator ))
+
+    def _peek (self ):
+        return self .tokens [self .index ]if self .index <len (self .tokens )else None
+
+    def _take (self ,*expected ):
+        token =self ._peek ()
+        if isinstance (token ,str )and token in expected :
+            self .index +=1
+            return token
+        return None
+
+    def _sum (self ,depth :int ):
+        if depth >self .MAX_DEPTH :
+            raise ValueError ("Too many nested brackets")
+        value =self ._product (depth )
+        while action :=self ._take ('+','-'):
+            right =self ._product (depth )
+            value =self ._check (value +right if action =='+'else value -right )
+        return value
+
+    def _product (self ,depth :int ):
+        value =self ._signed (depth )
+        while True :
+            action =self ._take ('*','/','//','%')
+            if not action :
+                following =self ._peek ()
+                # "2(3)", "2pi" and "2√9" multiply
+                if not (isinstance (following ,str )and following in ('(','√','sqrt','factorial','pi','e','E')):
+                    return value
+            right =self ._signed (depth )
+            if action =='/':
+                value =value /right
+            elif action =='//':
+                value =value //right
+            elif action =='%':
+                value =value %right
+            else :
+                value =value *right
+            value =self ._check (Fraction (value )if isinstance (value ,int )else value )
+
+    def _signed (self ,depth :int ):
+        negative =False
+        while sign :=self ._take ('+','-'):
+            negative ^=sign =='-'
+        value =self ._raised (depth )
+        return -value if negative else value
+
+    def _raised (self ,depth :int ):
+        if depth >self .MAX_DEPTH :
+            raise ValueError ("Too many nested powers")
+        value =self ._atom (depth )
+        if self ._take ('!'):
+            value =self ._factorial (value )
+        if self ._take ('**'):
+            negative =False
+            while sign :=self ._take ('+','-'):
+                negative ^=sign =='-'
+            exponent =self ._raised (depth +1 )
+            value =self ._power (value ,-exponent if negative else exponent )
+        return value
+
+    def _atom (self ,depth :int ):
+        token =self ._peek ()
+        if token is None :
+            raise ValueError ("Expression ends too early")
+        self .index +=1
+        if isinstance (token ,Fraction ):
+            return token
+        if token =='pi':
+            return math .pi
+        if token in ('e','E'):
+            return math .e
+        if token =='(':
+            value =self ._sum (depth +1 )
+            if not self ._take (')'):
+                raise ValueError ("Missing closing bracket")
+            return value
+        if token =='√':
+            if depth >self .MAX_DEPTH :
+                raise ValueError ("Too many nested roots")
+            return self ._sqrt (self ._atom (depth +1 ))
+        if token in ('sqrt','factorial')and self ._peek ()=='(':
+            value =self ._atom (depth +1 )
+            return self ._sqrt (value )if token =='sqrt'else self ._factorial (value )
+        raise ValueError (f"Unexpected {token!r}")
 
 class CountingConfigModal (Modal ):
 
@@ -170,14 +314,14 @@ class CountingConfigModal (Modal ):
         self .reset_on_fail =TextInput (
         label ="Reset on Fail (true/false)",
         placeholder ="Enter 'true' or 'false'",
-        default =str (current_settings .get ('reset_on_fail',True )).lower (),
+        default =str (bool (current_settings .get ('reset_on_fail',True ))).lower (),
         max_length =5
         )
 
         self .enforce_alternating =TextInput (
         label ="Enforce Alternating Users (true/false)",
         placeholder ="Enter 'true' or 'false'",
-        default =str (current_settings .get ('enforce_alternating',True )).lower (),
+        default =str (bool (current_settings .get ('enforce_alternating',True ))).lower (),
         max_length =5
         )
 
@@ -194,17 +338,24 @@ class CountingConfigModal (Modal ):
 
     async def on_submit (self ,interaction :discord .Interaction ):
         try :
-            reset_val =self .reset_on_fail .value .lower ()=='true'
-            alternating_val =self .enforce_alternating .value .lower ()=='true'
+            enabled_words =('true','1','yes','on')
+            reset_val =self .reset_on_fail .value .strip ().lower ()in enabled_words
+            alternating_val =self .enforce_alternating .value .strip ().lower ()in enabled_words
             lang =self .language .value if self .language .value in ['en','es','fr','hi']else 'en'
 
             async with aiosqlite .connect ("db/counting.db")as db :
                 await db .execute ("""
-                INSERT OR REPLACE INTO guild_settings
+                INSERT INTO guild_settings
                 (guild_id, reset_on_fail, enforce_alternating, language)
                 VALUES (?, ?, ?, ?)
+                ON CONFLICT (guild_id) DO UPDATE SET reset_on_fail = excluded.reset_on_fail,
+                enforce_alternating = excluded.enforce_alternating, language = excluded.language
                 """,(self .guild_id ,reset_val ,alternating_val ,lang ))
                 await db .commit ()
+
+            cog =self .bot .get_cog ("Counting")
+            if cog :
+                cog .clear_cache (self .guild_id )
 
             await interaction .response .send_message (view=V2.simple(f"{E.VERIFIED} **Configuration Updated**\nSettings updated successfully!"),ephemeral =True )
 
@@ -280,8 +431,24 @@ class Counting (commands .Cog ):
         self .math_parser =AdvancedMathParser ()
         self .rate_limiter ={}
         self .webhooks ={}
+        self .settings_cache ={}
+        self .counting_cache ={}
+        self .cache_version =0
+        self .count_locks ={}
+        self .send_locks ={}
+        self .last_accepted ={}
         self .bot .loop .create_task (self ._create_tables ())
         pass
+
+    def clear_cache (self ,guild_id :int ):
+        """Forget what is cached for a guild. Call after every write to its settings."""
+        self .cache_version +=1
+        self .settings_cache .pop (guild_id ,None )
+        self .counting_cache .pop (guild_id ,None )
+
+    def count_lock (self ,guild_id :int )->asyncio .Lock :
+        """Held while a guild's count is read and changed, never during a Discord request."""
+        return self .count_locks .setdefault (guild_id ,asyncio .Lock ())
 
     async def _create_tables (self ):
         try :
@@ -362,20 +529,16 @@ class Counting (commands .Cog ):
 
     async def update_user_stats (self ,guild_id :int ,user_id :int ,count :int ):
         try :
-            stats =await self .get_user_stats (guild_id ,user_id )
-
-            now =datetime .now ()
             async with aiosqlite .connect ("db/counting.db")as db :
                 await db .execute ("""
-                INSERT OR REPLACE INTO user_stats
+                INSERT INTO user_stats
                 (guild_id, user_id, total_counts, highest_count, last_count_time)
-                VALUES (?, ?, ?, ?, ?)
-                """,(
-                guild_id ,user_id ,
-                stats ['total_counts']+1 ,
-                max (stats ['highest_count'],count ),
-                now .isoformat ()
-                ))
+                VALUES (?, ?, 1, ?, ?)
+                ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                total_counts = total_counts + 1,
+                highest_count = MAX(highest_count, excluded.highest_count),
+                last_count_time = excluded.last_count_time
+                """,(guild_id ,user_id ,count ,datetime .now ().isoformat ()))
                 await db .commit ()
         except Exception as e :
             logger .error (f"Error updating user stats: {e}")
@@ -398,20 +561,37 @@ class Counting (commands .Cog ):
             logger .error (f"Error creating webhook: {e}")
             return None
 
+    async def send_count (self ,message ,result :int ):
+        """Post an accepted number, through the webhook when there is one."""
+        for attempt in range (2 ):
+            webhook =await self .get_or_create_webhook (message .channel )
+            if not webhook :
+                break
+            try :
+                return await webhook .send (
+                content =str (result ),
+                username =message .author .display_name ,
+                avatar_url =message .author .display_avatar .url ,
+                wait =True
+                )
+            except discord .NotFound :
+                # Somebody deleted the webhook: forget it and make a new one.
+                self .webhooks .pop (message .channel .id ,None )
+            except Exception as e :
+                logger .error (f"Webhook send error: {e}")
+                break
+        return await message .channel .send (view=V2.simple(f"**{result}** - {message.author.mention}"))
+
     @commands .Cog .listener ()
     async def on_message (self ,message ):
-        if message .author .bot :
+        if message .author .bot or not message .guild :
             return
 
         guild_id =message .guild .id
-        counting_data =await self .get_counting_data (guild_id )
-        settings =await self .get_guild_settings (guild_id )
-
-        if not settings .get ('counting_enabled',True ):
-            return
-
-        if not counting_data or counting_data ['channel_id']!=message .channel .id :
-            return
+        if guild_id in self .counting_cache :
+            counting_data =self .counting_cache [guild_id ]
+            if not counting_data or counting_data ['channel_id']!=message .channel .id :
+                return
 
         if message .attachments or message .embeds :
             return
@@ -442,42 +622,61 @@ class Counting (commands .Cog ):
 
             result =self .math_parser .safe_eval (content )
 
-            if isinstance (result ,complex ):
-                if abs (result .imag )>1e-10 :
-                    await message .add_reaction (E.ERROR)
-                    return
-                result =result .real
-
-            if not isinstance (result ,(int ,float )):
-                await message .add_reaction (E.ERROR)
-                return
-
-            try :
-                result_int =int (round (float (result )))
-                if abs (result -result_int )>1e-10 or result_int <0 :
-                    await message .add_reaction (E.ERROR)
-                    return
-                result =result_int
-            except (ValueError ,OverflowError ):
-                await message .add_reaction (E.ERROR)
-                return
-
-            expected_count =counting_data ['current_count']+1
-
-            if result !=expected_count :
-                await self .handle_wrong_count (message ,guild_id ,result ,expected_count )
-                return
-
+            nearest =round (result )
+            invalid =nearest <0 or abs (result -nearest )>1e-10
+            result =nearest
             now =datetime .now ()
-            user_key =f"{guild_id}_{message.author.id}"
-            if user_key in self .rate_limiter :
-                time_diff =(now -self .rate_limiter [user_key ]).total_seconds ()
-                if time_diff <1 :
-                    await message .add_reaction ("⏰")
-                    return
-            self .rate_limiter [user_key ]=now
+            outcome ='accepted'
 
-            if settings ['enforce_alternating']and counting_data ['last_user_id']==message .author .id :
+            # Decide and save under the lock, before any Discord request, so that
+            # the next number is always checked against this one.
+            async with self .count_lock (guild_id ):
+                counting_data =await self .get_counting_data (guild_id )
+                settings =await self .get_guild_settings (guild_id )
+
+                if not settings .get ('counting_enabled',True ):
+                    return
+
+                if not counting_data or counting_data ['channel_id']!=message .channel .id :
+                    return
+
+                expected_count =counting_data ['current_count']+1
+                user_key =f"{guild_id}_{message.author.id}"
+
+                if invalid :
+                    outcome ='invalid'
+                elif result !=expected_count :
+                    accepted =self .last_accepted .get (guild_id )
+                    if accepted and accepted [0 ]==result ==counting_data ['current_count']and (now -accepted [1 ]).total_seconds ()<2 :
+                        # Two members typed the same correct number at once.
+                        outcome ='too_fast'
+                    else :
+                        outcome ='wrong'
+                        if settings ['reset_on_fail']:
+                            await self .reset_counting (guild_id )
+                elif user_key in self .rate_limiter and (now -self .rate_limiter [user_key ]).total_seconds ()<1 :
+                    outcome ='too_fast'
+                else :
+                    self .rate_limiter [user_key ]=now
+                    if settings ['enforce_alternating']and counting_data ['last_user_id']==message .author .id :
+                        outcome ='same_user'
+                    else :
+                        self .last_accepted [guild_id ]=(result ,now )
+                        await self .update_counting_data (guild_id ,result ,message .author .id ,message .channel .id )
+
+            if outcome =='invalid':
+                await message .add_reaction (E.ERROR)
+                return
+
+            if outcome =='too_fast':
+                await message .add_reaction ("⏰")
+                return
+
+            if outcome =='wrong':
+                await self .handle_wrong_count (message ,guild_id ,result ,expected_count ,settings )
+                return
+
+            if outcome =='same_user':
                 view =discord .ui .LayoutView ()
                 container =discord .ui .Container (accent_color =None )
                 container .add_item (discord .ui .TextDisplay (f"# {E.ERROR} Same User"))
@@ -496,46 +695,27 @@ class Counting (commands .Cog ):
                     pass
                 return
 
-            try :
-                await message .delete ()
-            except :
-                pass
-
-            webhook =await self .get_or_create_webhook (message .channel )
-            if webhook :
+            # Numbers are posted one at a time so they appear in counting order.
+            sent =None
+            async with self .send_locks .setdefault (guild_id ,asyncio .Lock ()):
                 try :
-                    await webhook .send (
-                    content =str (result ),
-                    username =message .author .display_name ,
-                    avatar_url =message .author .display_avatar .url
-                    )
-                except Exception as e :
-                    logger .error (f"Webhook send error: {e}")
+                    await message .delete ()
+                except :
+                    pass
 
-                    await message .channel .send (view=V2.simple(f"**{result}** - {message.author.mention}"))
-            else :
-
-                await message .channel .send (view=V2.simple(f"**{result}** - {message.author.mention}"))
-
-            await self .update_counting_data (guild_id ,result ,message .author .id ,message .channel .id )
+                try :
+                    sent =await self .send_count (message ,result )
+                except discord .HTTPException as e :
+                    logger .error (f"Could not post count in guild {guild_id}: {e}")
 
             await self .log_count (guild_id ,message .author .id ,content ,result )
 
             await self .update_user_stats (guild_id ,message .author .id ,result )
 
-            if result %1000 ==0 :
-
-                async for msg in message .channel .history (limit =1 ):
-                    await msg .add_reaction ("🎆")
-                    break
-            elif result %100 ==0 :
-                async for msg in message .channel .history (limit =1 ):
-                    await msg .add_reaction ("🎉")
-                    break
-            elif result %50 ==0 :
-                async for msg in message .channel .history (limit =1 ):
-                    await msg .add_reaction ("🎊")
-                    break
+            if sent and result >0 :
+                milestone ="🎆"if result %1000 ==0 else "🎉"if result %100 ==0 else "🎊"if result %50 ==0 else None
+                if milestone :
+                    await message .channel .get_partial_message (sent .id ).add_reaction (milestone )
 
             logger .info (f"Valid count {result} by {message.author} in guild {guild_id}")
 
@@ -545,6 +725,9 @@ class Counting (commands .Cog ):
             logger .error (f"Error processing count in guild {guild_id}: {e}")
 
     async def get_counting_data (self ,guild_id :int )->Optional [Dict [str ,Any ]]:
+        if guild_id in self .counting_cache :
+            return self .counting_cache [guild_id ]
+        version =self .cache_version
         try :
             async with aiosqlite .connect ("db/counting.db")as db :
                 async with db .execute ("""
@@ -552,18 +735,24 @@ class Counting (commands .Cog ):
                 FROM counting WHERE guild_id = ?
                 """,(guild_id ,))as cursor :
                     row =await cursor .fetchone ()
+                    data =None
                     if row :
-                        return {
+                        data ={
                         'current_count':row [0 ],
                         'last_user_id':row [1 ],
                         'channel_id':row [2 ]
                         }
-                    return None
+                    if version ==self .cache_version :
+                        self .counting_cache [guild_id ]=data
+                    return data
         except Exception as e :
             logger .error (f"Error getting counting data for guild {guild_id}: {e}")
             return None
 
     async def get_guild_settings (self ,guild_id :int )->Dict [str ,Any ]:
+        if guild_id in self .settings_cache :
+            return self .settings_cache [guild_id ]
+        version =self .cache_version
         try :
             async with aiosqlite .connect ("db/counting.db")as db :
                 async with db .execute ("""
@@ -571,19 +760,22 @@ class Counting (commands .Cog ):
                 FROM guild_settings WHERE guild_id = ?
                 """,(guild_id ,))as cursor :
                     row =await cursor .fetchone ()
-                    if row :
-                        return {
-                        'reset_on_fail':row [0 ],
-                        'enforce_alternating':row [1 ],
-                        'language':row [2 ]or 'en',
-                        'counting_enabled':row [3 ]if row [3 ]is not None else True
-                        }
-                    return {
+                    settings ={
                     'reset_on_fail':True ,
                     'enforce_alternating':True ,
                     'language':'en',
                     'counting_enabled':True
                     }
+                    if row :
+                        settings ={
+                        'reset_on_fail':row [0 ],
+                        'enforce_alternating':row [1 ],
+                        'language':row [2 ]or 'en',
+                        'counting_enabled':row [3 ]if row [3 ]is not None else True
+                        }
+                    if version ==self .cache_version :
+                        self .settings_cache [guild_id ]=settings
+                    return settings
         except Exception as e :
             logger .error (f"Error getting guild settings for guild {guild_id}: {e}")
             return {
@@ -594,6 +786,8 @@ class Counting (commands .Cog ):
             }
 
     async def update_counting_data (self ,guild_id :int ,count :int ,user_id :int ,channel_id :int ):
+        self .cache_version +=1
+        self .counting_cache [guild_id ]={'current_count':count ,'last_user_id':user_id ,'channel_id':channel_id }
         try :
             async with aiosqlite .connect ("db/counting.db")as db :
                 await db .execute ("""
@@ -616,6 +810,10 @@ class Counting (commands .Cog ):
             logger .error (f"Error logging count for guild {guild_id}: {e}")
 
     async def reset_counting (self ,guild_id :int ):
+        self .cache_version +=1
+        cached =self .counting_cache .pop (guild_id ,None )
+        if cached :
+            self .counting_cache [guild_id ]={**cached ,'current_count':0 ,'last_user_id':None }
         try :
             async with aiosqlite .connect ("db/counting.db")as db :
                 await db .execute ("""
@@ -635,11 +833,12 @@ class Counting (commands .Cog ):
                 await db .execute ("DELETE FROM user_stats WHERE guild_id = ?",(guild_id ,))
                 await db .execute ("DELETE FROM guild_settings WHERE guild_id = ?",(guild_id ,))
                 await db .commit ()
+            self .clear_cache (guild_id )
         except Exception as e :
             logger .error (f"Error resetting guild database for guild {guild_id}: {e}")
 
-    async def handle_wrong_count (self ,message ,guild_id :int ,attempted :int ,expected :int ):
-        settings =await self .get_guild_settings (guild_id )
+    async def handle_wrong_count (self ,message ,guild_id :int ,attempted :int ,expected :int ,settings :Dict [str ,Any ]):
+        """Announce a wrong number. The count itself was already reset if needed."""
 
         view =discord .ui .LayoutView ()
         container =discord .ui .Container (accent_color =None )
@@ -649,7 +848,6 @@ class Counting (commands .Cog ):
         container .add_item (discord .ui .TextDisplay (await self .get_text (guild_id ,'expected_but_got',expected =expected ,attempted =attempted )))
 
         if settings ['reset_on_fail']:
-            await self .reset_counting (guild_id )
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (f"**{await self.get_text(guild_id, 'reset')}**"))
             container .add_item (discord .ui .TextDisplay (await self .get_text (guild_id ,'count_reset')))
@@ -700,8 +898,6 @@ class Counting (commands .Cog ):
         container .add_item (discord .ui .Separator ())
 
         if ctx .guild .text_channels :
-            all_channels =ctx .guild .text_channels
-
             async def channel_callback (interaction :discord .Interaction ):
                 try :
                     if interaction .user .id !=ctx .author .id :
@@ -714,38 +910,21 @@ class Counting (commands .Cog ):
                         return
 
                     channel_id =int (selected_values [0 ])
-                    current_count =counting_data ['current_count']if counting_data else 0
-
-                    await self .update_counting_data (ctx .guild .id ,current_count ,None ,channel_id )
+                    async with self .count_lock (ctx .guild .id ):
+                        latest =await self .get_counting_data (ctx .guild .id )
+                        await self .update_counting_data (ctx .guild .id ,latest ['current_count']if latest else 0 ,None ,channel_id )
 
                     await interaction .response .send_message (view=V2.simple(f"{E.HASHTAG} **Channel Updated**\nCounting channel set to <#{channel_id}>"),ephemeral =True )
                 except Exception as e :
                     await interaction .response .send_message (view=V2.simple(f"Error updating channel: {e}"),ephemeral =True )
 
-            for i in range (0 ,len (all_channels ),25 ):
-                channel_batch =all_channels [i :i +25 ]
-                channel_options =[
-                discord .SelectOption (
-                label =f"#{channel.name}"[:100 ],
-                value =str (channel .id ),
-                description =f"Set counting channel to #{channel.name}"[:100 ]
-                )
-                for channel in channel_batch
-                ]
-
-                batch_num =i //25 +1
-                total_batches =(len (all_channels )+24 )//25
-                placeholder =f"Select counting channel ({batch_num}/{total_batches})"if total_batches >1 else "Select counting channel"
-
-                channel_select =Select (
-                placeholder =placeholder ,
-                options =channel_options ,
-                custom_id =f"channel_select_{i}"
-                )
-
-                channel_select .callback =channel_callback
-                select_row =discord .ui .ActionRow (channel_select )
-                container .add_item (select_row )
+            channel_select =discord .ui .ChannelSelect (
+            placeholder ="Select counting channel",
+            channel_types =[discord .ChannelType .text ],
+            custom_id ="channel_select_0"
+            )
+            channel_select .callback =channel_callback
+            container .add_item (discord .ui .ActionRow (channel_select ))
 
         settings_button =Button (label ="Settings",style =discord .ButtonStyle .primary ,custom_id ="settings_btn")
 
@@ -755,7 +934,8 @@ class Counting (commands .Cog ):
                     await interaction .response .send_message (view=V2.simple("Only the command author can configure this."),ephemeral =True )
                     return
 
-                modal =CountingConfigModal (self .bot ,ctx .guild .id ,current_settings )
+                latest_settings =await self .get_guild_settings (ctx .guild .id )
+                modal =CountingConfigModal (self .bot ,ctx .guild .id ,latest_settings )
                 await interaction .response .send_modal (modal )
             except Exception as e :
                 await interaction .response .send_message (view=V2.simple(f"Error opening settings: {e}"),ephemeral =True )
@@ -796,7 +976,7 @@ class Counting (commands .Cog ):
                 container .add_item (discord .ui .TextDisplay ("No counting data available yet!"))
 
             view .add_item (container )
-            await ctx .send (view =view )
+            await ctx .send (view =view ,allowed_mentions =discord .AllowedMentions .none ())
 
         except Exception as e :
             view =discord .ui .LayoutView ()
@@ -830,7 +1010,7 @@ class Counting (commands .Cog ):
                 return
 
             view =GlobalLeaderboardView (leaderboard_data )
-            await ctx .send (view =view )
+            await ctx .send (view =view ,allowed_mentions =discord .AllowedMentions .none ())
 
         except Exception as e :
             view =discord .ui .LayoutView ()
@@ -937,6 +1117,7 @@ class Counting (commands .Cog ):
                 COALESCE((SELECT language FROM guild_settings WHERE guild_id = ?), 'en'))
                 """,(ctx .guild .id ,True ,ctx .guild .id ,ctx .guild .id ,ctx .guild .id ))
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
@@ -960,7 +1141,8 @@ class Counting (commands .Cog ):
     async def counting_disable (self ,ctx ):
         try :
 
-            await self .reset_guild_database (ctx .guild .id )
+            async with self .count_lock (ctx .guild .id ):
+                await self .reset_guild_database (ctx .guild .id )
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
@@ -986,10 +1168,11 @@ class Counting (commands .Cog ):
             if not channel :
                 channel =ctx .channel
 
-            counting_data =await self .get_counting_data (ctx .guild .id )
-            current_count =counting_data ['current_count']if counting_data else 0
+            async with self .count_lock (ctx .guild .id ):
+                counting_data =await self .get_counting_data (ctx .guild .id )
+                current_count =counting_data ['current_count']if counting_data else 0
 
-            await self .update_counting_data (ctx .guild .id ,current_count ,None ,channel .id )
+                await self .update_counting_data (ctx .guild .id ,current_count ,None ,channel .id )
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
@@ -1012,7 +1195,8 @@ class Counting (commands .Cog ):
     @commands .has_permissions (administrator =True )
     async def counting_reset_cmd (self ,ctx ):
         try :
-            await self .reset_counting (ctx .guild .id )
+            async with self .count_lock (ctx .guild .id ):
+                await self .reset_counting (ctx .guild .id )
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
@@ -1062,7 +1246,7 @@ class Counting (commands .Cog ):
             container .add_item (discord .ui .TextDisplay (f"**Alternating Users:** {alt_icon}"))
 
             view .add_item (container )
-            await ctx .send (view =view )
+            await ctx .send (view =view ,allowed_mentions =discord .AllowedMentions .none ())
 
         except Exception as e :
             view =discord .ui .LayoutView ()

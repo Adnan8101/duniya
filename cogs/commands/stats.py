@@ -15,6 +15,13 @@ from utils.emojis import E
 from utils.config import OWNER_IDS
 from core.v2 import V2
 
+def cpu_frequency():
+    """CPU speed in MHz, or None on systems that do not report it."""
+    try:
+        return psutil.cpu_freq()
+    except (OSError, NotImplementedError, AttributeError):
+        return None
+
 class StatsLayout(ui.LayoutView):
     def __init__(self, stats_cog, ctx):
         super().__init__(timeout=300.0)
@@ -38,7 +45,7 @@ class StatsLayout(ui.LayoutView):
         uptime_timedelta = datetime.timedelta(seconds=uptime_seconds)
         self.uptime = f"{uptime_timedelta.days} days, {uptime_timedelta.seconds // 3600} hours, {(uptime_timedelta.seconds // 60) % 60} minutes, {uptime_timedelta.seconds % 60} seconds"
 
-        self.cpu_info = psutil.cpu_freq()
+        self.cpu_info = cpu_frequency()
         self.memory_info = psutil.virtual_memory()
         import importlib.metadata
         self.total_libraries = len(list(importlib.metadata.distributions()))
@@ -97,11 +104,11 @@ class StatsLayout(ui.LayoutView):
         system_info = f"• Discord.py: **{discord.__version__}**\n• Python: **{platform.python_version()}**\n• Architecture: **{platform.machine()}**\n• Platform: **{platform.system()}**"
         self.container.add_item(ui.TextDisplay(f"{E.SETTINGS} **System Info**\n{system_info}"))
 
-        memory_info = f"• Total Memory: **{self.memory_info.total / (1024 ** 2):,.2f} MB**\n• Memory Left: **{self.memory_info.available / (1024 ** 2):,.2f} MB**\n• Heap Total: **{self.memory_info.used / (1024 ** 2):,.2f} MB**"
+        memory_info = f"• Total Memory: **{self.memory_info.total / (1024 ** 2):,.2f} MB**\n• Memory Left: **{self.memory_info.available / (1024 ** 2):,.2f} MB**\n• Memory Used: **{self.memory_info.used / (1024 ** 2):,.2f} MB**"
         self.container.add_item(ui.TextDisplay(f"{E.FILES} **Memory Info**\n{memory_info}"))
 
-        cpu_freq = psutil.cpu_freq()
-        cpu_max = f"{cpu_freq.max} GHz" if cpu_freq and cpu_freq.max else "N/A"
+        cpu_freq = cpu_frequency()
+        cpu_max = f"{cpu_freq.max / 1000:.2f} GHz" if cpu_freq and cpu_freq.max else "N/A"
         cpu_current = f"{self.cpu_info.current:.2f} MHz" if self.cpu_info and self.cpu_info.current else "N/A"
         cpu_info_text = f"• CPU: **{cpu_max}**\n• CPU Usage: **{psutil.cpu_percent()}%**\n• CPU Cores: **{psutil.cpu_count(logical=False)}**\n• CPU Speed: **{cpu_current}**"
         self.container.add_item(ui.TextDisplay(f"{E.SETTINGS} **CPU Info**\n{cpu_info_text}"))
@@ -121,10 +128,6 @@ class StatsLayout(ui.LayoutView):
         self.container.add_item(self.select_menu)
 
     async def select_callback(self, interaction: discord.Interaction):
-        if interaction.user != self.ctx.author:
-            await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
-            return
-
         choice = getattr(interaction, 'data', {}).get('values', ['general'])[0] if hasattr(interaction, 'data') and interaction.data else 'general'
         self.current_page = choice
 
@@ -138,7 +141,10 @@ class StatsLayout(ui.LayoutView):
         await interaction.response.edit_message(view=self)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return interaction.user == self.ctx.author
+        if interaction.user == self.ctx.author:
+            return True
+        await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
+        return False
 
 class Stats(commands.Cog):
     def __init__(self, bot):

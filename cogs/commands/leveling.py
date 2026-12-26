@@ -1,6 +1,7 @@
 import discord
 from discord import app_commands
 from discord .ext import commands
+import aiohttp
 import aiosqlite
 import asyncio
 import json
@@ -18,7 +19,6 @@ except ImportError :
     PIL_AVAILABLE =False
 import io
 import os
-import requests
 import logging
 
 logger =logging .getLogger ('discord')
@@ -58,11 +58,31 @@ def validate_hex_color (color :str )->bool :
 
 def hex_to_int (hex_color :str )->int :
     try :
-        if not hex_color .startswith ('#'):
-            hex_color ='#'+hex_color
-        return int (hex_color .lstrip ('#'),16 )
-    except (ValueError ,TypeError ):
+        digits =hex_color .lstrip ('#')
+        if len (digits )==3 :
+            digits =''.join (digit *2 for digit in digits )
+        return int (digits ,16 )
+    except (ValueError ,TypeError ,AttributeError ):
         return 0x000000
+
+def is_image_url (url :str )->bool :
+    return bool (re .match (r'^https?://[^\s/]+\.[^\s]+$',url ,re .IGNORECASE ))
+
+def parse_target_id (target :str )->Optional [int ]:
+    """Accept a raw ID, a role mention or a channel mention."""
+    match =re .fullmatch (r'(?:<@&|<#)?(\d{15,20})>?',target .strip ())
+    return int (match .group (1 ))if match else None
+
+def load_avatar (avatar :Optional [bytes ],size :int ,square :bool =False ):
+    """Avatar bytes as an image cut to shape. Raises if there is no usable avatar."""
+    if not avatar :
+        raise ValueError ("No avatar")
+    image =Image .open (io .BytesIO (avatar )).convert ('RGBA').resize ((size ,size ))
+    mask =Image .new ('L',(size ,size ),0 )
+    shape =ImageDraw .Draw (mask )
+    (shape .rectangle if square else shape .ellipse )((0 ,0 ,size ,size ),fill =255 )
+    image .putalpha (mask )
+    return image
 
 class PlaceholdersView (discord .ui .View ):
     def __init__ (self ):
@@ -181,6 +201,10 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
 
             image_value =self .level_up_image .value .strip ()if self .level_up_image .value and self .level_up_image .value .strip ()else None
 
+            if image_value and not is_image_url (image_value ):
+                await interaction .followup .send (view=V2.simple(f"{E.ERROR} Invalid image URL! It must start with http:// or https://"),ephemeral =True )
+                return
+
             try :
                 async with aiosqlite .connect ("db/leveling.db")as db :
 
@@ -228,9 +252,12 @@ class LevelConfigModal (discord .ui .Modal ,title ="Leveling System Configuratio
                         logger .info (f"Created new settings for guild {interaction.guild.id}")
 
                     await db .commit ()
+                    self .cog .clear_cache (interaction .guild .id )
                     logger .info (f"Settings saved successfully for guild {interaction.guild.id}")
 
             except Exception as e :
+                logger .error (f"Could not save leveling settings: {e}")
+                await interaction .followup .send (view=V2.simple(f"{E.ERROR} Your settings could not be saved. Please try again."),ephemeral =True )
                 return
 
             embed =discord .Embed (
@@ -259,7 +286,24 @@ class Leveling (commands .Cog ):
         self .bot =bot
         self .message_cooldowns ={}
         self .last_level_cache ={}
+        self .settings_cache ={}
+        self .blacklist_cache ={}
+        self .multiplier_cache ={}
+        self .cache_version =0
         self .db_path ="db/leveling.db"
+
+    def clear_cache (self ,guild_id :int ):
+        """Forget what is cached for a guild. Call after every write to its settings."""
+        self .cache_version +=1
+        for cache in (self .settings_cache ,self .blacklist_cache ,self .multiplier_cache ):
+            cache .pop (guild_id ,None )
+
+    async def command_failed (self ,ctx ):
+        """Tell the member, so a failed command never just goes silent."""
+        try :
+            await ctx .send (view=V2.simple(f"{E.ERROR} Something went wrong while running this command. Please try again later."))
+        except discord .HTTPException :
+            pass
 
     @commands .hybrid_group (name ="level",invoke_without_command =True ,description ="Leveling system")
     async def level (self ,ctx ):
@@ -366,6 +410,16 @@ class Leveling (commands .Cog ):
             logger .error (f"Database initialization error: {e}")
 
     async def get_guild_settings (self ,guild_id :int )->dict :
+        if guild_id in self .settings_cache :
+            return self .settings_cache [guild_id ]
+        version =self .cache_version
+        settings ,loaded =await self ._load_guild_settings (guild_id )
+        if loaded and version ==self .cache_version :
+            self .settings_cache [guild_id ]=settings
+        return settings
+
+    async def _load_guild_settings (self ,guild_id :int )->tuple :
+        """Return (settings, whether they really came from the database)."""
         max_retries =5
         for attempt in range (max_retries ):
             try :
@@ -376,7 +430,7 @@ class Leveling (commands .Cog ):
                     if not row :
 
                         async with aiosqlite .connect ("db/leveling.db")as db :
-                            await db .execute ("INSERT INTO leveling_settings (guild_id, enabled) VALUES (?, 0)",(guild_id ,))
+                            await db .execute ("INSERT OR IGNORE INTO leveling_settings (guild_id, enabled) VALUES (?, 0)",(guild_id ,))
                             await db .commit ()
                         return {
                         'enabled':False ,'channel_id':None ,
@@ -384,7 +438,7 @@ class Leveling (commands .Cog ):
                         'embed_color':'#000000','level_image':None ,'thumbnail_enabled':True ,
                         'xp_per_message':20 ,'min_xp':15 ,'max_xp':25 ,'cooldown_seconds':60 ,
                         'dm_level_up':False
-                        }
+                        },True
 
                     embed_color =row [4 ]if len (row )>4 and row [4 ]is not None else 0
                     if isinstance (embed_color ,int ):
@@ -404,7 +458,7 @@ class Leveling (commands .Cog ):
                     'max_xp':row [9 ]if len (row )>9 else 25 ,
                     'cooldown_seconds':row [10 ]if len (row )>10 else 60 ,
                     'dm_level_up':bool (row [11 ])if len (row )>11 else False
-                    }
+                    },True
 
             except aiosqlite .OperationalError as e :
                 if attempt <max_retries -1 :
@@ -424,75 +478,58 @@ class Leveling (commands .Cog ):
         'embed_color':'#000000','level_image':None ,'thumbnail_enabled':True ,
         'xp_per_message':20 ,'min_xp':15 ,'max_xp':25 ,'cooldown_seconds':60 ,
         'dm_level_up':False
-        }
+        },False
 
     async def is_blacklisted (self ,guild_id :int ,user_id :int ,channel_id :int )->bool :
         try :
-            async with aiosqlite .connect ("db/leveling.db")as db :
+            if guild_id not in self .blacklist_cache :
+                version =self .cache_version
+                async with aiosqlite .connect ("db/leveling.db")as db :
+                    async with db .execute (
+                    "SELECT target_id, target_type FROM leveling_blacklist WHERE guild_id = ?",
+                    (guild_id ,)
+                    )as cursor :
+                        entries =set (await cursor .fetchall ())
+                if version ==self .cache_version :
+                    self .blacklist_cache [guild_id ]=entries
+            else :
+                entries =self .blacklist_cache [guild_id ]
 
-                async with db .cursor ()as cursor :
-                    await cursor .execute ("PRAGMA table_info(leveling_blacklist)")
-                    columns =[col [1 ]for col in await cursor .fetchall ()]
-
-                    if "target_type"not in columns :
-
-                        logger .warn ("target_type column missing from leveling_blacklist table")
-                        return False
-
-                async with db .execute (
-                "SELECT 1 FROM leveling_blacklist WHERE guild_id = ? AND target_id = ? AND target_type = 'channel'",
-                (guild_id ,channel_id )
-                )as cursor :
-                    if await cursor .fetchone ():
-                        return True
-
-                guild =self .bot .get_guild (guild_id )
-                if guild :
-                    member =guild .get_member (user_id )
-                    if member :
-                        async with db .execute (
-                        "SELECT target_id FROM leveling_blacklist WHERE guild_id = ? AND target_type = 'role'",
-                        (guild_id ,)
-                        )as cursor :
-                            blacklisted_roles =[row [0 ]for row in await cursor .fetchall ()]
-                            if any (role .id in blacklisted_roles for role in member .roles ):
-                                return True
+            if not entries :
                 return False
+            if (channel_id ,'channel')in entries :
+                return True
+
+            guild =self .bot .get_guild (guild_id )
+            member =guild .get_member (user_id )if guild else None
+            return bool (member )and any ((role .id ,'role')in entries for role in member .roles )
         except Exception as e :
             logger .error (f"Error checking blacklist: {e}")
             return False
 
     async def get_xp_multiplier (self ,guild_id :int ,user_id :int ,channel_id :int )->float :
         try :
+            if guild_id not in self .multiplier_cache :
+                version =self .cache_version
+                async with aiosqlite .connect ("db/leveling.db")as db :
+                    async with db .execute (
+                    "SELECT target_id, target_type, multiplier FROM xp_multipliers WHERE guild_id = ?",
+                    (guild_id ,)
+                    )as cursor :
+                        multipliers ={(target_id ,target_type ):multiplier for target_id ,target_type ,multiplier in await cursor .fetchall ()}
+                if version ==self .cache_version :
+                    self .multiplier_cache [guild_id ]=multipliers
+            else :
+                multipliers =self .multiplier_cache [guild_id ]
+
             guild =self .bot .get_guild (guild_id )
-            if not guild :
+            member =guild .get_member (user_id )if guild else None
+            if not member or not multipliers :
                 return 1.0
 
-            member =guild .get_member (user_id )
-            if not member :
-                return 1.0
-
-            total_multiplier =1.0
-            async with aiosqlite .connect ("db/leveling.db")as db :
-
-                async with db .execute (
-                "SELECT target_id, multiplier FROM xp_multipliers WHERE guild_id = ? AND target_type = 'role'",
-                (guild_id ,)
-                )as cursor :
-                    role_multipliers =await cursor .fetchall ()
-
-                for role_id ,multiplier in role_multipliers :
-                    if any (role .id ==role_id for role in member .roles ):
-                        total_multiplier *=multiplier
-
-                async with db .execute (
-                "SELECT multiplier FROM xp_multipliers WHERE guild_id = ? AND target_id = ? AND target_type = 'channel'",
-                (guild_id ,channel_id )
-                )as cursor :
-                    channel_mult =await cursor .fetchone ()
-                    if channel_mult :
-                        total_multiplier *=channel_mult [0 ]
-
+            total_multiplier =multipliers .get ((channel_id ,'channel'),1.0 )
+            for role in member .roles :
+                total_multiplier *=multipliers .get ((role .id ,'role'),1.0 )
             return total_multiplier
         except Exception as e :
             logger .error (f"Error getting XP multiplier: {e}")
@@ -522,8 +559,13 @@ class Leveling (commands .Cog ):
             if await self .is_blacklisted (guild_id ,user_id ,channel_id ):
                 return
 
+            # Checked again: another message may have earned XP during the reads above.
+            if now <self .message_cooldowns .get (cooldown_key ,now ):
+                return
             cooldown_seconds =settings .get ('cooldown_seconds',60 )
             self .message_cooldowns [cooldown_key ]=now +timedelta (seconds =cooldown_seconds )
+            if len (self .message_cooldowns )>10000 :
+                self .message_cooldowns ={key :until for key ,until in self .message_cooldowns .items ()if until >now }
 
             base_xp =settings .get ('xp_per_message',20 )
             if base_xp is None :
@@ -538,41 +580,26 @@ class Leveling (commands .Cog ):
             final_xp =int (final_xp *multiplier )
 
             async with aiosqlite .connect ("db/leveling.db")as db :
+                await db .execute ("""
+                    INSERT INTO user_xp (guild_id, user_id, xp, messages, last_message_time)
+                    VALUES (?, ?, ?, 1, ?)
+                    ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                    xp = COALESCE(xp, 0) + excluded.xp,
+                    messages = COALESCE(messages, 0) + 1,
+                    last_message_time = excluded.last_message_time
+                """,(guild_id ,user_id ,final_xp ,now .isoformat ()))
                 async with db .execute (
-                "SELECT xp, messages FROM user_xp WHERE guild_id = ? AND user_id = ?",
+                "SELECT xp FROM user_xp WHERE guild_id = ? AND user_id = ?",
                 (guild_id ,user_id )
                 )as cursor :
-                    row =await cursor .fetchone ()
+                    new_xp =(await cursor .fetchone ())[0 ]
 
-                if row and len (row )>=2 :
-                    current_xp =row [0 ]if row [0 ]is not None else 0
-                    current_messages =row [1 ]if row [1 ]is not None else 0
-                    old_level =calculate_level_from_xp (current_xp )
-                    new_xp =current_xp +final_xp
-                    new_level =calculate_level_from_xp (new_xp )
-                    new_messages =current_messages +1
-
-                    await db .execute ("""
-                        UPDATE user_xp
-                        SET xp = ?, messages = ?, last_message_time = ?
-                        WHERE guild_id = ? AND user_id = ?
-                    """,(new_xp ,new_messages ,now .isoformat (),guild_id ,user_id ))
-                else :
-                    old_level =0
-                    new_level =calculate_level_from_xp (final_xp )
-                    new_messages =1
-
-                    await db .execute ("""
-                        INSERT INTO user_xp (guild_id, user_id, xp, messages, last_message_time)
-                        VALUES (?, ?, ?, ?, ?)
-                    """,(guild_id ,user_id ,final_xp ,new_messages ,now .isoformat ()))
-
-                current_new_xp =new_xp if 'new_xp'in locals ()else final_xp
-                current_new_level =new_level if 'new_level'in locals ()else calculate_level_from_xp (final_xp )
+                old_level =calculate_level_from_xp (new_xp -final_xp )
+                new_level =calculate_level_from_xp (new_xp )
                 await db .execute ("""
                     INSERT OR REPLACE INTO users (guild_id, user_id, xp, level)
                     VALUES (?, ?, ?, ?)
-                """,(guild_id ,user_id ,current_new_xp ,current_new_level ))
+                """,(guild_id ,user_id ,new_xp ,new_level ))
 
                 await db .commit ()
 
@@ -583,6 +610,9 @@ class Leveling (commands .Cog ):
             logger .error (f"Error handling message XP: {e}")
 
     async def handle_level_up (self ,message ,new_level ,settings ):
+        # Rewards first: they must not depend on the announcement channel.
+        await self .give_level_rewards (message .guild ,message .author ,new_level )
+
         try :
 
             channel_id =settings .get ('channel_id')
@@ -617,7 +647,7 @@ class Leveling (commands .Cog ):
             embed =discord .Embed (
             title ="🎉 Level Up!",
             description =level_message ,
-            color =0x000000 ,
+            color =embed_color ,
             timestamp =datetime .now (timezone .utc )
             )
 
@@ -636,12 +666,12 @@ class Leveling (commands .Cog ):
                 logger .error (f"No permission to send level up message in channel {channel.id}")
             except discord .NotFound :
                 logger .error (f"Level up channel {channel.id} not found")
-            except Exception as e :
+            except discord .HTTPException as e :
                 logger .error (f"Error sending level up message: {e}")
-
-            await self .give_level_rewards (message .guild ,message .author ,new_level )
-
-            await self .apply_level_roles (message .guild ,message .author ,new_level )
+                if embed .image :
+                    # An image Discord refuses must not cost the member the announcement.
+                    embed .set_image (url =None )
+                    await channel.send(view=V2.embed_to_v2(embed))
 
         except Exception as e :
             logger .error (f"Error handling level up: {e}")
@@ -650,54 +680,30 @@ class Leveling (commands .Cog ):
         try :
             async with aiosqlite .connect ("db/leveling.db")as db :
                 async with db .execute (
-                "SELECT role_id, remove_previous FROM level_rewards WHERE guild_id = ? AND level <= ? ORDER BY level DESC",
+                "SELECT level, role_id, remove_previous FROM level_rewards WHERE guild_id = ? AND level <= ? ORDER BY level DESC",
                 (guild .id ,level )
                 )as cursor :
                     rewards =await cursor .fetchall ()
 
-            for role_id ,remove_previous in rewards :
+            # The highest earned reward with "remove previous" replaces everything below it.
+            keep_from =next ((reward_level for reward_level ,_ ,remove_previous in rewards if remove_previous ),0 )
+            keep ={role_id for reward_level ,role_id ,_ in rewards if reward_level >=keep_from }
+            drop ={role_id for reward_level ,role_id ,_ in rewards if reward_level <keep_from }-keep
+            owned ={role .id for role in member .roles }
+            changes =[(member .add_roles ,role_id ,f"Level {level} reward")for _ ,role_id ,_ in rewards if role_id in keep -owned ]
+            changes +=[(member .remove_roles ,role_id ,f"Upgraded to level {level}")for role_id in drop &owned ]
+
+            for change ,role_id ,reason in changes :
                 role =guild .get_role (role_id )
-                if role and role not in member .roles :
-                    await member .add_roles (role ,reason =f"Level {level} reward")
-
-                    if remove_previous :
-
-                        async with aiosqlite .connect ("db/leveling.db")as db :
-                            async with db .execute (
-                            "SELECT role_id FROM level_rewards WHERE guild_id = ? AND level < ?",
-                            (guild .id ,level )
-                            )as cursor :
-                                prev_rewards =await cursor .fetchall ()
-
-                        for prev_role_id ,in prev_rewards :
-                            prev_role =guild .get_role (prev_role_id )
-                            if prev_role and prev_role in member .roles :
-                                await member .remove_roles (prev_role ,reason =f"Upgraded to level {level}")
+                if not role :
+                    continue
+                try :
+                    await change (role ,reason =reason )
+                except discord .HTTPException as e :
+                    logger .error (f"Could not update level role {role_id} for {member.id} in guild {guild.id}: {e}")
 
         except Exception as e :
             logger .error (f"Error giving level rewards: {e}")
-
-    async def apply_level_roles (self ,guild ,member ,level ):
-        try :
-            async with aiosqlite .connect ("db/leveling.db")as db :
-                async with db .execute (
-                "SELECT role_id FROM level_roles WHERE guild_id = ? AND level <= ? ORDER BY level DESC",
-                (guild .id ,level )
-                )as cursor :
-                    level_roles =await cursor .fetchall ()
-
-            for role_id ,in level_roles :
-                role =guild .get_role (role_id )
-                if role and role not in member .roles :
-                    try :
-                        await member .add_roles (role ,reason =f"Reached level {level}")
-                    except discord .Forbidden :
-                        logger .warn (f"No permission to add role {role.name} to {member}")
-                    except Exception as e :
-                        logger .error (f"Error adding level role {role_id}: {e}")
-
-        except Exception as e :
-            logger .error (f"Error applying level roles: {e}")
 
     async def get_user_data (self ,guild_id :int ,user_id :int )->tuple :
         try :
@@ -720,7 +726,7 @@ class Leveling (commands .Cog ):
         try :
             async with aiosqlite .connect ("db/leveling.db")as db :
                 async with db .execute (
-                "SELECT COUNT(*) + 1 FROM user_xp WHERE guild_id = ? AND xp > (SELECT COALESCE(xp, 0) FROM user_xp WHERE guild_id = ? AND user_id = ?)",
+                "SELECT COUNT(*) + 1 FROM user_xp WHERE guild_id = ? AND xp > COALESCE((SELECT xp FROM user_xp WHERE guild_id = ? AND user_id = ?), 0)",
                 (guild_id ,guild_id ,user_id )
                 )as cursor :
                     rank =(await cursor .fetchone ())[0 ]
@@ -762,7 +768,9 @@ class Leveling (commands .Cog ):
                 try :
 
                     design_number =random .randint (1 ,7 )
-                    return await self .create_rank_card_design (member ,xp ,level ,rank ,messages ,design_number )
+                    avatar =await self .fetch_avatar (member )
+                    # Drawing takes long enough to stall the bot, so it runs in a thread.
+                    return await asyncio .to_thread (self .create_rank_card_design ,member ,avatar ,xp ,level ,rank ,messages ,design_number )
 
                 except Exception as e :
                     logger .error (f"PIL error, falling back to text: {e}")
@@ -777,7 +785,15 @@ class Leveling (commands .Cog ):
             logger .error (f"Error creating rank card: {e}")
             return None
 
-    async def create_rank_card_design (self ,member ,xp ,level ,rank ,messages ,design_number ):
+    async def fetch_avatar (self ,member )->Optional [bytes ]:
+        try :
+            asset =member .display_avatar .replace (size =256 ,format ="png")
+            return await asyncio .wait_for (asset .read (),timeout =10 )
+        except (discord .DiscordException ,aiohttp .ClientError ,asyncio .TimeoutError )as e :
+            logger .warning (f"Could not download the avatar of {member.id}: {e}")
+            return None
+
+    def create_rank_card_design (self ,member ,avatar ,xp ,level ,rank ,messages ,design_number ):
         current_level ,progress ,needed =get_level_progress (xp )
         width ,height =900 ,300
 
@@ -786,26 +802,26 @@ class Leveling (commands .Cog ):
             font_medium =ImageFont .truetype ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",20 )
             font_small =ImageFont .truetype ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",16 )
         except (OSError ,IOError ):
-            font_large =ImageFont .load_default ()
-            font_medium =ImageFont .load_default ()
-            font_small =ImageFont .load_default ()
+            font_large =ImageFont .load_default (28 )
+            font_medium =ImageFont .load_default (20 )
+            font_small =ImageFont .load_default (16 )
 
         if design_number ==1 :
-            return await self .create_classic_design (member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+            return self .create_classic_design (member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
         elif design_number ==2 :
-            return await self .create_neon_design (member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+            return self .create_neon_design (member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
         elif design_number ==3 :
-            return await self .create_space_design (member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+            return self .create_space_design (member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
         elif design_number ==4 :
-            return await self .create_minimal_design (member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+            return self .create_minimal_design (member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
         elif design_number ==5 :
-            return await self .create_gaming_design (member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+            return self .create_gaming_design (member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
         elif design_number ==6 :
-            return await self .create_elegant_design (member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+            return self .create_elegant_design (member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
         else :
-            return await self .create_cyberpunk_design (member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+            return self .create_cyberpunk_design (member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
 
-    async def create_classic_design (self ,member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def create_classic_design (self ,member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         img =Image .new ('RGB',(width ,height ),(32 ,34 ,37 ))
         draw =ImageDraw .Draw (img )
 
@@ -821,7 +837,9 @@ class Leveling (commands .Cog ):
         scheme =color_schemes [level %len (color_schemes )]
 
         for x in range (width ):
-            for y in range (height ):
+            # The panel drawn below hides the middle, so only the border needs colour.
+            rows =range (height )if x <35 or x >=width -35 else (*range (35 ),*range (height -35 ,height ))
+            for y in rows :
                 factor_x =x /width
                 factor_y =y /height
                 factor =(factor_x +factor_y )/2
@@ -834,7 +852,7 @@ class Leveling (commands .Cog ):
         draw .rounded_rectangle ((15 ,15 ,width -15 ,height -15 ),radius =20 ,fill =(0 ,0 ,0 ,100 ))
         draw .rounded_rectangle ((15 ,15 ,width -15 ,height -15 ),radius =20 ,outline =(255 ,255 ,255 ,50 ),width =2 )
 
-        await self .add_avatar_and_content_classic (draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+        self .add_avatar_and_content_classic (draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
 
         img_bytes =io .BytesIO ()
         img .save (img_bytes ,format ='PNG')
@@ -842,7 +860,7 @@ class Leveling (commands .Cog ):
         img .close ()
         return img_bytes
 
-    async def create_neon_design (self ,member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def create_neon_design (self ,member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         img =Image .new ('RGB',(width ,height ),(10 ,10 ,25 ))
         draw =ImageDraw .Draw (img )
 
@@ -857,7 +875,7 @@ class Leveling (commands .Cog ):
 
         draw .rounded_rectangle ((20 ,20 ,width -20 ,height -20 ),radius =15 ,fill =(5 ,5 ,20 ))
 
-        await self .add_avatar_and_content_neon (draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+        self .add_avatar_and_content_neon (draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
 
         img_bytes =io .BytesIO ()
         img .save (img_bytes ,format ='PNG')
@@ -865,7 +883,7 @@ class Leveling (commands .Cog ):
         img .close ()
         return img_bytes
 
-    async def create_space_design (self ,member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def create_space_design (self ,member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         img =Image .new ('RGB',(width ,height ),(5 ,5 ,20 ))
         draw =ImageDraw .Draw (img )
 
@@ -886,7 +904,7 @@ class Leveling (commands .Cog ):
 
         draw .rounded_rectangle ((20 ,20 ,width -20 ,height -20 ),radius =15 ,fill =(0 ,0 ,0 ,150 ))
 
-        await self .add_avatar_and_content_space (draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+        self .add_avatar_and_content_space (draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
 
         img_bytes =io .BytesIO ()
         img .save (img_bytes ,format ='PNG')
@@ -894,7 +912,7 @@ class Leveling (commands .Cog ):
         img .close ()
         return img_bytes
 
-    async def create_minimal_design (self ,member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def create_minimal_design (self ,member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         img =Image .new ('RGB',(width ,height ),(248 ,249 ,250 ))
         draw =ImageDraw .Draw (img )
 
@@ -902,7 +920,7 @@ class Leveling (commands .Cog ):
 
         draw .rounded_rectangle ((12 ,12 ,width -8 ,height -8 ),radius =15 ,outline =(240 ,240 ,240 ),width =1 )
 
-        await self .add_avatar_and_content_minimal (draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+        self .add_avatar_and_content_minimal (draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
 
         img_bytes =io .BytesIO ()
         img .save (img_bytes ,format ='PNG')
@@ -910,7 +928,7 @@ class Leveling (commands .Cog ):
         img .close ()
         return img_bytes
 
-    async def create_gaming_design (self ,member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def create_gaming_design (self ,member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         img =Image .new ('RGB',(width ,height ),(20 ,20 ,20 ))
         draw =ImageDraw .Draw (img )
 
@@ -922,7 +940,7 @@ class Leveling (commands .Cog ):
 
         draw .rounded_rectangle ((25 ,25 ,width -25 ,height -25 ),radius =10 ,fill =(15 ,15 ,15 ))
 
-        await self .add_avatar_and_content_gaming (draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
+        self .add_avatar_and_content_gaming (draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small )
 
         img_bytes =io .BytesIO ()
         img .save (img_bytes ,format ='PNG')
@@ -930,7 +948,7 @@ class Leveling (commands .Cog ):
         img .close ()
         return img_bytes
 
-    async def create_elegant_design (self ,member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def create_elegant_design (self ,member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         img =Image .new ('RGB',(width ,height ),(25 ,25 ,25 ))
         draw =ImageDraw .Draw (img )
 
@@ -941,7 +959,7 @@ class Leveling (commands .Cog ):
 
         draw .rounded_rectangle ((20 ,20 ,width -20 ,height -20 ),radius =15 ,fill =(35 ,35 ,35 ))
 
-        await self .add_avatar_and_content_elegant (draw ,member ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small )
+        self .add_avatar_and_content_elegant (draw ,member ,avatar ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small )
 
         img_bytes =io .BytesIO ()
         img .save (img_bytes ,format ='PNG')
@@ -949,7 +967,7 @@ class Leveling (commands .Cog ):
         img .close ()
         return img_bytes
 
-    async def create_cyberpunk_design (self ,member ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def create_cyberpunk_design (self ,member ,avatar ,xp ,level ,rank ,messages ,current_level ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         img =Image .new ('RGB',(width ,height ),(15 ,15 ,15 ))
         draw =ImageDraw .Draw (img )
 
@@ -961,7 +979,7 @@ class Leveling (commands .Cog ):
         panel_color =(25 ,25 ,25 )
         draw .rounded_rectangle ((20 ,20 ,width -20 ,height -20 ),radius =15 ,fill =panel_color )
 
-        await self .add_avatar_and_content_cyberpunk (draw ,member ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small )
+        self .add_avatar_and_content_cyberpunk (draw ,member ,avatar ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small )
 
         img_bytes =io .BytesIO ()
         img .save (img_bytes ,format ='PNG')
@@ -969,33 +987,19 @@ class Leveling (commands .Cog ):
         img .close ()
         return img_bytes
 
-    async def add_avatar_and_content_classic (self ,draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def add_avatar_and_content_classic (self ,draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
 
         avatar_size =120
         avatar_x ,avatar_y =30 ,90
 
         try :
-            avatar_url =str (member .display_avatar .with_size (256 ).url )
-            response =requests .get (avatar_url ,timeout =10 )
-            if response .status_code ==200 :
-                avatar_img =Image .open (io .BytesIO (response .content ))
-                avatar_img =avatar_img .resize ((avatar_size ,avatar_size ))
-
-                mask =Image .new ('L',(avatar_size ,avatar_size ),0 )
-                mask_draw =ImageDraw .Draw (mask )
-                mask_draw .ellipse ((0 ,0 ,avatar_size ,avatar_size ),fill =255 )
-
-                draw .ellipse ((avatar_x -3 ,avatar_y -3 ,avatar_x +avatar_size +3 ,avatar_y +avatar_size +3 ),fill =(255 ,255 ,255 ))
-
-                avatar_img .putalpha (mask )
-                img =draw ._image
-                img .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
-            else :
-                raise Exception ("Failed to download avatar")
+            avatar_img =load_avatar (avatar ,avatar_size )
+            draw .ellipse ((avatar_x -3 ,avatar_y -3 ,avatar_x +avatar_size +3 ,avatar_y +avatar_size +3 ),fill =(255 ,255 ,255 ))
+            draw ._image .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
         except Exception as e :
             draw .ellipse ((avatar_x -3 ,avatar_y -3 ,avatar_x +avatar_size +3 ,avatar_y +avatar_size +3 ),fill =(255 ,255 ,255 ))
             draw .ellipse ((avatar_x ,avatar_y ,avatar_x +avatar_size ,avatar_y +avatar_size ),fill =(64 ,68 ,75 ))
-            draw .text ((avatar_x +avatar_size //2 -20 ,avatar_y +avatar_size //2 -20 ),"👤",font =font_large ,fill =(255 ,255 ,255 ))
+            draw .text ((avatar_x +avatar_size //2 -20 ,avatar_y +avatar_size //2 -20 ),member .display_name [:1 ].upper (),font =font_large ,fill =(255 ,255 ,255 ))
 
         info_x =180
         username =member .display_name [:18 ]
@@ -1003,11 +1007,11 @@ class Leveling (commands .Cog ):
         draw .text ((info_x +2 ,42 ),username ,font =font_large ,fill =(0 ,0 ,0 ))
         draw .text ((info_x ,40 ),username ,font =font_large ,fill =(255 ,255 ,255 ))
 
-        draw .text ((info_x +2 ,82 ),f"🏆 Level {level}",font =font_medium ,fill =(0 ,0 ,0 ))
-        draw .text ((info_x ,80 ),f"🏆 Level {level}",font =font_medium ,fill =(255 ,215 ,0 ))
+        draw .text ((info_x +2 ,82 ),f"Level {level}",font =font_medium ,fill =(0 ,0 ,0 ))
+        draw .text ((info_x ,80 ),f"Level {level}",font =font_medium ,fill =(255 ,215 ,0 ))
 
-        draw .text ((info_x +2 ,112 ),f"📊 Rank #{rank}",font =font_medium ,fill =(0 ,0 ,0 ))
-        draw .text ((info_x ,110 ),f"📊 Rank #{rank}",font =font_medium ,fill =(135 ,206 ,250 ))
+        draw .text ((info_x +2 ,112 ),f"Rank #{rank}",font =font_medium ,fill =(0 ,0 ,0 ))
+        draw .text ((info_x ,110 ),f"Rank #{rank}",font =font_medium ,fill =(135 ,206 ,250 ))
 
         bar_x ,bar_y =info_x ,150
         bar_width ,bar_height =500 ,25
@@ -1033,28 +1037,28 @@ class Leveling (commands .Cog ):
         draw .text ((text_x ,bar_y +5 ),xp_text ,font =font_small ,fill =(255 ,255 ,255 ))
 
         stats_x =720
-        draw .text ((stats_x +1 ,81 ),f"💬 Messages",font =font_small ,fill =(0 ,0 ,0 ))
-        draw .text ((stats_x ,80 ),f"💬 Messages",font =font_small ,fill =(255 ,255 ,255 ))
+        draw .text ((stats_x +1 ,81 ),f"Messages",font =font_small ,fill =(0 ,0 ,0 ))
+        draw .text ((stats_x ,80 ),f"Messages",font =font_small ,fill =(255 ,255 ,255 ))
         draw .text ((stats_x +1 ,101 ),f"{messages:,}",font =font_medium ,fill =(0 ,0 ,0 ))
         draw .text ((stats_x ,100 ),f"{messages:,}",font =font_medium ,fill =(0 ,255 ,127 ))
 
-        draw .text ((stats_x +1 ,131 ),f"⭐ Total XP",font =font_small ,fill =(0 ,0 ,0 ))
-        draw .text ((stats_x ,130 ),f"⭐ Total XP",font =font_small ,fill =(255 ,255 ,255 ))
+        draw .text ((stats_x +1 ,131 ),f"Total XP",font =font_small ,fill =(0 ,0 ,0 ))
+        draw .text ((stats_x ,130 ),f"Total XP",font =font_small ,fill =(255 ,255 ,255 ))
         draw .text ((stats_x +1 ,151 ),f"{xp:,}",font =font_medium ,fill =(0 ,0 ,0 ))
         draw .text ((stats_x ,150 ),f"{xp:,}",font =font_medium ,fill =(255 ,165 ,0 ))
 
         percentage =(progress /needed *100 )if needed >0 else 100
-        draw .text ((stats_x +1 ,181 ),f"📈 Progress",font =font_small ,fill =(0 ,0 ,0 ))
-        draw .text ((stats_x ,180 ),f"📈 Progress",font =font_small ,fill =(255 ,255 ,255 ))
+        draw .text ((stats_x +1 ,181 ),f"Progress",font =font_small ,fill =(0 ,0 ,0 ))
+        draw .text ((stats_x ,180 ),f"Progress",font =font_small ,fill =(255 ,255 ,255 ))
         draw .text ((stats_x +1 ,201 ),f"{percentage:.1f}%",font =font_medium ,fill =(0 ,0 ,0 ))
         draw .text ((stats_x ,200 ),f"{percentage:.1f}%",font =font_medium ,fill =(255 ,105 ,180 ))
 
         if level >=10 :
             sparkle_positions =[(50 ,50 ),(850 ,50 ),(50 ,250 ),(850 ,250 )]
-            for pos in sparkle_positions :
-                draw .text (pos ,"✨",font =font_small ,fill =(255 ,255 ,255 ))
+            for x ,y in sparkle_positions :
+                draw .polygon ([(x ,y -7 ),(x +2 ,y -2 ),(x +7 ,y ),(x +2 ,y +2 ),(x ,y +7 ),(x -2 ,y +2 ),(x -7 ,y ),(x -2 ,y -2 )],fill =(255 ,255 ,255 ))
 
-    async def add_avatar_and_content_neon (self ,draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def add_avatar_and_content_neon (self ,draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         avatar_size =100
         avatar_x ,avatar_y =40 ,100
 
@@ -1062,24 +1066,11 @@ class Leveling (commands .Cog ):
             draw .ellipse ((avatar_x -5 -i ,avatar_y -5 -i ,avatar_x +avatar_size +5 +i ,avatar_y +avatar_size +5 +i ),outline =(0 ,255 ,255 ),width =1 )
 
         try :
-            avatar_url =str (member .display_avatar .with_size (256 ).url )
-            response =requests .get (avatar_url ,timeout =10 )
-            if response .status_code ==200 :
-                avatar_img =Image .open (io .BytesIO (response .content ))
-                avatar_img =avatar_img .resize ((avatar_size ,avatar_size ))
-
-                mask =Image .new ('L',(avatar_size ,avatar_size ),0 )
-                mask_draw =ImageDraw .Draw (mask )
-                mask_draw .ellipse ((0 ,0 ,avatar_size ,avatar_size ),fill =255 )
-
-                avatar_img .putalpha (mask )
-                img =draw ._image
-                img .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
-            else :
-                raise Exception ("Failed to download avatar")
+            avatar_img =load_avatar (avatar ,avatar_size )
+            draw ._image .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
         except Exception as e :
             draw .ellipse ((avatar_x ,avatar_y ,avatar_x +avatar_size ,avatar_y +avatar_size ),fill =(0 ,50 ,50 ))
-            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),"👤",font =font_medium ,fill =(0 ,255 ,255 ))
+            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),member .display_name [:1 ].upper (),font =font_medium ,fill =(0 ,255 ,255 ))
 
         info_x =170
         username =member .display_name [:15 ]
@@ -1087,8 +1078,8 @@ class Leveling (commands .Cog ):
         for offset in [(2 ,2 ),(1 ,1 ),(0 ,0 )]:
             color =(0 ,255 ,255 )if offset ==(0 ,0 )else (0 ,100 ,100 )
             draw .text ((info_x +offset [0 ],50 +offset [1 ]),username ,font =font_large ,fill =color )
-            draw .text ((info_x +offset [0 ],85 +offset [1 ]),f"⚡ Level {level}",font =font_medium ,fill =color )
-            draw .text ((info_x +offset [0 ],115 +offset [1 ]),f"🎯 Rank #{rank}",font =font_medium ,fill =color )
+            draw .text ((info_x +offset [0 ],85 +offset [1 ]),f"Level {level}",font =font_medium ,fill =color )
+            draw .text ((info_x +offset [0 ],115 +offset [1 ]),f"Rank #{rank}",font =font_medium ,fill =color )
 
         bar_x ,bar_y =info_x ,160
         bar_width ,bar_height =480 ,20
@@ -1098,7 +1089,7 @@ class Leveling (commands .Cog ):
 
         if needed >0 :
             progress_width =int ((progress /needed )*bar_width )
-            if progress_width >0 :
+            if progress_width >=4 :
                 draw .rounded_rectangle ((bar_x +2 ,bar_y +2 ,bar_x +progress_width -2 ,bar_y +bar_height -2 ),radius =8 ,fill =(0 ,255 ,255 ))
 
         xp_text =f"{progress:,} / {needed:,} XP"
@@ -1109,13 +1100,13 @@ class Leveling (commands .Cog ):
 
         stats_x =700
         stats_y =80
-        draw .text ((stats_x ,stats_y ),f"💬 {messages:,}",font =font_small ,fill =(0 ,255 ,255 ))
-        draw .text ((stats_x ,stats_y +25 ),f"⭐ {xp:,} XP",font =font_small ,fill =(0 ,255 ,255 ))
+        draw .text ((stats_x ,stats_y ),f"Messages: {messages:,}",font =font_small ,fill =(0 ,255 ,255 ))
+        draw .text ((stats_x ,stats_y +25 ),f"Total XP: {xp:,}",font =font_small ,fill =(0 ,255 ,255 ))
 
         percentage =(progress /needed *100 )if needed >0 else 100
-        draw .text ((stats_x ,stats_y +50 ),f"📈 {percentage:.1f}%",font =font_small ,fill =(0 ,255 ,255 ))
+        draw .text ((stats_x ,stats_y +50 ),f"Progress: {percentage:.1f}%",font =font_small ,fill =(0 ,255 ,255 ))
 
-    async def add_avatar_and_content_space (self ,draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def add_avatar_and_content_space (self ,draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         avatar_size =110
         avatar_x ,avatar_y =35 ,95
 
@@ -1125,31 +1116,18 @@ class Leveling (commands .Cog ):
             outline =(100 ,150 ,255 ,alpha ),width =1 )
 
         try :
-            avatar_url =str (member .display_avatar .with_size (256 ).url )
-            response =requests .get (avatar_url ,timeout =10 )
-            if response .status_code ==200 :
-                avatar_img =Image .open (io .BytesIO (response .content ))
-                avatar_img =avatar_img .resize ((avatar_size ,avatar_size ))
-
-                mask =Image .new ('L',(avatar_size ,avatar_size ),0 )
-                mask_draw =ImageDraw .Draw (mask )
-                mask_draw .ellipse ((0 ,0 ,avatar_size ,avatar_size ),fill =255 )
-
-                avatar_img .putalpha (mask )
-                img =draw ._image
-                img .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
-            else :
-                raise Exception ("Failed to download avatar")
+            avatar_img =load_avatar (avatar ,avatar_size )
+            draw ._image .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
         except Exception as e :
             draw .ellipse ((avatar_x ,avatar_y ,avatar_x +avatar_size ,avatar_y +avatar_size ),fill =(20 ,30 ,60 ))
-            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),"🚀",font =font_medium ,fill =(255 ,255 ,255 ))
+            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),member .display_name [:1 ].upper (),font =font_medium ,fill =(255 ,255 ,255 ))
 
         info_x =175
         username =member .display_name [:16 ]
 
         draw .text ((info_x ,45 ),username ,font =font_large ,fill =(255 ,255 ,255 ))
-        draw .text ((info_x ,80 ),f"🌟 Level {level}",font =font_medium ,fill =(255 ,215 ,0 ))
-        draw .text ((info_x ,110 ),f"🛸 Rank #{rank}",font =font_medium ,fill =(100 ,200 ,255 ))
+        draw .text ((info_x ,80 ),f"Level {level}",font =font_medium ,fill =(255 ,215 ,0 ))
+        draw .text ((info_x ,110 ),f"Rank #{rank}",font =font_medium ,fill =(100 ,200 ,255 ))
 
         bar_x ,bar_y =info_x ,155
         bar_width ,bar_height =490 ,22
@@ -1175,39 +1153,26 @@ class Leveling (commands .Cog ):
         draw .text ((text_x ,bar_y +3 ),xp_text ,font =font_small ,fill =(255 ,255 ,255 ))
 
         stats_x =720
-        draw .text ((stats_x ,85 ),f"📡 Messages",font =font_small ,fill =(200 ,200 ,255 ))
+        draw .text ((stats_x ,85 ),f"Messages",font =font_small ,fill =(200 ,200 ,255 ))
         draw .text ((stats_x ,105 ),f"{messages:,}",font =font_medium ,fill =(255 ,255 ,255 ))
-        draw .text ((stats_x ,135 ),f"⭐ Total XP",font =font_small ,fill =(200 ,200 ,255 ))
+        draw .text ((stats_x ,135 ),f"Total XP",font =font_small ,fill =(200 ,200 ,255 ))
         draw .text ((stats_x ,155 ),f"{xp:,}",font =font_medium ,fill =(255 ,215 ,0 ))
 
         percentage =(progress /needed *100 )if needed >0 else 100
-        draw .text ((stats_x ,185 ),f"🌌 {percentage:.1f}%",font =font_small ,fill =(100 ,200 ,255 ))
+        draw .text ((stats_x ,185 ),f"Progress: {percentage:.1f}%",font =font_small ,fill =(100 ,200 ,255 ))
 
-    async def add_avatar_and_content_minimal (self ,draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def add_avatar_and_content_minimal (self ,draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         avatar_size =100
         avatar_x ,avatar_y =40 ,100
 
         draw .ellipse ((avatar_x -2 ,avatar_y -2 ,avatar_x +avatar_size +2 ,avatar_y +avatar_size +2 ),outline =(200 ,200 ,200 ),width =2 )
 
         try :
-            avatar_url =str (member .display_avatar .with_size (256 ).url )
-            response =requests .get (avatar_url ,timeout =10 )
-            if response .status_code ==200 :
-                avatar_img =Image .open (io .BytesIO (response .content ))
-                avatar_img =avatar_img .resize ((avatar_size ,avatar_size ))
-
-                mask =Image .new ('L',(avatar_size ,avatar_size ),0 )
-                mask_draw =ImageDraw .Draw (mask )
-                mask_draw .ellipse ((0 ,0 ,avatar_size ,avatar_size ),fill =255 )
-
-                avatar_img .putalpha (mask )
-                img =draw ._image
-                img .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
-            else :
-                raise Exception ("Failed to download avatar")
+            avatar_img =load_avatar (avatar ,avatar_size )
+            draw ._image .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
         except Exception as e :
             draw .ellipse ((avatar_x ,avatar_y ,avatar_x +avatar_size ,avatar_y +avatar_size ),fill =(240 ,240 ,240 ))
-            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),"👤",font =font_medium ,fill =(100 ,100 ,100 ))
+            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),member .display_name [:1 ].upper (),font =font_medium ,fill =(100 ,100 ,100 ))
 
         info_x =170
         username =member .display_name [:18 ]
@@ -1224,7 +1189,7 @@ class Leveling (commands .Cog ):
 
         if needed >0 :
             progress_width =int ((progress /needed )*bar_width )
-            if progress_width >0 :
+            if progress_width >=4 :
                 draw .rounded_rectangle ((bar_x +2 ,bar_y +2 ,bar_x +progress_width -2 ,bar_y +bar_height -2 ),radius =7 ,fill =(220 ,220 ,220 ))
 
         xp_text =f"{progress:,} / {needed:,} XP"
@@ -1240,7 +1205,7 @@ class Leveling (commands .Cog ):
         percentage =(progress /needed *100 )if needed >0 else 100
         draw .text ((stats_x ,145 ),f"Progress: {percentage:.1f}%",font =font_small ,fill =(120 ,120 ,120 ))
 
-    async def add_avatar_and_content_gaming (self ,draw ,member ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
+    def add_avatar_and_content_gaming (self ,draw ,member ,avatar ,level ,rank ,messages ,xp ,progress ,needed ,width ,height ,font_large ,font_medium ,font_small ):
         avatar_size =110
         avatar_x ,avatar_y =35 ,95
 
@@ -1250,24 +1215,11 @@ class Leveling (commands .Cog ):
             draw .ellipse ((avatar_x -5 -offset ,avatar_y -5 -offset ,avatar_x +avatar_size +5 +offset ,avatar_y +avatar_size +5 +offset ),outline =color ,width =1 )
 
         try :
-            avatar_url =str (member .display_avatar .with_size (256 ).url )
-            response =requests .get (avatar_url ,timeout =10 )
-            if response .status_code ==200 :
-                avatar_img =Image .open (io .BytesIO (response .content ))
-                avatar_img =avatar_img .resize ((avatar_size ,avatar_size ))
-
-                mask =Image .new ('L',(avatar_size ,avatar_size ),0 )
-                mask_draw =ImageDraw .Draw (mask )
-                mask_draw .ellipse ((0 ,0 ,avatar_size ,avatar_size ),fill =255 )
-
-                avatar_img .putalpha (mask )
-                img =draw ._image
-                img .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
-            else :
-                raise Exception ("Failed to download avatar")
+            avatar_img =load_avatar (avatar ,avatar_size )
+            draw ._image .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
         except Exception as e :
             draw .ellipse ((avatar_x ,avatar_y ,avatar_x +avatar_size ,avatar_y +avatar_size ),fill =(30 ,30 ,30 ))
-            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),"🎮",font =font_medium ,fill =(200 ,200 ,200 ))
+            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),member .display_name [:1 ].upper (),font =font_medium ,fill =(200 ,200 ,200 ))
 
         info_x =175
         username =member .display_name [:16 ]
@@ -1306,7 +1258,7 @@ class Leveling (commands .Cog ):
         percentage =(progress /needed *100 )if needed >0 else 100
         draw .text ((stats_x ,145 ),f"Progress: {percentage:.1f}%",font =font_small ,fill =(150 ,150 ,150 ))
 
-    async def add_avatar_and_content_elegant (self ,draw ,member ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small ):
+    def add_avatar_and_content_elegant (self ,draw ,member ,avatar ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small ):
         avatar_size =110
         avatar_x ,avatar_y =35 ,95
 
@@ -1315,24 +1267,11 @@ class Leveling (commands .Cog ):
             draw .ellipse ((avatar_x -4 -i ,avatar_y -4 -i ,avatar_x +avatar_size +4 +i ,avatar_y +avatar_size +4 +i ),outline =(255 ,215 ,0 ,alpha ),width =1 )
 
         try :
-            avatar_url =str (member .display_avatar .with_size (256 ).url )
-            response =requests .get (avatar_url ,timeout =10 )
-            if response .status_code ==200 :
-                avatar_img =Image .open (io .BytesIO (response .content ))
-                avatar_img =avatar_img .resize ((avatar_size ,avatar_size ))
-
-                mask =Image .new ('L',(avatar_size ,avatar_size ),0 )
-                mask_draw =ImageDraw .Draw (mask )
-                mask_draw .ellipse ((0 ,0 ,avatar_size ,avatar_size ),fill =255 )
-
-                avatar_img .putalpha (mask )
-                img =draw ._image
-                img .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
-            else :
-                raise Exception ("Failed to download avatar")
+            avatar_img =load_avatar (avatar ,avatar_size )
+            draw ._image .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
         except Exception as e :
             draw .ellipse ((avatar_x ,avatar_y ,avatar_x +avatar_size ,avatar_y +avatar_size ),fill =(45 ,45 ,45 ))
-            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),"👑",font =font_medium ,fill =(255 ,215 ,0 ))
+            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),member .display_name [:1 ].upper (),font =font_medium ,fill =(255 ,215 ,0 ))
 
         info_x =175
         username =member .display_name [:16 ]
@@ -1371,29 +1310,16 @@ class Leveling (commands .Cog ):
         percentage =(progress /needed *100 )if needed >0 else 100
         draw .text ((stats_x ,145 ),f"Progress: {percentage:.1f}%",font =font_small ,fill =(200 ,200 ,200 ))
 
-    async def add_avatar_and_content_cyberpunk (self ,draw ,member ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small ):
+    def add_avatar_and_content_cyberpunk (self ,draw ,member ,avatar ,xp ,progress ,needed ,messages ,level ,rank ,width ,height ,font_large ,font_medium ,font_small ):
         avatar_size =100
         avatar_x ,avatar_y =40 ,100
 
         try :
-            avatar_url =str (member .display_avatar .with_size (256 ).url )
-            response =requests .get (avatar_url ,timeout =10 )
-            if response .status_code ==200 :
-                avatar_img =Image .open (io .BytesIO (response .content ))
-                avatar_img =avatar_img .resize ((avatar_size ,avatar_size ))
-
-                mask =Image .new ('L',(avatar_size ,avatar_size ),0 )
-                mask_draw =ImageDraw .Draw (mask )
-                mask_draw .rectangle ((0 ,0 ,avatar_size ,avatar_size ),fill =255 )
-
-                avatar_img .putalpha (mask )
-                img =draw ._image
-                img .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
-            else :
-                raise Exception ("Failed to download avatar")
+            avatar_img =load_avatar (avatar ,avatar_size ,square =True )
+            draw ._image .paste (avatar_img ,(avatar_x ,avatar_y ),avatar_img )
         except Exception as e :
             draw .rectangle ((avatar_x ,avatar_y ,avatar_x +avatar_size ,avatar_y +avatar_size ),fill =(45 ,45 ,45 ))
-            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),"👤",font =font_medium ,fill =(148 ,0 ,211 ))
+            draw .text ((avatar_x +avatar_size //2 -15 ,avatar_y +avatar_size //2 -15 ),member .display_name [:1 ].upper (),font =font_medium ,fill =(148 ,0 ,211 ))
 
         text_color =(148 ,0 ,211 )
         info_x =170
@@ -1430,6 +1356,7 @@ class Leveling (commands .Cog ):
     async def rank (self ,ctx ,member :Optional [discord .Member ]=None ):
         member =member or ctx .author
         guild_id =ctx .guild .id
+        await ctx .defer ()
 
         try :
             rank_card =await self .create_rank_card (member ,guild_id )
@@ -1447,10 +1374,10 @@ class Leveling (commands .Cog ):
                 except :
                     pass
             else :
-                pass
+                await self .command_failed (ctx )
         except Exception as e :
             logger .error (f"Error in rank command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="settings",description ="Configure leveling settings",aliases =['config'])
     @commands .has_permissions (administrator =True )
@@ -1467,7 +1394,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error in settings command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     async def interactive_setup (self ,ctx ,current_settings ):
         try :
@@ -1576,9 +1503,12 @@ class Leveling (commands .Cog ):
                 if image_msg .content .lower ()=='skip':
                     level_image =current_image
                 else :
-                    level_image =image_msg .content .strip ()if image_msg .content .strip ()!='none'else None
+                    level_image =image_msg .content .strip ()if image_msg .content .strip ().lower ()!='none'else None
                     if level_image and len (level_image )>500 :
                         await ctx .send (view=V2.simple(f"{E.ERROR} URL too long. Using current value."))
+                        level_image =current_image
+                    elif level_image and not is_image_url (level_image ):
+                        await ctx .send (view=V2.simple(f"{E.ERROR} Invalid image URL. Using current value."))
                         level_image =current_image
             except asyncio .TimeoutError :
                 await ctx .send (view=V2.simple("⏰ Timeout. Using current value."))
@@ -1648,6 +1578,7 @@ class Leveling (commands .Cog ):
                     ))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             final_embed =discord .Embed (
             title =f"{E.VERIFIED} Leveling System Configured!",
@@ -1671,7 +1602,7 @@ class Leveling (commands .Cog ):
             name ="🚀 Next Steps",
             value ="• Use `!level channel #channel` to set announcement channel\n"
             "• Use `!level rewards add <level> @role` to add level rewards\n"
-            "• Use `!level leaderboard` to view the server leaderboard\n"
+            "• Use `!level rank` to view your rank card\n"
             "• Users will now gain XP from messages!",
             inline =False
             )
@@ -1681,7 +1612,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error in interactive setup: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="setxp",description ="Set XP amount per message")
     @commands .has_permissions (administrator =True )
@@ -1701,6 +1632,7 @@ class Leveling (commands .Cog ):
                     await db .execute ("INSERT INTO leveling_settings (guild_id, xp_per_message) VALUES (?, ?)",(ctx .guild .id ,amount ))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title =f"{E.VERIFIED} XP Amount Updated",
@@ -1712,7 +1644,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error setting XP amount: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="setmessage",description ="Set level-up message")
     @commands .has_permissions (administrator =True )
@@ -1732,6 +1664,7 @@ class Leveling (commands .Cog ):
                     await db .execute ("INSERT INTO leveling_settings (guild_id, level_message) VALUES (?, ?)",(ctx .guild .id ,message ))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title =f"{E.VERIFIED} Level-Up Message Updated",
@@ -1743,7 +1676,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error setting level message: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="setcolor",description ="Set embed color")
     @commands .has_permissions (administrator =True )
@@ -1769,6 +1702,7 @@ class Leveling (commands .Cog ):
                     await db .execute ("INSERT INTO leveling_settings (guild_id, embed_color) VALUES (?, ?)",(ctx .guild .id ,color_int ))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title =f"{E.VERIFIED} Embed Color Updated",
@@ -1780,7 +1714,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error setting embed color: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="thumbnail",description ="Toggle user thumbnail in level-up messages")
     @commands .has_permissions (administrator =True )
@@ -1803,6 +1737,7 @@ class Leveling (commands .Cog ):
                     await db .execute ("INSERT INTO leveling_settings (guild_id, thumbnail_enabled) VALUES (?, ?)",(ctx .guild .id ,1 if enabled else 0 ))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title =f"{E.VERIFIED} Thumbnail Setting Updated",
@@ -1814,7 +1749,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error setting thumbnail: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="cooldown",description ="Set message cooldown in seconds")
     @commands .has_permissions (administrator =True )
@@ -1834,6 +1769,7 @@ class Leveling (commands .Cog ):
                     await db .execute ("INSERT INTO leveling_settings (guild_id, cooldown_seconds) VALUES (?, ?)",(ctx .guild .id ,seconds ))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title =f"{E.VERIFIED} Cooldown Updated",
@@ -1845,7 +1781,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error setting cooldown: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .group (name ="rewards",invoke_without_command =True ,description ="Manage level rewards")
     async def rewards (self ,ctx ):
@@ -1870,7 +1806,7 @@ class Leveling (commands .Cog ):
             await ctx .send (view=V2.simple(f"Added reward {role.mention} for level {level} (Remove Previous: {remove_previous})"))
         except Exception as e :
             logger .error (f"Error in rewards add command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @rewards .command (name ="remove",description ="Remove a level reward")
     @commands .has_permissions (administrator =True )
@@ -1886,7 +1822,7 @@ class Leveling (commands .Cog ):
             await ctx .send (view=V2.simple(f"Removed reward for level {level}"))
         except Exception as e :
             logger .error (f"Error in rewards remove command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @rewards .command (name ="list",description ="List all level rewards")
     @commands .has_permissions (administrator =True )
@@ -1912,7 +1848,7 @@ class Leveling (commands .Cog ):
             await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error in rewards list command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .group (name ="multiplier",invoke_without_command =True ,description ="Manage XP multipliers")
     async def multiplier (self ,ctx ):
@@ -1927,24 +1863,15 @@ class Leveling (commands .Cog ):
                 await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
-            if multiplier <=0 :
-                await ctx .send (view=V2.simple("Multiplier must be greater than 0."))
+            if not 0 <multiplier <=1000 :
+                await ctx .send (view=V2.simple("Multiplier must be greater than 0 and at most 1000."))
                 return
 
-            if target_type =="role":
-                try :
-                    role_id =int (target )
-                    target_id =ctx .guild .get_role (role_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid role ID."))
-                    return
-            else :
-                try :
-                    channel_id =int (target )
-                    target_id =ctx .guild .get_channel (channel_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid channel ID."))
-                    return
+            target_id =parse_target_id (target )
+            found =target_id and (ctx .guild .get_role (target_id )if target_type =="role"else ctx .guild .get_channel (target_id ))
+            if not found :
+                await ctx .send (view=V2.simple(f"Invalid {target_type} ID."))
+                return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
                 await db .execute (
@@ -1952,11 +1879,12 @@ class Leveling (commands .Cog ):
                 (ctx .guild .id ,target_id ,target_type ,multiplier )
                 )
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             await ctx .send (view=V2.simple(f"Added {multiplier}x multiplier for {target_type} {target}"))
         except Exception as e :
             logger .error (f"Error in multiplier add command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @multiplier .command (name ="remove",description ="Remove an XP multiplier")
     @commands .has_permissions (administrator =True )
@@ -1966,20 +1894,11 @@ class Leveling (commands .Cog ):
                 await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
-            if target_type =="role":
-                try :
-                    role_id =int (target )
-                    target_id =ctx .guild .get_role (role_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid role ID."))
-                    return
-            else :
-                try :
-                    channel_id =int (target )
-                    target_id =ctx .guild .get_channel (channel_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid channel ID."))
-                    return
+            # No lookup: entries for deleted roles and channels must be removable too.
+            target_id =parse_target_id (target )
+            if not target_id :
+                await ctx .send (view=V2.simple(f"Invalid {target_type} ID."))
+                return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
                 await db .execute (
@@ -1987,11 +1906,12 @@ class Leveling (commands .Cog ):
                 (ctx .guild .id ,target_id ,target_type )
                 )
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             await ctx .send (view=V2.simple(f"Removed multiplier for {target_type} {target}"))
         except Exception as e :
             logger .error (f"Error in multiplier remove command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @multiplier .command (name ="list",description ="List all XP multipliers")
     @commands .has_permissions (administrator =True )
@@ -2012,16 +1932,16 @@ class Leveling (commands .Cog ):
             for target_id ,target_type ,multiplier in multipliers :
                 if target_type =="role":
                     role =ctx .guild .get_role (target_id )
-                    target_name =role .mention if role else "Role not found"
+                    target_name =role .mention if role else f"Role not found ({target_id})"
                 else :
                     channel =ctx .guild .get_channel (target_id )
-                    target_name =channel .mention if channel else "Channel not found"
+                    target_name =channel .mention if channel else f"Channel not found ({target_id})"
                 embed .add_field (name =f"{target_type.capitalize()}: {target_name}",value =f"Multiplier: {multiplier}x",inline =False )
 
             await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error in multiplier list command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .group (name ="blacklist",invoke_without_command =True ,description ="Manage leveling blacklists")
     async def blacklist (self ,ctx ):
@@ -2036,20 +1956,11 @@ class Leveling (commands .Cog ):
                 await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
-            if target_type =="role":
-                try :
-                    role_id =int (target )
-                    target_id =ctx .guild .get_role (role_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid role ID."))
-                    return
-            else :
-                try :
-                    channel_id =int (target )
-                    target_id =ctx .guild .get_channel (channel_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid channel ID."))
-                    return
+            target_id =parse_target_id (target )
+            found =target_id and (ctx .guild .get_role (target_id )if target_type =="role"else ctx .guild .get_channel (target_id ))
+            if not found :
+                await ctx .send (view=V2.simple(f"Invalid {target_type} ID."))
+                return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
                 await db .execute (
@@ -2057,11 +1968,12 @@ class Leveling (commands .Cog ):
                 (ctx .guild .id ,target_id ,target_type )
                 )
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             await ctx .send (view=V2.simple(f"Added {target_type} {target} to the leveling blacklist."))
         except Exception as e :
             logger .error (f"Error in blacklist add command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @blacklist .command (name ="remove",description ="Remove from the leveling blacklist")
     @commands .has_permissions (administrator =True )
@@ -2071,20 +1983,11 @@ class Leveling (commands .Cog ):
                 await ctx .send (view=V2.simple("Invalid target type. Must be 'role' or 'channel'."))
                 return
 
-            if target_type =="role":
-                try :
-                    role_id =int (target )
-                    target_id =ctx .guild .get_role (role_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid role ID."))
-                    return
-            else :
-                try :
-                    channel_id =int (target )
-                    target_id =ctx .guild .get_channel (channel_id ).id
-                except :
-                    await ctx .send (view=V2.simple("Invalid channel ID."))
-                    return
+            # No lookup: entries for deleted roles and channels must be removable too.
+            target_id =parse_target_id (target )
+            if not target_id :
+                await ctx .send (view=V2.simple(f"Invalid {target_type} ID."))
+                return
 
             async with aiosqlite .connect ("db/leveling.db")as db :
                 await db .execute (
@@ -2092,11 +1995,12 @@ class Leveling (commands .Cog ):
                 (ctx .guild .id ,target_id ,target_type )
                 )
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             await ctx .send (view=V2.simple(f"Removed {target_type} {target} from the leveling blacklist."))
         except Exception as e :
             logger .error (f"Error in blacklist remove command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @blacklist .command (name ="list",description ="List the leveling blacklist")
     @commands .has_permissions (administrator =True )
@@ -2117,37 +2021,16 @@ class Leveling (commands .Cog ):
             for target_id ,target_type in blacklisted :
                 if target_type =="role":
                     role =ctx .guild .get_role (target_id )
-                    target_name =role .mention if role else "Role not found"
+                    target_name =role .mention if role else f"Role not found ({target_id})"
                 else :
                     channel =ctx .guild .get_channel (target_id )
-                    target_name =channel .mention if channel else "Channel not found"
+                    target_name =channel .mention if channel else f"Channel not found ({target_id})"
                 embed .add_field (name =f"{target_type.capitalize()}: {target_name}",value ="\u200b",inline =False )
 
             await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error in blacklist list command: {e}")
-            pass
-
-    async def apply_level_roles (self ,guild ,member ,level ):
-        try :
-            async with aiosqlite .connect (self .db_path )as db :
-                async with db .execute ("SELECT role_id FROM level_rewards WHERE guild_id = ? AND level = ?",(guild .id ,level ))as cursor :
-                    result =await cursor .fetchone ()
-                    if result :
-                        role_id =result [0 ]
-                        role =guild .get_role (role_id )
-                        if role :
-                            try :
-                                await member .add_roles (role ,reason ="Reached level {}".format (level ))
-                                logger .info (f"Applied level role {role.name} to {member.name} in {guild.name}")
-                            except discord .Forbidden :
-                                logger .error (f"Missing permissions to add role {role.name} to {member.name} in {guild.name}")
-                            except discord .HTTPException as e :
-                                logger .error (f"Failed to add role {role.name} to {member.name} in {guild.name}: {e}")
-                        else :
-                            logger .warn (f"Role with ID {role_id} not found in {guild.name}")
-        except Exception as e :
-            logger .error (f"Error applying level roles: {e}")
+            await self .command_failed (ctx )
 
     @commands .hybrid_command (name ="setlevelrole",description ="Set a role for a specific level (admin only)")
     @commands .has_permissions (administrator =True )
@@ -2158,13 +2041,13 @@ class Leveling (commands .Cog ):
                 return
 
             async with aiosqlite .connect (self .db_path )as db :
-                await db .execute ("INSERT OR REPLACE INTO level_rewards (guild_id, level, role_id) VALUES (?, ?, ?)",(ctx .guild .id ,level ,role .id ))
+                await db .execute ("INSERT INTO level_rewards (guild_id, level, role_id) VALUES (?, ?, ?) ON CONFLICT (guild_id, level) DO UPDATE SET role_id = excluded.role_id",(ctx .guild .id ,level ,role .id ))
                 await db .commit ()
 
             await ctx .send (view=V2.simple(f"Set role {role.mention} for level {level}."))
         except Exception as e :
             logger .error (f"Error setting level role: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @commands .hybrid_command (name ="removelevelrole",description ="Remove a level role (admin only)")
     @commands .has_permissions (administrator =True )
@@ -2177,7 +2060,7 @@ class Leveling (commands .Cog ):
             await ctx .send (view=V2.simple(f"Removed role for level {level}."))
         except Exception as e :
             logger .error (f"Error removing level role: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @commands .hybrid_command (name ="listlevelroles",description ="List all level roles (admin only)")
     @commands .has_permissions (administrator =True )
@@ -2200,48 +2083,56 @@ class Leveling (commands .Cog ):
             await ctx.send(view=V2.embed_to_v2(embed))
         except Exception as e :
             logger .error (f"Error listing level roles: {e}")
-            pass
+            await self .command_failed (ctx )
+
+    async def save_xp (self ,guild_id :int ,user_id :int ,xp :int ):
+        async with aiosqlite .connect (self .db_path )as db :
+            await db .execute (
+            "INSERT INTO user_xp (guild_id, user_id, xp) VALUES (?, ?, ?) ON CONFLICT (guild_id, user_id) DO UPDATE SET xp = excluded.xp",
+            (guild_id ,user_id ,xp )
+            )
+            await db .commit ()
 
     @commands .hybrid_command (name ="resetxp",description ="Reset a user's XP (admin only)")
     @commands .has_permissions (administrator =True )
     async def reset_xp (self ,ctx ,member :discord .Member ):
         try :
-            async with aiosqlite .connect (self .db_path )as db :
-                await db .execute ("UPDATE user_xp SET xp = 0, level = 1 WHERE guild_id = ? AND user_id = ?",(ctx .guild .id ,member .id ))
-                await db .commit ()
+            await self .save_xp (ctx .guild .id ,member .id ,0 )
 
             await ctx .send (view=V2.simple(f"Successfully reset XP for {member.mention}."))
         except Exception as e :
             logger .error (f"Error resetting XP: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @commands .hybrid_command (name ="setxp",description ="Set a user's XP (admin only)")
     @commands .has_permissions (administrator =True )
     async def set_xp (self ,ctx ,member :discord .Member ,xp :int ):
         try :
-            level =calculate_level_from_xp (xp )
-            async with aiosqlite .connect (self .db_path )as db :
-                await db .execute ("UPDATE user_xp SET xp = ?, level = ? WHERE guild_id = ? AND user_id = ?",(xp ,level ,ctx .guild .id ,member .id ))
-                await db .commit ()
+            if not 0 <=xp <=10 **12 :
+                await ctx .send (view=V2.simple(f"{E.ERROR} XP must be between 0 and 1,000,000,000,000."))
+                return
+
+            await self .save_xp (ctx .guild .id ,member .id ,xp )
 
             await ctx .send (view=V2.simple(f"Successfully set XP for {member.mention} to {xp:,}."))
         except Exception as e :
             logger .error (f"Error setting XP: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @commands .hybrid_command (name ="setlevel",description ="Set a user's level (admin only)")
     @commands .has_permissions (administrator =True )
     async def set_level (self ,ctx ,member :discord .Member ,level :int ):
         try :
-            xp =calculate_xp_for_level (level )
-            async with aiosqlite .connect (self .db_path )as db :
-                await db .execute ("UPDATE user_xp SET xp = ?, level = ? WHERE guild_id = ? AND user_id = ?",(xp ,level ,ctx .guild .id ,member .id ))
-                await db .commit ()
+            if not 0 <=level <=100000 :
+                await ctx .send (view=V2.simple(f"{E.ERROR} Level must be between 0 and 100,000."))
+                return
+
+            await self .save_xp (ctx .guild .id ,member .id ,calculate_xp_for_level (level ))
 
             await ctx .send (view=V2.simple(f"Successfully set level for {member.mention} to {level:,}."))
         except Exception as e :
             logger .error (f"Error setting level: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="placeholders",description ="Show available placeholders for level-up messages")
     async def placeholders (self ,ctx ):
@@ -2281,6 +2172,7 @@ class Leveling (commands .Cog ):
                     await db .execute ("INSERT INTO leveling_settings (guild_id, enabled) VALUES (?, 1)",(ctx .guild .id ,))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title =f"{E.ENABLED} Leveling System Enabled",
@@ -2296,7 +2188,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error enabling leveling system: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="disable",description ="Disable the leveling system")
     @commands .has_permissions (administrator =True )
@@ -2317,6 +2209,7 @@ class Leveling (commands .Cog ):
 
                 await db .execute ("UPDATE leveling_settings SET enabled = 0 WHERE guild_id = ?",(ctx .guild .id ,))
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title =f"{E.DISABLED} Leveling System Disabled",
@@ -2333,12 +2226,13 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error disabling leveling system: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="stats",description ="View detailed level statistics")
     async def stats (self ,ctx ,member :Optional [discord .Member ]=None ):
         member =member or ctx .author
         guild_id =ctx .guild .id
+        await ctx .defer ()
 
         try :
 
@@ -2388,13 +2282,16 @@ class Leveling (commands .Cog ):
             value =f"**Avg XP/Message:** {avg_xp_per_message:.1f}\n"
             f"**XP for Level {level}:** {format_number(calculate_xp_for_level(level))}\n"
             f"**XP for Level {next_level}:** {format_number(calculate_xp_for_level(next_level))}\n"
-            f"**Total Levels Gained:** {level - 1:,}",
+            f"**Total Levels Gained:** {level:,}",
             inline =True
             )
 
             percentile =((total_members -rank +1 )/total_members *100 )if total_members >0 else 0
 
-            if rank ==1 :
+            if xp <=0 :
+                tier ="🌱 Newcomer"
+                tier_color =0x98FB98
+            elif rank ==1 :
                 tier ="🏆 Champion"
                 tier_color =0xFFD700
             elif rank <=3 :
@@ -2423,7 +2320,7 @@ class Leveling (commands .Cog ):
             name ="🏅 Rank Information",
             value =f"**Tier:** {tier}\n"
             f"**Percentile:** Top {100-percentile:.1f}%\n"
-            f"**Users Below:** {total_members - rank:,}\n"
+            f"**Users Below:** {max(0, total_members - rank):,}\n"
             f"**Users Above:** {rank - 1:,}",
             inline =False
             )
@@ -2457,7 +2354,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error in level stats command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @level .command (name ="channel",description ="Set the level-up announcement channel")
     @commands .has_permissions (administrator =True )
@@ -2474,6 +2371,7 @@ class Leveling (commands .Cog ):
                     await db .execute ("INSERT INTO leveling_settings (guild_id, channel_id) VALUES (?, ?)",(ctx .guild .id ,channel .id ))
 
                 await db .commit ()
+            self .clear_cache (ctx .guild .id )
 
             embed =discord .Embed (
             title ="📢 Level-Up Channel Set",
@@ -2486,7 +2384,7 @@ class Leveling (commands .Cog ):
 
         except Exception as e :
             logger .error (f"Error setting level channel: {e}")
-            pass
+            await self .command_failed (ctx )
 
 async def setup(bot):
-    await bot.add_cog(LevelingCog(bot))
+    await bot.add_cog(Leveling(bot))

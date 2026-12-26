@@ -31,11 +31,16 @@ def get_rank_emoji (position :int )->str :
     rank_emojis ={1 :"🥇",2 :"🥈",3 :"🥉"}
     return rank_emojis .get (position ,"🏷️")
 
+def retention (real_invites :int ,total_joins :int )->float :
+    """Share of joins that stayed, in percent."""
+    return min (100 ,max (0 ,real_invites )/total_joins *100 )if total_joins >0 else 0
+
 class LeaderboardView (discord .ui .LayoutView ):
     def __init__ (self ,ctx ,cog ):
         super ().__init__ (timeout =300 )
         self .ctx =ctx
         self .cog =cog
+        self .message =None
         self .current_type ="messages"
         self .container =discord .ui .Container (accent_color =None )
         self .add_item (self .container )
@@ -44,12 +49,13 @@ class LeaderboardView (discord .ui .LayoutView ):
         return interaction .user ==self .ctx .author
 
     async def on_timeout (self ):
-        for item in self .children :
-            if hasattr (item ,'disabled'):
+        for item in self .walk_children ():
+            if isinstance (item ,discord .ui .Button ):
                 item .disabled =True
         try :
-            await self .message .edit(content=None, view=V2.refresh(self))
-        except :
+            if self .message :
+                await self .message .edit(view=self)
+        except discord .HTTPException :
             pass
 
     async def get_message_leaderboard_view (self ):
@@ -61,6 +67,8 @@ class LeaderboardView (discord .ui .LayoutView ):
                     ORDER BY total_messages DESC LIMIT 15
                 """,(self .ctx .guild .id ,))as cursor :
                     rows =await cursor .fetchall ()
+                async with db .execute ("SELECT COUNT(*), SUM(total_messages) FROM message_tracking WHERE guild_id = ? AND total_messages > 0",(self .ctx .guild .id ,))as cursor :
+                    member_count ,total_msgs =await cursor .fetchone ()
 
             self .container .clear_items ()
             self .container .add_item (discord .ui .TextDisplay ("# 📊 All-Time Message Champions"))
@@ -71,7 +79,6 @@ class LeaderboardView (discord .ui .LayoutView ):
                     "No message data found yet!\n\nStart chatting to appear on the leaderboard!"
                 ))
             else :
-                total_msgs =sum (row [1 ]for row in rows )
                 description =f"**Total Server Messages:** {format_number(total_msgs)}\n\n"
 
                 for i ,(user_id ,messages )in enumerate (rows [:10 ],1 ):
@@ -84,7 +91,7 @@ class LeaderboardView (discord .ui .LayoutView ):
                 self .container .add_item (discord .ui .TextDisplay (description ))
                 self .container .add_item (discord .ui .Separator ())
                 self .container .add_item (discord .ui .TextDisplay (
-                    f"Showing top {len(rows[:10])} of {len(rows)} active members"
+                    f"Showing top {len(rows[:10])} of {member_count} active members"
                 ))
         except Exception as e :
             logger .error (f"Error in message leaderboard: {e}")
@@ -104,10 +111,12 @@ class LeaderboardView (discord .ui .LayoutView ):
             async with aiosqlite .connect ("db/tracking.db")as db :
                 async with db .execute ("""
                     SELECT user_id, real_invites, total_joins, left_invites FROM invite_tracking
-                    WHERE guild_id = ? AND total_joins > 0
+                    WHERE guild_id = ? AND (total_joins > 0 OR real_invites > 0)
                     ORDER BY real_invites DESC LIMIT 15
                 """,(self .ctx .guild .id ,))as cursor :
                     rows =await cursor .fetchall ()
+                async with db .execute ("SELECT COUNT(*), SUM(real_invites), SUM(total_joins) FROM invite_tracking WHERE guild_id = ? AND (total_joins > 0 OR real_invites > 0)",(self .ctx .guild .id ,))as cursor :
+                    member_count ,total_invites ,total_joins =await cursor .fetchone ()
 
             self .container .clear_items ()
             self .container .add_item (discord .ui .TextDisplay ("# 🎯 Top Community Builders"))
@@ -118,9 +127,6 @@ class LeaderboardView (discord .ui .LayoutView ):
                     "No invite data found yet!\n\nStart inviting friends to grow our community!"
                 ))
             else :
-                total_invites =sum (row [1 ]for row in rows )
-                total_joins =sum (row [2 ]for row in rows )
-
                 description =f"**Total Active Invites:** {format_number(total_invites)}\n"
                 description +=f"**Total Members Joined:** {format_number(total_joins)}\n\n"
 
@@ -128,14 +134,14 @@ class LeaderboardView (discord .ui .LayoutView ):
                     user =self .cog .bot .get_user (user_id )
                     username =user .display_name if user else f"Unknown User"
                     emoji =get_rank_emoji (i )
-                    retention_rate =((real_invites /total_joins )*100 )if total_joins >0 else 0
+                    retention_rate =retention (real_invites ,total_joins )
                     description +=f"{emoji} **{username}** - {format_number(real_invites)} active invites "
                     description +=f"({retention_rate:.0f}% retention)\n"
 
                 self .container .add_item (discord .ui .TextDisplay (description ))
                 self .container .add_item (discord .ui .Separator ())
                 self .container .add_item (discord .ui .TextDisplay (
-                    f"Showing top {len(rows[:10])} of {len(rows)} inviters • Retention = Active/Total"
+                    f"Showing top {len(rows[:10])} of {member_count} inviters • Retention = Active/Total"
                 ))
         except Exception as e :
             logger .error (f"Error in invite leaderboard: {e}")
@@ -174,7 +180,9 @@ class TrackingCog (commands .Cog ):
         try :
             await self .init_database ()
             await self .load_settings ()
-            await self .cache_invites ()
+            # During startup the bot has no guilds yet: on_ready fills the invite cache.
+            if self .bot .is_ready ():
+                await self .cache_invites ()
 
         except Exception as e :
             logger .error (f"Error loading TrackingCog: {e}")
@@ -265,12 +273,42 @@ class TrackingCog (commands .Cog ):
             logger .error (f"Error loading settings: {e}")
 
     async def cache_invites (self ):
-        for guild in self .bot .guilds :
-            try :
-                invites =await guild .invites ()
-                self .invite_cache [guild .id ]={invite .code :invite .uses for invite in invites }
-            except (discord .Forbidden ,discord .HTTPException )as e :
-                logger .warn (f"Could not cache invites for guild {guild.id}: {e}")
+        for guild in list (self .bot .guilds ):
+            if self .invite_tracking_enabled .get (guild .id ,True ):
+                await self .cache_guild_invites (guild )
+
+    async def cache_guild_invites (self ,guild ):
+        try :
+            self .invite_cache [guild .id ]={invite .code :invite .uses or 0 for invite in await guild .invites ()}
+        except (discord .Forbidden ,discord .HTTPException )as e :
+            self .invite_cache .pop (guild .id ,None )
+            logger .warning (f"Could not cache invites for guild {guild.id}: {e}")
+
+    @commands .Cog .listener ()
+    async def on_ready (self ):
+        await self .cache_invites ()
+
+    @commands .Cog .listener ()
+    async def on_guild_join (self ,guild ):
+        await self .cache_guild_invites (guild )
+
+    @commands .Cog .listener ()
+    async def on_guild_remove (self ,guild ):
+        self .invite_cache .pop (guild .id ,None )
+
+    async def command_failed (self ,ctx ):
+        """Tell the member, so a failed command never just goes silent."""
+        try :
+            await ctx .send (view=V2.simple(f"{E.ERROR} Something went wrong while running this command. Please try again later."))
+        except discord .HTTPException :
+            pass
+
+    async def display_name (self ,user_id :int )->str :
+        try :
+            user =self .bot .get_user (user_id )or await self .bot .fetch_user (user_id )
+            return user .display_name
+        except discord .HTTPException :
+            return "Unknown User"
 
     async def get_or_create_settings (self ,guild_id :int ):
         try :
@@ -278,7 +316,7 @@ class TrackingCog (commands .Cog ):
                 async with db .execute ("SELECT * FROM tracking_settings WHERE guild_id = ?",(guild_id ,))as cursor :
                     row =await cursor .fetchone ()
                     if not row :
-                        await db .execute ("INSERT INTO tracking_settings (guild_id) VALUES (?)",(guild_id ,))
+                        await db .execute ("INSERT OR IGNORE INTO tracking_settings (guild_id) VALUES (?)",(guild_id ,))
                         await db .commit ()
                         self .message_tracking_enabled [guild_id ]=True
                         self .invite_tracking_enabled [guild_id ]=True
@@ -304,21 +342,21 @@ class TrackingCog (commands .Cog ):
             return
 
         guild_id =message .guild .id
+        if not self .message_tracking_enabled .get (guild_id ,True ):
+            return
 
         try :
-            await self .reset_daily_messages (guild_id )
-
             async with aiosqlite .connect ("db/tracking.db")as db :
+                # The member's own daily count restarts here; commands that read
+                # daily counts call reset_daily_messages for everybody else.
                 await db .execute ("""
-                    INSERT OR IGNORE INTO message_tracking (guild_id, user_id, last_daily_reset)
-                    VALUES (?, ?, ?)
+                    INSERT INTO message_tracking (guild_id, user_id, total_messages, daily_messages, last_daily_reset)
+                    VALUES (?, ?, 1, 1, ?)
+                    ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                    total_messages = total_messages + 1,
+                    daily_messages = CASE WHEN last_daily_reset = excluded.last_daily_reset THEN daily_messages + 1 ELSE 1 END,
+                    last_daily_reset = excluded.last_daily_reset
                 """,(guild_id ,message .author .id ,datetime .now (timezone .utc ).date ().isoformat ()))
-
-                await db .execute ("""
-                    UPDATE message_tracking
-                    SET total_messages = total_messages + 1, daily_messages = daily_messages + 1
-                    WHERE guild_id = ? AND user_id = ?
-                """,(guild_id ,message .author .id ))
                 await db .commit ()
         except Exception as e :
             logger .error (f"Error tracking message for user {message.author.id} in guild {guild_id}: {e}")
@@ -331,35 +369,19 @@ class TrackingCog (commands .Cog ):
         try :
 
             new_invites =await member .guild .invites ()
-            new_invite_dict ={invite .code :invite .uses for invite in new_invites }
-            old_invite_dict =self .invite_cache .get (member .guild .id ,{})
+            old_invites =self .invite_cache .get (member .guild .id )
+            self .invite_cache [member .guild .id ]={invite .code :invite .uses or 0 for invite in new_invites }
 
             inviter =None
             used_invite =None
 
-            for code ,new_uses in new_invite_dict .items ():
-                old_uses =old_invite_dict .get (code ,0 )
-                if new_uses >old_uses :
-
-                    for invite in new_invites :
-                        if invite .code ==code :
-                            inviter =invite .inviter
-                            used_invite =invite
-                            break
-                    break
-
-            if not inviter :
-                for code ,uses in new_invite_dict .items ():
-                    if code not in old_invite_dict and uses >0 :
-                        for invite in new_invites :
-                            if invite .code ==code :
-                                inviter =invite .inviter
-                                used_invite =invite
-                                break
-                        if inviter :
-                            break
-
-            self .invite_cache [member .guild .id ]=new_invite_dict
+            # Without earlier counts to compare with, the inviter is unknown.
+            if old_invites is not None :
+                for invite in new_invites :
+                    if (invite .uses or 0 )>old_invites .get (invite .code ,0 ):
+                        inviter =invite .inviter
+                        used_invite =invite
+                        break
 
             if inviter and inviter !=member and inviter .id !=member .id :
                 await self .add_invite_join (member .guild .id ,inviter .id ,member .id ,used_invite .code if used_invite else "unknown")
@@ -576,6 +598,10 @@ class TrackingCog (commands .Cog ):
 
                 await db .commit ()
 
+            if feature =="invites":
+                # Joins were not followed while this was off, so start from fresh counts.
+                await self .cache_guild_invites (ctx .guild )
+
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
             container .add_item (discord .ui .TextDisplay (f"# {E.ENABLED} Tracking Feature Enabled"))
@@ -587,7 +613,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error enabling tracking: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="disable",description ="Disable tracking features")
     @app_commands .describe (feature ="Feature to disable: messages or invites")
@@ -634,12 +660,13 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error disabling tracking: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="status",description ="View comprehensive tracking system status")
     async def tracking_status (self ,ctx ):
         try :
             await self .get_or_create_settings (ctx .guild .id )
+            await self .reset_daily_messages (ctx .guild .id )
 
             message_enabled =self .message_tracking_enabled .get (ctx .guild .id ,True )
             invite_enabled =self .invite_tracking_enabled .get (ctx .guild .id ,True )
@@ -677,7 +704,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in tracking_status: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="setup",description ="Setup tracking for messages and invites")
     @commands .has_permissions (administrator =True )
@@ -705,7 +732,7 @@ class TrackingCog (commands .Cog ):
                         "**📊 Embed Format** - Rich embeds with thumbnails and formatting\n"
                         "**📝 Text Format** - Simple text messages (lighter on resources)\n\n"
                         "Click a button below to select your preference.\n"
-                        "This setting can be changed later with the `tracking logformat` command."
+                        "Run `tracking setup` again to change this setting later."
                     ))
                     eb =discord .ui .Button (label ="📊 Embed Format",style =discord .ButtonStyle .primary )
                     tb =discord .ui .Button (label ="📝 Text Format",style =discord .ButtonStyle .secondary )
@@ -752,33 +779,17 @@ class TrackingCog (commands .Cog ):
                             "`tracking setlogchannel #logs` - Set up invite logging\n"
                             "`tracking testinvite` - Test invite tracking\n\n"
                             "**User Commands:**\n"
-                            "`messages` - View message stats\n"
-                            "`invites` - View invite stats\n"
-                            "`leaderboard` - View various leaderboards"
+                            "`tracking messages` - View message stats\n"
+                            "`tracking invites` - View invite stats\n"
+                            "`tracking leaderboard` - View various leaderboards"
                         ))
                         self .container .add_item (discord .ui .Separator ())
                         self .container .add_item (discord .ui .TextDisplay (f"⏰ Completed <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
 
-                        for item in self .children :
-                            if isinstance (item ,discord .ui .Button ):
-                                item .disabled =True
-
+                        self .stop ()
                         await interaction .response .edit_message (view =self )
                     except Exception as e :
                         logger .error (f"Error completing setup: {e}")
-
-                async def on_timeout (self ):
-                    try :
-                        async with aiosqlite .connect ("db/tracking.db")as db :
-                            await db .execute ("""
-                                UPDATE tracking_settings
-                                SET use_embed_logs = 1
-                                WHERE guild_id = ?
-                            """,(self .guild_id ,))
-                            await db .commit ()
-                        self .cog .use_embed_logs [self .guild_id ]=True
-                    except Exception as e :
-                        logger .error (f"Error in setup timeout: {e}")
 
             view =SetupView (self ,ctx .guild .id ,ctx .author )
             await ctx .send (view =view )
@@ -838,6 +849,9 @@ class TrackingCog (commands .Cog ):
             self .message_tracking_enabled .pop (ctx .guild .id ,None )
             self .invite_tracking_enabled .pop (ctx .guild .id ,None )
             self .invite_log_channels .pop (ctx .guild .id ,None )
+            self .use_embed_logs .pop (ctx .guild .id ,None )
+            # Invite tracking is on again by default, so it needs fresh counts.
+            await self .cache_guild_invites (ctx .guild )
 
             view3 =discord .ui .LayoutView ()
             container3 =discord .ui .Container (accent_color =None )
@@ -853,7 +867,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view3 )
         except Exception as e :
             logger .error (f"Error in tracking_wipe_all: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="export",description ="Export tracking data in JSON or CSV format")
     @app_commands .describe (format ="Export format: json or csv")
@@ -870,6 +884,7 @@ class TrackingCog (commands .Cog ):
             return
 
         try :
+            await self .reset_daily_messages (ctx .guild .id )
 
             async with aiosqlite .connect ("db/tracking.db")as db :
 
@@ -900,7 +915,7 @@ class TrackingCog (commands .Cog ):
                 }
 
                 file_content =json .dumps (data ,indent =2 )
-                file =discord .File (io .StringIO (file_content ),filename =f"tracking_export_{ctx.guild.id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
+                file =discord .File (io .BytesIO (file_content .encode ('utf-8')),filename =f"tracking_export_{ctx.guild.id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
 
             else :
                 output =io .StringIO ()
@@ -924,7 +939,7 @@ class TrackingCog (commands .Cog ):
 
                 file_content =output .getvalue ()
                 output .close ()
-                file =discord .File (io .StringIO (file_content ),filename =f"tracking_export_{ctx.guild.id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
+                file =discord .File (io .BytesIO (file_content .encode ('utf-8')),filename =f"tracking_export_{ctx.guild.id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
@@ -937,13 +952,15 @@ class TrackingCog (commands .Cog ):
                 f"Generated: <t:{int(datetime.now().timestamp())}:R>\n\n"
                 f"Your tracking data has been exported and attached to this message."
             ))
+            # Discord only shows attachments that a component refers to.
+            container .add_item (discord .ui .File (f"attachment://{file.filename}"))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (f"Exported by {ctx.author.mention}\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
             view .add_item (container )
             await ctx .send (view =view ,file =file )
         except Exception as e :
             logger .error (f"Error in tracking_export: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="import",description ="Import tracking data from JSON format")
     @commands .has_permissions (administrator =True )
@@ -1042,7 +1059,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view=V2.simple("Invalid JSON format. Please check your file."))
         except Exception as e :
             logger .error (f"Error in tracking_import: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="messages",aliases =["m"],description ="View detailed message statistics")
     async def tracking_messages (self ,ctx ,user :discord .Member =None ):
@@ -1073,7 +1090,10 @@ class TrackingCog (commands .Cog ):
             daily_messages =row [1 ]if row else 0
             percentage =(total_messages /server_total *100 )if server_total >0 else 0
 
-            avg_daily =total_messages /30 if total_messages >0 else 0
+            # Days both the member and the bot have been here, which is as long as counting was possible.
+            joined =[moment for moment in (target .joined_at ,ctx .guild .me .joined_at )if moment ]
+            days =max (1 ,(discord .utils .utcnow ()-max (joined )).days )if joined else 1
+            avg_daily =total_messages /days
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
@@ -1098,7 +1118,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in tracking messages command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="invites",aliases =["i"],description ="View detailed invite statistics")
     async def tracking_invites (self ,ctx ,user :discord .Member =None ):
@@ -1123,7 +1143,7 @@ class TrackingCog (commands .Cog ):
             else :
                 real ,fake ,left ,total =row
 
-            retention_rate =(real /total *100 )if total >0 else 0
+            retention_rate =retention (real ,total )
             success_rate =((total -fake )/total *100 )if total >0 else 0
 
             view =discord .ui .LayoutView ()
@@ -1152,13 +1172,13 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in tracking invites command: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="leaderboard",description ="Display interactive tracking leaderboards")
     async def tracking_leaderboard_main (self ,ctx ):
         view =LeaderboardView (ctx ,self )
         await view .get_message_leaderboard_view ()
-        await ctx .send (view =view )
+        view .message =await ctx .send (view =view )
 
     @tracking .command (name ="messagelb",description ="Display all-time message leaderboard")
     async def tracking_message_leaderboard (self ,ctx ):
@@ -1170,6 +1190,8 @@ class TrackingCog (commands .Cog ):
                     ORDER BY total_messages DESC LIMIT 15
                 """,(ctx .guild .id ,))as cursor :
                     rows =await cursor .fetchall ()
+                async with db .execute ("SELECT COUNT(*), SUM(total_messages) FROM message_tracking WHERE guild_id = ? AND total_messages > 0",(ctx .guild .id ,))as cursor :
+                    member_count ,total_msgs =await cursor .fetchone ()
 
             if not rows :
                 view =discord .ui .LayoutView ()
@@ -1183,13 +1205,10 @@ class TrackingCog (commands .Cog ):
                 await ctx .send (view =view )
                 return
 
-            total_msgs =sum (row [1 ]for row in rows )
-
             description =f"**Total Server Messages:** {format_number(total_msgs)}\n\n"
 
             for i ,(user_id ,messages )in enumerate (rows [:10 ],1 ):
-                user =self .bot .get_user (user_id )or await self .bot .fetch_user (user_id )
-                username =user .display_name if user else f"Unknown User"
+                username =await self .display_name (user_id )
                 emoji =get_rank_emoji (i )
                 percentage =(messages /total_msgs *100 )if total_msgs >0 else 0
 
@@ -1201,12 +1220,12 @@ class TrackingCog (commands .Cog ):
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (description ))
             container .add_item (discord .ui .Separator ())
-            container .add_item (discord .ui .TextDisplay (f"Showing top {len(rows[:10])} of {len(rows)} active members\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
+            container .add_item (discord .ui .TextDisplay (f"Showing top {len(rows[:10])} of {member_count} active members\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
             view .add_item (container )
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in message leaderboard: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="dailylb",description ="Display today's message leaderboard")
     async def tracking_daily_leaderboard (self ,ctx ):
@@ -1220,6 +1239,8 @@ class TrackingCog (commands .Cog ):
                     ORDER BY daily_messages DESC LIMIT 15
                 """,(ctx .guild .id ,))as cursor :
                     rows =await cursor .fetchall ()
+                async with db .execute ("SELECT COUNT(*), SUM(daily_messages) FROM message_tracking WHERE guild_id = ? AND daily_messages > 0",(ctx .guild .id ,))as cursor :
+                    member_count ,total_daily =await cursor .fetchone ()
 
             if not rows :
                 view =discord .ui .LayoutView ()
@@ -1233,13 +1254,10 @@ class TrackingCog (commands .Cog ):
                 await ctx .send (view =view )
                 return
 
-            total_daily =sum (row [1 ]for row in rows )
-
             description =f"**Today's Total Messages:** {format_number(total_daily)}\n\n"
 
             for i ,(user_id ,messages )in enumerate (rows [:10 ],1 ):
-                user =self .bot .get_user (user_id )or await self .bot .fetch_user (user_id )
-                username =user .display_name if user else f"Unknown User"
+                username =await self .display_name (user_id )
                 emoji =get_rank_emoji (i )
                 percentage =(messages /total_daily *100 )if total_daily >0 else 0
 
@@ -1251,12 +1269,12 @@ class TrackingCog (commands .Cog ):
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (description ))
             container .add_item (discord .ui .Separator ())
-            container .add_item (discord .ui .TextDisplay (f"Daily leaderboard • Showing top {len(rows[:10])} of {len(rows)} active today\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
+            container .add_item (discord .ui .TextDisplay (f"Daily leaderboard • Showing top {len(rows[:10])} of {member_count} active today\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
             view .add_item (container )
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in daily leaderboard: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="invitelb",description ="Display top inviters leaderboard")
     async def tracking_invite_leaderboard (self ,ctx ):
@@ -1264,10 +1282,12 @@ class TrackingCog (commands .Cog ):
             async with aiosqlite .connect ("db/tracking.db")as db :
                 async with db .execute ("""
                     SELECT user_id, real_invites, total_joins, left_invites FROM invite_tracking
-                    WHERE guild_id = ? AND total_joins > 0
+                    WHERE guild_id = ? AND (total_joins > 0 OR real_invites > 0)
                     ORDER BY real_invites DESC LIMIT 15
                 """,(ctx .guild .id ,))as cursor :
                     rows =await cursor .fetchall ()
+                async with db .execute ("SELECT COUNT(*), SUM(real_invites), SUM(total_joins) FROM invite_tracking WHERE guild_id = ? AND (total_joins > 0 OR real_invites > 0)",(ctx .guild .id ,))as cursor :
+                    member_count ,total_invites ,total_joins =await cursor .fetchone ()
 
             if not rows :
                 view =discord .ui .LayoutView ()
@@ -1281,17 +1301,13 @@ class TrackingCog (commands .Cog ):
                 await ctx .send (view =view )
                 return
 
-            total_invites =sum (row [1 ]for row in rows )
-            total_joins =sum (row [2 ]for row in rows )
-
             description =f"**Total Active Invites:** {format_number(total_invites)}\n"
             description +=f"**Total Members Joined:** {format_number(total_joins)}\n\n"
 
             for i ,(user_id ,real_invites ,total_joins ,left_invites )in enumerate (rows [:10 ],1 ):
-                user =self .bot .get_user (user_id )or await self .bot .fetch_user (user_id )
-                username =user .display_name if user else f"Unknown User"
+                username =await self .display_name (user_id )
                 emoji =get_rank_emoji (i )
-                retention_rate =((real_invites /total_joins )*100 )if total_joins >0 else 0
+                retention_rate =retention (real_invites ,total_joins )
 
                 description +=f"{emoji} **{username}** - {format_number(real_invites)} active invites "
                 description +=f"({retention_rate:.0f}% retention)\n"
@@ -1302,12 +1318,12 @@ class TrackingCog (commands .Cog ):
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (description ))
             container .add_item (discord .ui .Separator ())
-            container .add_item (discord .ui .TextDisplay (f"Showing top {len(rows[:10])} of {len(rows)} inviters • Retention = Active/Total\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
+            container .add_item (discord .ui .TextDisplay (f"Showing top {len(rows[:10])} of {member_count} inviters • Retention = Active/Total\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
             view .add_item (container )
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in invite leaderboard: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="addmessages",description ="Add messages to a user")
     @commands .has_permissions (administrator =True )
@@ -1351,7 +1367,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in add_messages: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="resetmessages",description ="Reset messages for a user")
     @commands .has_permissions (administrator =True )
@@ -1391,7 +1407,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in reset_messages: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="addinvites",description ="Add invites to a user")
     @commands .has_permissions (administrator =True )
@@ -1414,9 +1430,9 @@ class TrackingCog (commands .Cog ):
 
                 await db .execute ("""
                     UPDATE invite_tracking
-                    SET real_invites = real_invites + ?
+                    SET real_invites = real_invites + ?, total_joins = total_joins + ?
                     WHERE guild_id = ? AND user_id = ?
-                """,(amount ,ctx .guild .id ,user .id ))
+                """,(amount ,amount ,ctx .guild .id ,user .id ))
                 await db .commit ()
 
             view =discord .ui .LayoutView ()
@@ -1434,7 +1450,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in add_invites: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="resetinvites",description ="Reset invites for a user")
     @commands .has_permissions (administrator =True )
@@ -1482,22 +1498,15 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in reset_invites: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="setlogchannel",description ="Set invite log channel")
     @commands .has_permissions (administrator =True )
     async def tracking_set_log_channel (self ,ctx ,channel :discord .TextChannel ):
         try :
+            await self .get_or_create_settings (ctx .guild .id )
             async with aiosqlite .connect ("db/tracking.db")as db :
-                await db .execute ("""
-                    INSERT OR REPLACE INTO tracking_settings
-                    (guild_id, message_tracking_enabled, invite_tracking_enabled, invite_log_channel_id, use_embed_logs)
-                    VALUES (?,
-                        COALESCE((SELECT message_tracking_enabled FROM tracking_settings WHERE guild_id = ?), 1),
-                        COALESCE((SELECT invite_tracking_enabled FROM tracking_settings WHERE guild_id = ?), 1),
-                        ?,
-                        COALESCE((SELECT use_embed_logs FROM tracking_settings WHERE guild_id = ?), 1))
-                """,(ctx .guild .id ,ctx .guild .id ,ctx .guild .id ,channel .id ,ctx .guild .id ))
+                await db .execute ("UPDATE tracking_settings SET invite_log_channel_id = ? WHERE guild_id = ?",(channel .id ,ctx .guild .id ))
                 await db .commit ()
 
             self .invite_log_channels [ctx .guild .id ]=channel .id
@@ -1521,7 +1530,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in set_log_channel: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="myinvites",description ="View users you've invited")
     async def tracking_my_invites (self ,ctx ):
@@ -1575,7 +1584,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in my_invites: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="resetall",description ="Reset all tracking data for a user")
     @commands .has_permissions (administrator =True )
@@ -1613,7 +1622,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in reset_all: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @tracking .command (name ="testinvite",description ="Test invite tracking system")
     @commands .has_permissions (administrator =True )
@@ -1621,9 +1630,8 @@ class TrackingCog (commands .Cog ):
         target_user =user or ctx .author
 
         try :
-
-            await self .add_invite_join (ctx .guild .id ,ctx .author .id ,target_user .id ,"TEST_CODE")
-
+            # Only the log message is tested: nothing is added to anybody's invite count.
+            log_result ="No invite log channel is set. Use `tracking setlogchannel` first."
             log_channel_id =self .invite_log_channels .get (ctx .guild .id )
             if log_channel_id :
                 log_channel =self .bot .get_channel (log_channel_id )
@@ -1649,6 +1657,7 @@ class TrackingCog (commands .Cog ):
                     container_log .add_item (discord .ui .TextDisplay (f"Test by {ctx.author.mention} • User ID: {target_user.id}\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
                     view_log .add_item (container_log )
                     await log_channel .send (view =view_log )
+                    log_result ="Check your invite log channel for the test message!"
 
             view =discord .ui .LayoutView ()
             container =discord .ui .Container (accent_color =None )
@@ -1660,7 +1669,7 @@ class TrackingCog (commands .Cog ):
                 f"Inviter: {ctx.author.mention}\n"
                 f"Invited User: {target_user.mention}\n"
                 f"Test Code: `TEST_CODE`\n\n"
-                f"Check your invite log channel for the test message!"
+                f"{log_result}"
             ))
             container .add_item (discord .ui .Separator ())
             container .add_item (discord .ui .TextDisplay (f"Test performed by {ctx.author.mention}\n⏰ <t:{int(datetime.now(timezone.utc).timestamp())}:R>"))
@@ -1668,7 +1677,7 @@ class TrackingCog (commands .Cog ):
             await ctx .send (view =view )
         except Exception as e :
             logger .error (f"Error in tracking_test_invite: {e}")
-            pass
+            await self .command_failed (ctx )
 
     @commands .command (name ="-m",description ="View detailed message statistics")
     async def dash_messages (self ,ctx ,user :discord .Member =None ):
