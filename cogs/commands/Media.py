@@ -3,7 +3,7 @@ import aiosqlite
 from discord .ext import commands
 from discord import ui
 from utils .Tools import blacklist_check ,ignore_check
-from collections import defaultdict
+import asyncio
 import time
 from utils.emojis import E
 from core.v2 import V2
@@ -11,7 +11,10 @@ from core.v2 import V2
 class Media (commands .Cog ):
     def __init__ (self ,client ):
         self .client =client
-        self .infractions =defaultdict (list )
+        self .last_notice ={}
+        self ._channels =None
+        self ._bypass =set ()
+        self ._load_lock =asyncio .Lock ()
         self .client .loop .create_task (self .set_db ())
 
     async def set_db (self ):
@@ -31,6 +34,18 @@ class Media (commands .Cog ):
             ''')
             await db .commit ()
 
+    async def load_settings (self ):
+        """Fill the in-memory copy that on_message reads; every write below keeps it current."""
+        async with self ._load_lock :
+            if self ._channels is not None :
+                return
+            await self .set_db ()
+            async with aiosqlite .connect ('db/media.db')as db :
+                async with db .execute ('SELECT guild_id, user_id FROM media_bypass')as cursor :
+                    self ._bypass =set (await cursor .fetchall ())
+                async with db .execute ('SELECT guild_id, channel_id FROM media_channels')as cursor :
+                    self ._channels =dict (await cursor .fetchall ())
+
     @commands .hybrid_group (name ="media",help ="Setup Media channel, Media channel will not allow users to send messages other than media files.",invoke_without_command =True )
     @blacklist_check ()
     @ignore_check ()
@@ -46,6 +61,7 @@ class Media (commands .Cog ):
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
     @commands .has_permissions (administrator =True )
     async def setup (self ,ctx ,*,channel :discord .TextChannel ):
+        await self .load_settings ()
         async with aiosqlite .connect ('db/media.db')as db :
             async with db .execute ('SELECT channel_id FROM media_channels WHERE guild_id = ?',(ctx .guild .id ,))as cursor :
                 result =await cursor .fetchone ()
@@ -62,6 +78,7 @@ class Media (commands .Cog ):
 
             await db .execute ('INSERT INTO media_channels (guild_id, channel_id) VALUES (?, ?)',(ctx .guild .id ,channel .id ))
             await db .commit ()
+            self ._channels [ctx .guild .id ]=channel .id
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
@@ -86,6 +103,7 @@ class Media (commands .Cog ):
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
     @commands .has_permissions (administrator =True )
     async def remove (self ,ctx ):
+        await self .load_settings ()
         async with aiosqlite .connect ('db/media.db')as db :
             async with db .execute ('SELECT channel_id FROM media_channels WHERE guild_id = ?',(ctx .guild .id ,))as cursor :
                 result =await cursor .fetchone ()
@@ -102,6 +120,7 @@ class Media (commands .Cog ):
 
             await db .execute ('DELETE FROM media_channels WHERE guild_id = ?',(ctx .guild .id ,))
             await db .commit ()
+            self ._channels .pop (ctx .guild .id ,None )
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
@@ -174,6 +193,7 @@ class Media (commands .Cog ):
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
     @commands .has_permissions (administrator =True )
     async def bypass_add (self ,ctx ,user :discord .Member ):
+        await self .load_settings ()
         async with aiosqlite .connect ('db/media.db')as db :
             async with db .execute ('SELECT COUNT(*) FROM media_bypass WHERE guild_id = ?',(ctx .guild .id ,))as cursor :
                 count =await cursor .fetchone ()
@@ -203,6 +223,7 @@ class Media (commands .Cog ):
 
             await db .execute ('INSERT INTO media_bypass (guild_id, user_id) VALUES (?, ?)',(ctx .guild .id ,user .id ))
             await db .commit ()
+            self ._bypass .add ((ctx .guild .id ,user .id ))
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
@@ -230,6 +251,7 @@ class Media (commands .Cog ):
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
     @commands .has_permissions (administrator =True )
     async def bypass_remove (self ,ctx ,user :discord .Member ):
+        await self .load_settings ()
         async with aiosqlite .connect ('db/media.db')as db :
             async with db .execute ('SELECT 1 FROM media_bypass WHERE guild_id = ? AND user_id = ?',(ctx .guild .id ,user .id ))as cursor :
                 result =await cursor .fetchone ()
@@ -246,6 +268,7 @@ class Media (commands .Cog ):
 
             await db .execute ('DELETE FROM media_bypass WHERE guild_id = ? AND user_id = ?',(ctx .guild .id ,user .id ))
             await db .commit ()
+            self ._bypass .discard ((ctx .guild .id ,user .id ))
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
@@ -319,56 +342,30 @@ class Media (commands .Cog ):
         if message .author .bot or not message .guild :
             return
 
-        async with aiosqlite .connect ('db/media.db')as db :
-            async with db .execute ('SELECT channel_id FROM media_channels WHERE guild_id = ?',(message .guild .id ,))as cursor :
-                media_channel =await cursor .fetchone ()
+        if self ._channels is None :
+            await self .load_settings ()
 
-        if media_channel and message .channel .id ==media_channel [0 ]:
-            async with aiosqlite .connect ('db/block.db')as block_db :
-                async with block_db .execute ('SELECT 1 FROM user_blacklist WHERE user_id = ?',(message .author .id ,))as cursor :
-                    blacklisted =await cursor .fetchone ()
+        if self ._channels .get (message .guild .id )!=message .channel .id :
+            return
+        if (message .guild .id ,message .author .id )in self ._bypass or message .attachments :
+            return
 
-            async with aiosqlite .connect ('db/media.db')as db :
-                async with db .execute ('SELECT 1 FROM media_bypass WHERE guild_id = ? AND user_id = ?',(message .guild .id ,message .author .id ))as cursor :
-                    bypassed =await cursor .fetchone ()
+        try :
+            await message .delete ()
+        except discord .HTTPException :
+            return
 
-            if blacklisted or bypassed :
-                return
-
-            if not message .attachments :
-                try :
-                    await message .delete ()
-                    await message .channel .send (view=V2.simple(f"{message.author.mention} This channel is configured for Media only. Please send only media files."),
-                    delete_after =5
-                    )
-                except discord .Forbidden :
-                    pass
-                except discord .HTTPException :
-                    pass
-                except Exception as e :
-                    pass
-
-                current_time =time .time ()
-                self .infractions [message .author .id ].append (current_time )
-
-                self .infractions [message .author .id ]=[
-                infraction for infraction in self .infractions [message .author .id ]
-                if current_time -infraction <=5
-                ]
-
-                if len (self .infractions [message .author .id ])>=5 :
-                    async with aiosqlite .connect ('db/block.db')as block_db :
-                        await block_db .execute ('INSERT OR IGNORE INTO user_blacklist (user_id) VALUES (?)',(message .author .id ,))
-
-                        await block_db .commit ()
-
-                    embed =discord .Embed (
-                    title ="You Have Been Blacklisted",
-                    description =(
-                    f"{E.WARN} You are blacklisted from using my commands due to spamming in the media channel. "
-                    "If you believe this is a mistake, please reach out to the support server with proof."
-                    ),
-                    color =0x000000
-                    )
-                    await message.channel.send(f'{message.author.mention}', view=V2.embed_to_v2(embed))
-                    del self .infractions [message .author .id ]
+        # The notice stays up for 5 seconds; someone spamming text does not need another one.
+        now =time .time ()
+        key =(message .channel .id ,message .author .id )
+        repeated =now -self .last_notice .get (key ,0 )<5
+        self .last_notice ={k :sent for k ,sent in self .last_notice .items ()if now -sent <5 }
+        if repeated :
+            return
+        self .last_notice [key ]=now
+        try :
+            await message .channel .send (view=V2.simple(f"{message.author.mention} This channel is configured for Media only. Please send only media files."),
+            delete_after =5
+            )
+        except discord .HTTPException :
+            pass

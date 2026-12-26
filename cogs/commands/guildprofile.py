@@ -11,6 +11,9 @@ class GuildProfile(Cog):
     def __init__(self, bot: Bot):
         self.bot = bot
 
+    async def cog_check(self, ctx: Context) -> bool:
+        return await blacklist_check().predicate(ctx) and await ignore_check().predicate(ctx)
+
     @commands.command(
         name="setguildavatar",
         help="Set the bot's avatar for this server only",

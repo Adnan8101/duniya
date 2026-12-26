@@ -5,7 +5,9 @@ from discord import ui
 import aiohttp
 import os
 import random
+from types import SimpleNamespace
 from core import Context
+from core.v2 import V2
 from utils.emojis import E
 from core .Cog import Cog
 from core .bot import Bot
@@ -21,11 +23,42 @@ class Roleplay (Cog ,name ="roleplay"):
         description ="Interactive roleplay commands"
         return emoji ,label ,description
 
-    async def get_roleplay_gif (self ,action ):
+    # nekos.best has no endpoint with these names; use its closest one.
+    GIF_ALIASES ={"eat":"nom","drink":"sip"}
+    GIF_TIMEOUT =aiohttp .ClientTimeout (total =8 )
 
+    # (with a target, without one)
+    ACTION_VERBS ={
+    "tickle":("tickles","tickles the air"),"poke":("pokes","pokes the air"),"wave":("waves at","waves"),
+    "dance":("dances with","dances"),"cry":("cries with","cries"),"laugh":("laughs at","laughs"),
+    "smile":("smiles at","smiles"),"blush":("blushes at","blushes"),"wink":("winks at","winks"),
+    "thumbsup":("gives a thumbs up to","gives a thumbs up"),"clap":("claps for","claps"),
+    "bow":("bows to","bows"),"salute":("salutes","salutes"),"facepalm":("facepalms at","facepalms"),
+    "shrug":("shrugs at","shrugs"),"sleep":("sleeps next to","sleeps"),"eat":("eats with","eats"),
+    "drink":("drinks with","drinks"),"run":("runs with","runs")
+    }
+
+    async def cog_check (self ,ctx ):
+        return await blacklist_check ().predicate (ctx )and await ignore_check ().predicate (ctx )
+
+    async def interaction_check (self ,interaction :discord .Interaction )->bool :
+        # Same rules for /roleplay: the prefix command with the same name decides.
+        ctx =SimpleNamespace (author =interaction .user ,guild =interaction .guild ,channel =interaction .channel ,
+        bot =self .client ,command =self .client .get_command (interaction .command .name ))
+        if await self .cog_check (ctx ):
+            return True
+        await interaction .response .send_message (view=V2.simple("You can't use this command here."),ephemeral =True )
+        return False
+
+    def describe_action (self ,user ,action ,target ):
+        with_target ,alone =self .ACTION_VERBS .get (action ,(f"{action}s",f"{action}s"))
+        return f"{user.display_name} {with_target} {target.display_name}!"if target else f"{user.display_name} {alone}!"
+
+    async def get_roleplay_gif (self ,action ):
+        """A GIF url, or None when no image service answers."""
         try :
-            async with aiohttp .ClientSession ()as session :
-                url =f"https://nekos.best/api/v2/{action}"
+            async with aiohttp .ClientSession (timeout =self .GIF_TIMEOUT )as session :
+                url =f"https://nekos.best/api/v2/{self.GIF_ALIASES.get(action, action)}"
                 async with session .get (url )as response :
                     if response .status ==200 :
                         data =await response .json ()
@@ -34,12 +67,15 @@ class Roleplay (Cog ,name ="roleplay"):
         except Exception as e :
             print (f"Nekos.best API error: {e}")
 
+        tenor_key =os .getenv ("TENOR_API_KEY","")
+        if not tenor_key :
+            return None
         try :
-            async with aiohttp .ClientSession ()as session :
-                url =f"https://tenor.googleapis.com/v2/search"
+            async with aiohttp .ClientSession (timeout =self .GIF_TIMEOUT )as session :
+                url ="https://tenor.googleapis.com/v2/search"
                 params ={
                 "q":f"anime {action}",
-                "key":os .getenv ("TENOR_API_KEY",""),
+                "key":tenor_key ,
                 "limit":25 ,
                 "contentfilter":"medium",
                 "media_filter":"gif"
@@ -48,101 +84,16 @@ class Roleplay (Cog ,name ="roleplay"):
                 async with session .get (url ,params =params )as response :
                     if response .status ==200 :
                         data =await response .json ()
-                        if data .get ("results"):
+                        all_gifs =[result .get ("media_formats",{}).get ("gif",{}).get ("url")
+                        for result in data .get ("results")or []
+                        if result .get ("media_formats",{}).get ("gif",{}).get ("url")]
 
-                            all_gifs =[result .get ("media_formats",{}).get ("gif",{}).get ("url")
-                            for result in data ["results"]
-                            if result .get ("media_formats",{}).get ("gif",{}).get ("url")]
-
-                            if all_gifs :
-                                return random .choice (all_gifs )
+                        if all_gifs :
+                            return random .choice (all_gifs )
 
         except Exception as e :
-            print (f"Tenor API error: {e}")
-
-        action_fallbacks ={
-        "hug":[
-        "https://media.tenor.com/VBXfHaXXK8UAAAAC/anime-hug.gif",
-        "https://media.tenor.com/KAplWFVgZcMAAAAC/anime-hug-cute.gif",
-        "https://media.tenor.com/x6xj9CyH_TYAAAAC/wholesome-hug.gif"
-        ],
-        "kiss":[
-        "https://media.tenor.com/X2n2sz4wNYMAAAAC/anime-kiss.gif",
-        "https://media.tenor.com/pK3lBkhH4EIAAAAC/anime-kiss-cute.gif"
-        ],
-        "cuddle":[
-        "https://media.tenor.com/7vy_3CQrN8IAAAAC/anime-cuddle.gif",
-        "https://media.tenor.com/YCEuJQT6_qsAAAAC/cuddle-anime.gif"
-        ],
-        "pat":[
-        "https://media.tenor.com/efzrKPH-xeYAAAAC/anime-pat.gif",
-        "https://media.tenor.com/d2bhHySVT9QAAAAC/anime-pat-head.gif"
-        ],
-        "slap":[
-        "https://media.tenor.com/R_rjwlEH7zMAAAAC/anime-slap.gif",
-        "https://media.tenor.com/HJZp5MrYHmMAAAAC/anime-slap-funny.gif"
-        ],
-        "tickle":[
-        "https://media.tenor.com/rggT2ROoFpYAAAAC/anime-tickle.gif"
-        ],
-        "poke":[
-        "https://media.tenor.com/1MoLS3INZuEAAAAC/anime-poke.gif"
-        ],
-        "wave":[
-        "https://media.tenor.com/E3b2EAFV_pIAAAAC/anime-wave.gif"
-        ],
-        "dance":[
-        "https://media.tenor.com/EAK-sPw8aRMAAAAC/anime-dance.gif"
-        ],
-        "cry":[
-        "https://media.tenor.com/WZ8P6_LQQ2AAAAAC/anime-cry.gif"
-        ],
-        "laugh":[
-        "https://media.tenor.com/84fgtyXgqTUAAAAC/anime-laugh.gif"
-        ],
-        "smile":[
-        "https://media.tenor.com/Wn9X2FKr3PEAAAAC/anime-smile.gif"
-        ],
-        "blush":[
-        "https://media.tenor.com/Mc8KFXbSJXUAAAAC/anime-blush.gif"
-        ],
-        "wink":[
-        "https://media.tenor.com/YzWbgGF2sIEAAAAC/anime-wink.gif"
-        ],
-        "thumbsup":[
-        "https://media.tenor.com/7hKJhE2gzGEAAAAC/anime-thumbs-up.gif"
-        ],
-        "clap":[
-        "https://media.tenor.com/cxeBKKIqz8oAAAAC/anime-clap.gif"
-        ],
-        "bow":[
-        "https://media.tenor.com/8KYAj3b2JO4AAAAC/anime-bow.gif"
-        ],
-        "salute":[
-        "https://media.tenor.com/7w8WaOVY5T8AAAAC/anime-salute.gif"
-        ],
-        "facepalm":[
-        "https://media.tenor.com/wQ0jLkfWgDYAAAAC/anime-facepalm.gif"
-        ],
-        "shrug":[
-        "https://media.tenor.com/QIFq7g4r79EAAAAC/anime-shrug.gif"
-        ],
-        "sleep":[
-        "https://media.tenor.com/W45_Xl9-enoAAAAC/anime-sleep.gif"
-        ],
-        "eat":[
-        "https://media.tenor.com/qA7wC6Z3oAQAAAAC/anime-eating.gif"
-        ],
-        "drink":[
-        "https://media.tenor.com/BHJqPnXiZdEAAAAC/anime-drink.gif"
-        ],
-        "run":[
-        "https://media.tenor.com/Vq8MbpQlhWEAAAAC/anime-running.gif"
-        ]
-        }
-
-        fallback_gifs =action_fallbacks .get (action ,action_fallbacks ["hug"])
-        return random .choice (fallback_gifs )
+            print (f"Tenor API error: {type(e).__name__}")
+        return None
 
     async def create_action_embed (self ,ctx ,action ,target =None ):
         if target and target .id ==ctx .author .id :
@@ -209,16 +160,17 @@ class Roleplay (Cog ,name ="roleplay"):
         ]
         }
 
-        descriptions =action_descriptions .get (action ,[f"{ctx.author.display_name} {action}s {target.display_name if target else ''}!"])
+        descriptions =action_descriptions .get (action ,[self .describe_action (ctx .author ,action ,target )])
         author_text =random .choice (descriptions )
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
 
         container.add_item(ui.TextDisplay(f"**{emoji} {author_text}**"))
-        gallery = ui.MediaGallery()
-        gallery.add_item(media=gif_url)
-        container.add_item(gallery)
+        if gif_url:
+            gallery = ui.MediaGallery()
+            gallery.add_item(media=gif_url)
+            container.add_item(gallery)
 
         view.add_item(container)
         await ctx .reply (view=view ,mention_author =False )
@@ -237,6 +189,8 @@ class Roleplay (Cog ,name ="roleplay"):
             view.add_item(container)
             return await interaction .response .send_message (view=view )
 
+        # Fetching the GIF can take longer than the 3 seconds Discord allows.
+        await interaction .response .defer ()
         gif_url =await self .get_roleplay_gif (action )
 
         action_emojis ={
@@ -288,19 +242,20 @@ class Roleplay (Cog ,name ="roleplay"):
         ]
         }
 
-        descriptions =action_descriptions .get (action ,[f"{interaction.user.display_name} {action}s {target.display_name if target else ''}!"])
+        descriptions =action_descriptions .get (action ,[self .describe_action (interaction .user ,action ,target )])
         author_text =random .choice (descriptions )
 
         view = ui.LayoutView()
         container = ui.Container(accent_color=None)
 
         container.add_item(ui.TextDisplay(f"**{emoji} {author_text}**"))
-        gallery = ui.MediaGallery()
-        gallery.add_item(media=gif_url)
-        container.add_item(gallery)
+        if gif_url:
+            gallery = ui.MediaGallery()
+            gallery.add_item(media=gif_url)
+            container.add_item(gallery)
 
         view.add_item(container)
-        await interaction .response .send_message (view=view )
+        await interaction .followup .send (view=view )
 
     @commands .command (name="hug")
     async def hug (self ,ctx :Context ,target :discord .Member =None ):

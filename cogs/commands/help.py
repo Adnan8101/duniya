@@ -22,13 +22,105 @@ from core.v2 import V2
 color =0x000000
 
 # One icon per help category, used for both the picker and the section heading.
-CATEGORY_EMOJI = {
-    "home": E.HOME, "music": music_emojis.music, "welcomer": E.GREET, "security": E.ANTINUKE,
-    "automod": E.AUTOMOD, "counting": E.INPUT, "utility": E.SETTINGS, "fun": E.STAR,
-    "giveaway": E.WINNER, "tickets": E.TICKET, "leveling": E.BOOST, "guildprofile": E.BOT,
-    "voice": E.MEET, "ignore": E.IGNORE, "stickynotes": E.TEXT, "general": E.BOOK,
-    "tracking": E.MEMBERS, "server": E.EXTRA, "roleplay": E.CHAT, "pfps": E.LIKES,
+_CATEGORY_ICONS = {
+    "home": "HOME", "welcomer": "GREET", "security": "ANTINUKE", "moderation": "HAMMER",
+    "automod": "AUTOMOD", "counting": "INPUT", "utility": "SETTINGS", "fun": "STAR",
+    "giveaway": "WINNER", "tickets": "TICKET", "leveling": "BOOST", "guildprofile": "BOT",
+    "voice": "MEET", "ignore": "IGNORE", "stickynotes": "TEXT", "general": "BOOK",
+    "tracking": "MEMBERS", "server": "EXTRA", "roleplay": "CHAT", "pfps": "LIKES",
 }
+
+class _CategoryEmoji:
+    """Reads the registries on every use: they are re-resolved once the bot is ready."""
+    def __getitem__(self, key):
+        return music_emojis.music if key == "music" else getattr(E, _CATEGORY_ICONS[key])
+
+CATEGORY_EMOJI = _CategoryEmoji()
+
+# Help category -> the cogs (by name) whose commands it lists.
+CATEGORY_COGS = {
+    "music": ("Music",),
+    "welcomer": ("Welcomer",),
+    "security": ("Antinuke", "Whitelist", "Unwhitelist", "Extraowner", "Nightmode", "TopCheck"),
+    "moderation": (
+        "Ban", "Unban", "Kick", "Mute", "Unmute", "Warn", "Lock", "Unlock", "Hide", "Unhide",
+        "Moderation", "Message", "Role", "Global", "Modrole",
+    ),
+    "automod": ("Automod", "Blacklist"),
+    "counting": ("Counting",),
+    "utility": ("Extra", "Stats", "Badges", "Timer", "Media", "Embed", "Steal"),
+    "fun": ("Fun", "Slots", "Games"),
+    "giveaway": ("Giveaway",),
+    "tickets": ("AdvancedTicketSystem",),
+    "leveling": ("Leveling",),
+    "guildprofile": ("GuildProfile",),
+    "voice": ("Voice", "Invcrole"),
+    "ignore": ("Ignore",),
+    "stickynotes": ("Sticky",),
+    "general": ("General", "afk", "Snipe", "help"),
+    "tracking": ("TrackingCog",),
+    "server": ("Customrole", "AutoRole", "AutoResponder", "AutoReaction", "VanityRoles", "NotifCommands"),
+    "roleplay": ("roleplay",),
+    "pfps": ("ProfilePictures",),
+}
+# Commands shown in a different category than the rest of their cog.
+CATEGORY_OVERRIDES = {"list": "general", "banner": "general", "calc": "general", "invite": "utility"}
+# Cogs that only serve the bot's owner and staff.
+STAFF_COGS = {"Owner", "Block", "NoPrefix", "Unblacklist", "Jishaku"}
+_COG_CATEGORY = {cog: category for category, cogs in CATEGORY_COGS.items() for cog in cogs}
+
+MUSIC_SECTIONS = (
+    ("Playback", "play search pause resume skip forceskip skipto previous stop replay seek forward rewind speed volume loop shuffle autoplay filter nowplaying lyrics grab"),
+    ("Queue", "queue remove clearqueue history leavecleanup"),
+    ("Player", "join leave move forcefix sleeptimer 247 source"),
+    ("Discover", "similar artistradio mood"),
+    ("Liked Songs", "like likeall playliked showliked unlike"),
+)
+
+def _is_staff_only(command) -> bool:
+    return any("is_owner" in getattr(check, "__qualname__", "") for check in command.checks)
+
+def _walk(command):
+    if command.hidden or not command.enabled or _is_staff_only(command):
+        return
+    yield command.qualified_name
+    if isinstance(command, commands.Group):
+        for child in sorted(command.commands, key=lambda c: c.name):
+            yield from _walk(child)
+
+def category_commands(bot, category: str) -> list:
+    """Names of every public command the bot really has in ``category``."""
+    names = []
+    for command in sorted(bot.commands, key=lambda c: c.name):
+        if command.cog_name in STAFF_COGS:
+            continue
+        # A command from a cog nobody categorised still shows up, under Utility.
+        home = CATEGORY_OVERRIDES.get(command.name) or _COG_CATEGORY.get(command.cog_name, "utility")
+        if home == category:
+            names.extend(_walk(command))
+    return names
+
+def category_text(bot, category: str) -> str:
+    names = category_commands(bot, category)
+    if category == "music":
+        lines = []
+        for title, section in MUSIC_SECTIONS:
+            known = [name for name in section.split() if name in names]
+            if known:
+                lines.append(f"**{title}:** " + ", ".join(f"`{name}`" for name in known))
+                names = [name for name in names if name not in known]
+        if names:
+            lines.append("**More:** " + ", ".join(f"`{name}`" for name in names))
+        lines.append("**Slash:** `/music`, `/player`, `/liked`")
+        return "\n".join(lines)
+    return ", ".join(f"`{name}`" for name in names) or "No commands available for this category."
+
+def category_option(bot, label: str, value: str) -> discord.SelectOption:
+    # Discord rejects the whole menu if one option uses an emoji the bot cannot see.
+    emoji = discord.PartialEmoji.from_str(CATEGORY_EMOJI[value])
+    visible = emoji.id is None or bot.get_emoji(emoji.id) or any(
+        e.id == emoji.id for e in getattr(bot, "_application_emojis", None) or ())
+    return discord.SelectOption(label=label, value=value, emoji=emoji if visible else None)
 
 class HelpLayout(ui.LayoutView):
     def __init__(self, help_cog, ctx, server_prefix=None):
@@ -118,66 +210,19 @@ class HelpLayout(ui.LayoutView):
             ui.Select(
                 placeholder="Main Categories",
                 options=[
-                    discord.SelectOption(
-                        label="Home",
-                        value="home",
-                        emoji=CATEGORY_EMOJI["home"]
-                    ),
-                    discord.SelectOption(
-                        label="Music",
-                        value="music",
-                        emoji=CATEGORY_EMOJI["music"]
-                    ),
-                    discord.SelectOption(
-                        label="Welcomer",
-                        value="welcomer",
-                        emoji=CATEGORY_EMOJI["welcomer"]
-                    ),
-                    discord.SelectOption(
-                        label="Security",
-                        value="security",
-                        emoji=CATEGORY_EMOJI["security"]
-                    ),
-                    discord.SelectOption(
-                        label="Automod",
-                        value="automod",
-                        emoji=CATEGORY_EMOJI["automod"]
-                    ),
-                    discord.SelectOption(
-                        label="Counting",
-                        value="counting",
-                        emoji=CATEGORY_EMOJI["counting"]
-                    ),
-                    discord.SelectOption(
-                        label="Utility",
-                        value="utility",
-                        emoji=CATEGORY_EMOJI["utility"]
-                    ),
-                    discord.SelectOption(
-                        label="Fun",
-                        value="fun",
-                        emoji=CATEGORY_EMOJI["fun"]
-                    ),
-                    discord.SelectOption(
-                        label="Giveaway",
-                        value="giveaway",
-                        emoji=CATEGORY_EMOJI["giveaway"]
-                    ),
-                    discord.SelectOption(
-                        label="Tickets",
-                        value="tickets",
-                        emoji=CATEGORY_EMOJI["tickets"]
-                    ),
-                    discord.SelectOption(
-                        label="Leveling",
-                        value="leveling",
-                        emoji=CATEGORY_EMOJI["leveling"]
-                    ),
-                    discord.SelectOption(
-                        label="Bot GuildProfile",
-                        value="guildprofile",
-                        emoji=CATEGORY_EMOJI["guildprofile"]
-                    ),
+                    category_option(self.ctx.bot, "Home", "home"),
+                    category_option(self.ctx.bot, "Music", "music"),
+                    category_option(self.ctx.bot, "Welcomer", "welcomer"),
+                    category_option(self.ctx.bot, "Security", "security"),
+                    category_option(self.ctx.bot, "Moderation", "moderation"),
+                    category_option(self.ctx.bot, "Automod", "automod"),
+                    category_option(self.ctx.bot, "Counting", "counting"),
+                    category_option(self.ctx.bot, "Utility", "utility"),
+                    category_option(self.ctx.bot, "Fun", "fun"),
+                    category_option(self.ctx.bot, "Giveaway", "giveaway"),
+                    category_option(self.ctx.bot, "Tickets", "tickets"),
+                    category_option(self.ctx.bot, "Leveling", "leveling"),
+                    category_option(self.ctx.bot, "Bot GuildProfile", "guildprofile"),
                 ]
             )
         )
@@ -188,52 +233,16 @@ class HelpLayout(ui.LayoutView):
             ui.Select(
                 placeholder="Extra Categories",
                 options=[
-                    discord.SelectOption(
-                        label="Home",
-                        value="home",
-                        emoji=CATEGORY_EMOJI["home"]
-                    ),
-                    discord.SelectOption(
-                        label="Voice",
-                        value="voice",
-                        emoji=CATEGORY_EMOJI["voice"]
-                    ),
-                    discord.SelectOption(
-                        label="Ignore",
-                        value="ignore",
-                        emoji=CATEGORY_EMOJI["ignore"]
-                    ),
-                    discord.SelectOption(
-                        label="StickyNotes",
-                        value="stickynotes",
-                        emoji=CATEGORY_EMOJI["stickynotes"]
-                    ),
-                    discord.SelectOption(
-                        label="General",
-                        value="general",
-                        emoji=CATEGORY_EMOJI["general"]
-                    ),
+                    category_option(self.ctx.bot, "Home", "home"),
+                    category_option(self.ctx.bot, "Voice", "voice"),
+                    category_option(self.ctx.bot, "Ignore", "ignore"),
+                    category_option(self.ctx.bot, "StickyNotes", "stickynotes"),
+                    category_option(self.ctx.bot, "General", "general"),
 
-                    discord.SelectOption(
-                        label="Tracking",
-                        value="tracking",
-                        emoji=CATEGORY_EMOJI["tracking"]
-                    ),
-                    discord.SelectOption(
-                        label="Server",
-                        value="server",
-                        emoji=CATEGORY_EMOJI["server"]
-                    ),
-                    discord.SelectOption(
-                        label="Roleplay",
-                        value="roleplay",
-                        emoji=CATEGORY_EMOJI["roleplay"]
-                    ),
-                    discord.SelectOption(
-                        label="Profile Pictures",
-                        value="pfps",
-                        emoji=CATEGORY_EMOJI["pfps"]
-                    ),
+                    category_option(self.ctx.bot, "Tracking", "tracking"),
+                    category_option(self.ctx.bot, "Server", "server"),
+                    category_option(self.ctx.bot, "Roleplay", "roleplay"),
+                    category_option(self.ctx.bot, "Profile Pictures", "pfps"),
                 ]
             )
         )
@@ -259,6 +268,8 @@ class HelpLayout(ui.LayoutView):
             await self.show_welcomer_content(interaction)
         elif choice == "security":
             await self.show_security_content(interaction)
+        elif choice == "moderation":
+            await self.show_moderation_content(interaction)
         elif choice == "automod":
             await self.show_automod_content(interaction)
         elif choice == "counting":
@@ -312,14 +323,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['music']} Music Commands"))
             self.container.add_item(ui.Separator())
-            self.container.add_item(ui.TextDisplay(
-                "**Playback:** `play`, `search`, `pause`, `resume`, `skip`, `forceskip`, `skipto`, `previous`, `stop`, `replay`, `seek`, `forward`, `rewind`, `speed`, `volume`, `loop`, `shuffle`, `autoplay`, `filter`, `nowplaying`, `lyrics`, `grab`\n"
-                "**Queue:** `queue`, `remove`, `clearqueue`, `history`, `leavecleanup`\n"
-                "**Player:** `join`, `leave`, `move`, `forcefix`, `sleeptimer`, `247`, `source`\n"
-                "**Discover:** `similar`, `artistradio`, `mood`\n"
-                "**Liked Songs:** `like`, `likeall`, `playliked`, `showliked`, `unlike`\n"
-                "**Slash:** `/music`, `/player`, `/liked`"
-            ))
+            self.container.add_item(ui.TextDisplay(category_text(self.ctx.bot, "music")))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
             self.container.add_item(self.extra_categories_select)
@@ -342,7 +346,7 @@ class HelpLayout(ui.LayoutView):
 
             self.container.add_item(ui.Separator())
 
-            commands_text = "`greet setup`, `greet reset`, `greet channel`, `greet edit`, `greet test`, `greet config`, `greet autodelete`, `greet`"
+            commands_text = category_text(self.ctx.bot, "welcomer")
             self.container.add_item(
                 ui.TextDisplay(commands_text)
             )
@@ -382,7 +386,7 @@ class HelpLayout(ui.LayoutView):
 
             self.container.add_item(ui.Separator())
 
-            commands_text = "`antinuke`, `antinuke enable`, `antinuke disable`, `whitelist`, `whitelist @user`, `unwhitelist`, `whitelisted`, `whitelist reset`, `extraowner`, `extraowner set`, `extraowner view`, `extraowner reset`, `nightmode`, `nightmode enable`, `nightmode disable`"
+            commands_text = category_text(self.ctx.bot, "security")
             self.container.add_item(
                 ui.TextDisplay(commands_text)
             )
@@ -422,7 +426,7 @@ class HelpLayout(ui.LayoutView):
 
             self.container.add_item(ui.Separator())
 
-            commands_text = "`automod`, `automod enable`, `automod disable`, `automod punishment`, `automod config`, `automod logging`, `automod ignore`, `automod ignore channel`, `automod ignore role`, `automod ignore show`, `automod ignore reset`, `automod unignore`, `automod unignore channel`, `automod unignore role`, `blacklistword`, `blacklistword add <word>`, `blacklistword remove <word>`, `blacklistword reset`, `blacklistword config`, `blacklistword bypass add <user/role>`, `blacklistword bypass remove <user/role>`, `blacklistword bypass show`"
+            commands_text = category_text(self.ctx.bot, "automod")
             self.container.add_item(
                 ui.TextDisplay(commands_text)
             )
@@ -452,12 +456,40 @@ class HelpLayout(ui.LayoutView):
                 except:
                     pass
 
+    async def show_moderation_content(self, interaction: discord.Interaction):
+        try:
+            self.container.clear_items()
+            self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['moderation']} Moderation Commands"))
+            self.container.add_item(ui.Separator())
+            commands_text = category_text(self.ctx.bot, "moderation")
+            self.container.add_item(ui.TextDisplay(commands_text))
+            self.container.add_item(ui.Separator())
+            self.container.add_item(self.main_categories_select)
+
+            self.container.add_item(self.extra_categories_select)
+
+            if not interaction.response.is_done():
+                await interaction.response.edit_message(view=self)
+            else:
+                await interaction.edit_original_response(view=self)
+        except discord.NotFound:
+            pass
+        except discord.InteractionResponded:
+            pass
+        except Exception as e:
+            logger.error("HELP", f"Error in show_moderation_content: {e}")
+            if not interaction.response.is_done():
+                try:
+                    await interaction.response.send_message(view=V2.simple("An error occurred while loading moderation content."), ephemeral=True)
+                except:
+                    pass
+
     async def show_counting_content(self, interaction: discord.Interaction):
         try:
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['counting']} Counting Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`counting config`, `counting enable`, `counting disable`, `counting channel`, `counting reset`, `counting leaderboard`, `counting global`, `counting stats`, `counting achievements`, `counting info`"
+            commands_text = category_text(self.ctx.bot, "counting")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -485,7 +517,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['utility']} Utility Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`botinfo`, `stats`, `invite`, `serverinfo`, `userinfo`, `roleinfo`, `boostcount`, `unbanall`, `joined-at`, `ping`, `github`, `vcinfo`, `channelinfo`, `badges`, `banner user`, `banner server`, `reminder start`, `reminder clear`, `permissions`, `timer`, `media`, `media setup`, `media remove`, `media config`, `media bypass`, `media bypass add`, `media bypass remove`, `media bypass show`"
+            commands_text = category_text(self.ctx.bot, "utility")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -513,7 +545,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['fun']} Fun Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`compliment`, `translate`, `howgay`, `lesbian`, `cute`, `intelligence`, `horny`, `gif`, `iplookup`, `weather`, `spank`, `8ball`, `truth`, `dare`"
+            commands_text = category_text(self.ctx.bot, "fun")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -541,7 +573,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['giveaway']} Giveaway Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`gstart`, `gend`, `greroll`"
+            commands_text = category_text(self.ctx.bot, "giveaway")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -569,7 +601,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['tickets']} Tickets Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`ticket`, `ticket setup`, `ticket reset`, `ticket close`, `ticket transcript`, `ticket add`, `ticket remove`, `ticket rename`, `ticket category-add`, `ticket category-remove`, `ticket category-list`, `ticket category-default`, `ticket panel-send`, `ticket claim`"
+            commands_text = category_text(self.ctx.bot, "tickets")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -597,7 +629,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['leveling']} Leveling Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`level status`, `level channel`, `level message`, `level desc`, `level color`, `level thumbnail`, `level image`, `level clearimage`, `level xprange`, `level multiplier`, `level addreward`, `level removereward`, `level rewards`, `level setxp`, `level preview`, `level xpboost`, `level xpboost add`, `level xpboost remove`, `level xpboost list`, `level blacklist`, `level blacklist channel`, `level blacklist role`, `level unblacklist`, `level unblacklist channel`, `level unblacklist role`, `level stats`, `level leaderboard`, `level reset`, `level reset user`, `level reset all`, `level placeholders`, `level rank`"
+            commands_text = category_text(self.ctx.bot, "leveling")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -625,7 +657,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['voice']} Voice Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`voice`, `voice kick`, `voice kickall`, `voice mute`, `voice muteall`, `voice unmute`, `voice unmuteall`, `voice deafen`, `voice deafenall`, `voice undeafen`, `voice undeafenall`, `voice move`, `voice moveall`, `voice pull`, `voice pullall`, `voice lock`, `voice unlock`, `voice private`, `voice unprivate`, `vcrole add`, `vcrole remove`, `vcrole config`"
+            commands_text = category_text(self.ctx.bot, "voice")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -653,7 +685,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['ignore']} Ignore Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`ignore`, `ignore command add`, `ignore command remove`, `ignore command show`, `ignore channel add`, `ignore channel remove`, `ignore channel show`, `ignore user add`, `ignore user remove`, `ignore user show`, `ignore bypass add`, `ignore bypass show`, `ignore bypass remove`"
+            commands_text = category_text(self.ctx.bot, "ignore")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -681,7 +713,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['stickynotes']} StickyNotes Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`sticky setup`, `sticky remove`, `sticky list`, `sticky toggle`, `sticky edit`, `sticky config`"
+            commands_text = category_text(self.ctx.bot, "stickynotes")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -709,7 +741,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['general']} General Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`status`, `afk`, `avatar`, `banner`, `servericon`, `membercount`, `poll`, `hack`, `token`, `users`, `wizz`, `urban`, `rickroll`, `hash`, `snipe`, `editsnipe`, `list inrole`, `list emojis`, `list bots`, `list admins`, `list invoice`, `list mods`, `list early`, `list activedeveloper`, `list createpos`, `list roles`, `calc`"
+            commands_text = category_text(self.ctx.bot, "general")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -737,7 +769,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['tracking']} Tracking Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`tracking`, `tracking enable`, `tracking disable`, `tracking status`, `tracking setup`, `tracking wipe`, `tracking export`, `tracking import`, `tracking messages`, `tracking invites`, `tracking leaderboard`, `tracking messagelb`, `tracking dailylb`, `tracking invitelb`, `tracking addmessages`, `tracking resetmessages`, `tracking addinvites`, `tracking resetinvites`, `tracking setlogchannel`, `tracking myinvites`, `tracking resetall`"
+            commands_text = category_text(self.ctx.bot, "tracking")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -765,7 +797,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['server']} Server Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`setup`, `setup create <name>`, `setup delete <name>`, `setup list`, `setup girl`, `setup friend`, `setup vip`, `setup guest`, `setup config`, `setup reset`, `girl`, `friend`, `vip`, `guest`, `autorole bots add`, `autorole bots remove`, `autorole bots`, `autorole config`, `autorole humans add`, `autorole humans remove`, `autorole humans`, `autorole reset all`, `autorole reset bots`, `autorole reset humans`, `autorole`, `autoresponder`, `autoresponder create`, `autoresponder delete`, `autoresponder edit`, `autoresponder config`, `react`, `react add`, `react remove`, `react list`, `react reset`"
+            commands_text = category_text(self.ctx.bot, "server")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -795,7 +827,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay(f"# {CATEGORY_EMOJI['roleplay']} Roleplay Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`hug`, `kiss`, `cuddle`, `pat`, `slap`, `tickle`, `poke`, `wave`, `dance`, `cry`, `laugh`, `smile`, `blush`, `wink`, `thumbsup`, `clap`, `bow`, `salute`, `facepalm`, `shrug`, `sleep`, `eat`, `drink`, `run`"
+            commands_text = category_text(self.ctx.bot, "roleplay")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -821,7 +853,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay("# Bot GuildProfile Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`setguildbio`, `setguildavatar`, `setguildbanner`, `setguildname`, `setguildclear`"
+            commands_text = category_text(self.ctx.bot, "guildprofile")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -897,7 +929,7 @@ class HelpLayout(ui.LayoutView):
             self.container.clear_items()
             self.container.add_item(ui.TextDisplay("# Profile Pictures Commands"))
             self.container.add_item(ui.Separator())
-            commands_text = "`pfp female`, `pfp male`, `pfp matching`, `pfp anime`"
+            commands_text = category_text(self.ctx.bot, "pfps")
             self.container.add_item(ui.TextDisplay(commands_text))
             self.container.add_item(ui.Separator())
             self.container.add_item(self.main_categories_select)
@@ -922,7 +954,10 @@ class HelpLayout(ui.LayoutView):
         pass
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return interaction.user == self.ctx.author
+        if interaction.user == self.ctx.author:
+            return True
+        await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
+        return False
 
     async def on_timeout(self):
         pass

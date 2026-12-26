@@ -26,7 +26,7 @@ fail() { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- checks
 [ -f "$ROOT/main.py" ] || fail "main.py not found in $ROOT"
-[ -f "$ROOT/.env" ] || fail ".env not found. Copy .env.example to .env and set DISCORD_TOKEN."
+[ -f "$ROOT/.env" ] || fail ".env not found. Create it in $ROOT with at least DISCORD_TOKEN=... and OWNER_IDS=... (all keys: README.md)."
 grep -qE '^(DISCORD_TOKEN|TOKEN)=.+' "$ROOT/.env" || fail "DISCORD_TOKEN is empty in .env"
 
 # ---------------------------------------------------------------- update code

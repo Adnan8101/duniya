@@ -8,6 +8,8 @@ from utils.Tools import *
 from core.v2 import V2
 
 class Steal(commands.Cog):
+    EMOJI = re.compile(r"<a?:\w+:\d+>")
+
     def __init__(self, bot):
         self.bot = bot
 
@@ -21,23 +23,26 @@ class Steal(commands.Cog):
             ref_message = await ctx.channel.fetch_message(ctx.message.reference.message_id)
             attachments = ref_message.attachments
             stickers = ref_message.stickers
-            emojis = [e for e in ref_message.content.split() if e.startswith("<:") or e.startswith("<a:")]
+            emojis = self.EMOJI.findall(ref_message.content)
             if attachments or stickers or emojis:
                 await self.create_buttons(ctx, attachments, stickers, emojis)
                 return
         if emote:
-            await self.process_emoji(ctx, emote)
+            for emoji in self.EMOJI.findall(emote) or [emote]:
+                await self.process_emoji(ctx, emoji)
         else:
             await ctx.send(view=V2.simple('No emoji or sticker found', title='Steal', color=0))
 
     async def _download(self, url: str) -> bytes:
         async with aiohttp.ClientSession() as session:
             async with session.get(url) as resp:
+                if resp.status != 200:
+                    raise ValueError(f"could not download the image (HTTP {resp.status})")
                 return await resp.read()
 
     async def process_emoji(self, ctx, emote: str):
         try:
-            if emote.startswith("<"):
+            if self.EMOJI.fullmatch(emote):
                 parts = emote.split(":")
                 anim = parts[0] == "<a"
                 name = parts[1]

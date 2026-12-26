@@ -49,12 +49,13 @@ class Invcrole (commands .Cog ):
         async with aiosqlite .connect (self .db_path )as db :
             async with db .execute ('SELECT role_id FROM vcroles WHERE guild_id = ?',(ctx .guild .id ,))as cursor :
                 row =await cursor .fetchone ()
-                if row :
+                current =ctx .guild .get_role (row [0 ])if row else None
+                if current :
                     embed =discord .Embed (title =f"{E.WARN} Access Denied",
-                    description =f"VC role is already set in this guild with the role {ctx.guild.get_role(row[0]).mention}.\nPlease **remove** it to add another one.",color =0x000000 )
+                    description =f"VC role is already set in this guild with the role {current.mention}.\nPlease **remove** it to add another one.",color =0x000000 )
                     await ctx.reply(view=V2.embed_to_v2(embed))
                     return
-            await db .execute ('INSERT INTO vcroles (guild_id, role_id) VALUES (?, ?)',(ctx .guild .id ,role .id ))
+            await db .execute ('INSERT OR REPLACE INTO vcroles (guild_id, role_id) VALUES (?, ?)',(ctx .guild .id ,role .id ))
             await db .commit ()
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
             description =f"VC role {role.mention} added for this guild.",color =0x000000 )
@@ -64,18 +65,20 @@ class Invcrole (commands .Cog ):
     @blacklist_check ()
     @ignore_check ()
     @commands .has_permissions (administrator =True )
-    async def remove (self ,ctx ,role :discord .Role ):
+    async def remove (self ,ctx ,role :discord .Role =None ):
         async with aiosqlite .connect (self .db_path )as db :
-            async with db .execute ('SELECT role_id FROM vcroles WHERE guild_id = ? AND role_id = ?',(ctx .guild .id ,role .id ))as cursor :
+            async with db .execute ('SELECT role_id FROM vcroles WHERE guild_id = ?',(ctx .guild .id ,))as cursor :
                 row =await cursor .fetchone ()
-                if not row :
-                    embed =discord .Embed (description ="Given role is not set in VC role.",color =0x000000 )
+                if not row or (role and role .id !=row [0 ]):
+                    embed =discord .Embed (description ="Given role is not set in VC role."if role else "VC role is not set in this guild.",color =0x000000 )
                     await ctx.send(view=V2.embed_to_v2(embed))
                     return
-            await db .execute ('DELETE FROM vcroles WHERE guild_id = ? AND role_id = ?',(ctx .guild .id ,role .id ))
+            # Without an argument the configured role is removed, even if it was deleted on Discord.
+            role =role or ctx .guild .get_role (row [0 ])
+            await db .execute ('DELETE FROM vcroles WHERE guild_id = ?',(ctx .guild .id ,))
             await db .commit ()
             embed =discord .Embed (title =f"{E.VERIFIED}Success",
-            description =f"VC role {role.mention} removed for this guild.",color =0x000000 )
+            description =f"VC role {role.mention if role else '(deleted role)'} removed for this guild.",color =0x000000 )
             await ctx.send(view=V2.embed_to_v2(embed))
 
     @vcrole .command (name ='config',aliases =['view','show'],help ="Shows the Current vcrole in this Guild")
@@ -91,6 +94,10 @@ class Invcrole (commands .Cog ):
                     await ctx.send(view=V2.embed_to_v2(embed))
                     return
                 role =ctx .guild .get_role (row [0 ])
+                if not role :
+                    embed =discord .Embed (description ="The configured VC role was deleted. Use `vcrole add <role>` to set a new one or `vcrole remove` to clear it.",color =0x000000 )
+                    await ctx.send(view=V2.embed_to_v2(embed))
+                    return
                 embed =discord .Embed (title ="VC Role Configuration",
                 description =f"Current VC role in this guild is {role.mention}.",color =0x000000 )
                 embed .set_footer (text ="Make sure to place My role above Vc role")
@@ -105,6 +112,8 @@ class Invcrole (commands .Cog ):
                     if not row :
                         return
                     role =member .guild .get_role (row [0 ])
+                    if not role :
+                        return
 
                     if after .channel and role not in member .roles :
                         await self .add_role_with_retry (member ,role ,reason ="Member joined VC | VC role")

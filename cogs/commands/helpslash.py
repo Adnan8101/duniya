@@ -26,6 +26,7 @@ class HelpSlash(Cog, name="helpslash"):
                     self.author = inter.user
                     self.guild = inter.guild
                     self.bot = inter.client
+                    self.me = inter.guild.me if inter.guild else inter.client.user
                     self.prefix = "/"
                     self.interaction = inter
 

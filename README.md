@@ -35,10 +35,12 @@ Production-ready, modular all-in-one Discord bot built with `discord.py` (Compon
    ```
 
 3. **Configure environment variables**
+   Create a file named `.env` in the project folder:
    ```bash
-   cp .env.example .env
+   DISCORD_TOKEN=your-bot-token
+   OWNER_IDS=123456789012345678
    ```
-   Fill in `.env`. The bot's name, avatar and invite link come from your Discord application automatically; nothing is branded in code.
+   Add any other key from the table as `KEY=value`, one per line. The bot's name, avatar and invite link come from your Discord application automatically; nothing is branded in code.
 
    | Key | Required | Purpose |
    |---|---|---|
@@ -50,7 +52,17 @@ Production-ready, modular all-in-one Discord bot built with `discord.py` (Compon
    | `WEBSITE_LINK` | no | Website link in the help menu (defaults to `SUPPORT_LINK`) |
    | `LOG_CHANNEL_ID` | no | Channel for guild join/leave, no-prefix and bug-report logs |
 
-   Plus optional Lavalink / NodeLink / API credentials.
+   API keys, all optional. Without its key, the command answers that it is not configured:
+
+   | Key | Used by |
+   |---|---|
+   | `OPENWEATHER_API_KEY` | `weather` ([openweathermap.org](https://openweathermap.org/api)) |
+   | `GIPHY_API_KEY` | `gif` |
+   | `GOOGLE_API_KEY` and `GOOGLE_ENGINE_ID` | `image` |
+   | `GROQ_API_KEY` | `translate` |
+   | `TENOR_API_KEY` | extra GIF source for the roleplay commands (they work without it) |
+
+   Plus optional Lavalink / NodeLink credentials.
 
 4. **Run the bot**
    ```bash

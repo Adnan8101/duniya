@@ -31,7 +31,10 @@ import sys
 import os
 import time
 import aiosqlite
+import ipaddress
 import platform
+import socket
+import yarl
 import datetime
 from discord import ButtonStyle
 from discord import ui
@@ -48,17 +51,63 @@ lawda =[
 from cogs.commands.extra import UserinfoLayout
 from core.v2 import V2
 
+def _is_public_ip(address) -> bool:
+    ip = ipaddress.ip_address(address.split("%")[0])
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_global
+
+class _PublicResolver(aiohttp.ThreadedResolver):
+    """Refuses names that point at the bot's own machine or network."""
+    async def resolve(self, host, port=0, family=socket.AF_INET):
+        found = [entry for entry in await super().resolve(host, port, family) if _is_public_ip(entry["host"])]
+        if not found:
+            raise OSError(f"{host} has no public address")
+        return found
+
+async def fetch_public_page(url: str) -> str:
+    """Lower-cased text of a page given by a user: 10 s, 3 MB, 5 redirects, public addresses only."""
+    connector = aiohttp.TCPConnector(resolver=_PublicResolver())
+    async with aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=10)) as session:
+        url = yarl.URL(url)
+        for _ in range(6):
+            # Addresses written as a plain IP never reach the resolver.
+            try:
+                literal = ipaddress.ip_address(url.host or "")
+            except ValueError:
+                literal = None
+            if url.scheme not in ("http", "https") or (literal and not _is_public_ip(url.host)):
+                raise ValueError("not a public web address")
+            async with session.get(url, allow_redirects=False) as response:
+                if response.status in (301, 302, 303, 307, 308) and "Location" in response.headers:
+                    url = url.join(yarl.URL(response.headers["Location"]))
+                    continue
+                body = b""
+                async for chunk in response.content.iter_chunked(65536):
+                    body += chunk
+                    if len(body) >= 3_000_000:
+                        break
+                return body.decode("utf-8", "ignore").lower()
+    raise ValueError("too many redirects")
+
+VOICES = {"male": "Brian", "m": "Brian", "female": "Emma", "f": "Emma"}
+
+class VoiceName(commands.Converter):
+    """Only a real voice name counts as one, so ``tts hello world`` keeps its first word."""
+    async def convert(self, ctx, argument):
+        if argument.lower() in VOICES or ctx.interaction:
+            return argument.lower()
+        raise commands.BadArgument(f"{argument} is not a voice")
+
 class General(commands.Cog):
 
     def __init__(self, bot):
         self.bot = bot
         self.aiohttp = aiohttp.ClientSession()
+        self._URL_REGEX = r'(?P<url><[^: >]+:\/[^ >]+>|(?:https?|steam):\/\/[^\s<]+[^<.,:;\"\'\]\s])'
+        self.color = 0x000000
 
     async def cog_unload(self):
         if hasattr(self, "aiohttp") and not self.aiohttp.closed:
             await self.aiohttp.close()
-        self._URL_REGEX = r'(?P<url><[^: >]+:\/[^ >]+>|(?:https?|steam):\/\/[^\s<]+[^<.,:;\"\'\]\s])'
-        self.color = 0x000000
 
     @commands.hybrid_command(
         usage ="Avatar <member>",
@@ -111,6 +160,7 @@ class General(commands.Cog):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
+    @commands .guild_only ()
     async def servericon (self ,ctx : commands .Context ):
         server =ctx .guild
         if server .icon is None :
@@ -167,6 +217,7 @@ class General(commands.Cog):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,2 ,commands .BucketType .user )
+    @commands .guild_only ()
     async def membercount (self ,ctx : commands .Context ):
         total_members =len (ctx .guild .members )
         total_humans =len ([member for member in ctx .guild .members if not member .bot ])
@@ -363,6 +414,7 @@ class General(commands.Cog):
     @blacklist_check ()
     @ignore_check ()
     @commands .cooldown (1 ,3 ,commands .BucketType .user )
+    @commands .guild_only ()
     async def wizz (self ,ctx : commands .Context ):
         loading_view = discord.ui.LayoutView()
         loading_container = discord.ui.Container(
@@ -451,8 +503,7 @@ class General(commands.Cog):
         ]
 
         try:
-            source =str (await (await self .aiohttp .get (
-            url ,allow_redirects =True )).content .read ()).lower ()
+            source =await fetch_public_page (url .strip ("<>"))
             rickRoll =bool ((re .findall ('|'.join (phrases ),source ,
             re .MULTILINE |re .IGNORECASE )))
 
@@ -611,19 +662,13 @@ class General(commands.Cog):
     @blacklist_check()
     @ignore_check()
     @commands.cooldown(1, 5, commands.BucketType.user)
-    async def tts(self, ctx: commands.Context, voice: Optional[str] = "male", *, text: str):
+    async def tts(self, ctx: commands.Context, voice: Optional[VoiceName] = "male", *, text: str):
         if len(text) > 500:
             await ctx.reply(view=V2.simple(f"{E.ERROR} Text is too long. Please keep it under 500 characters."))
             return
 
-        voice_map = {
-            "male": "Brian",
-            "m": "Brian",
-            "female": "Emma",
-            "f": "Emma"
-        }
-
-        selected_voice = voice_map.get(voice.lower(), "Brian")
+        selected_voice = VOICES.get(voice, "Brian")
+        await ctx.defer()
 
         try:
             import urllib.parse
@@ -631,7 +676,7 @@ class General(commands.Cog):
             encoded_text = urllib.parse.quote(text)
             tts_url = f"https://api.streamelements.com/kappa/v2/speech?voice={selected_voice}&text={encoded_text}"
 
-            async with self.aiohttp.get(tts_url) as response:
+            async with self.aiohttp.get(tts_url, timeout=aiohttp.ClientTimeout(total=20)) as response:
                 if response.status == 200:
                     audio_data = await response.read()
 
@@ -645,7 +690,7 @@ class General(commands.Cog):
                     await ctx.reply(view=V2.simple(f"{E.ERROR} Failed to generate speech. Please try again later."))
 
         except Exception as e:
-            await ctx.reply(view=V2.simple(f"{E.ERROR} An error occurred: {str(e)}"))
+            await ctx.reply(view=V2.simple(f"{E.ERROR} Failed to generate speech. Please try again later."))
 
 async def setup(bot):
     await bot.add_cog(General(bot))

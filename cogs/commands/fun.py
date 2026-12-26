@@ -1,5 +1,4 @@
 import discord
-import requests
 import aiohttp
 from datetime import datetime
 import random
@@ -11,10 +10,20 @@ from core import Cog ,Bot ,Context
 from utils .config import *
 from pathlib import Path
 import json
+import re
+from urllib.parse import quote
 from PIL import Image ,ImageDraw ,ImageOps
 import io
 from discord import ui
 from utils.emojis import E
+from core.v2 import V2
+
+HTTP_TIMEOUT =aiohttp .ClientTimeout (total =10 )
+
+def is_nsfw_channel (channel )->bool :
+  # DMs have no is_nsfw().
+  check =getattr (channel ,"is_nsfw",None )
+  return bool (check and check ())
 
 def RandomColor ():
   randcolor =discord .Color (random .randint (0x000000 ,0xFFFFFF ))
@@ -30,6 +39,7 @@ class Fun (commands .Cog ):
     self .giphy_token =os .getenv ("GIPHY_API_KEY","")
     self .google_api_key =os .getenv ("GOOGLE_API_KEY","")
     self .search_engine_id =os .getenv ("GOOGLE_ENGINE_ID","")
+    self .weather_api_key =os .getenv ("OPENWEATHER_API_KEY","")
 
   async def download_avatar (self ,url ):
       async with aiohttp .ClientSession ()as session :
@@ -69,23 +79,24 @@ class Fun (commands .Cog ):
                 else :
                     return None
 
+  async def fetch_json (self ,url ,**kwargs ):
+    """(status, decoded JSON); (None, None) when the service does not answer."""
+    try :
+        async with aiohttp .ClientSession (timeout =HTTP_TIMEOUT )as session :
+            async with session .get (url ,**kwargs )as response :
+                return response .status ,await response .json (content_type =None )
+    except (aiohttp .ClientError ,TimeoutError ,ValueError ):
+        return None ,None
+
   async def fetch_image (self ,ctx ,endpoint ):
-    async with aiohttp .ClientSession ()as session :
-        async with session .get (f"https://nekos.life/api/v2/img/{endpoint}")as response :
-            if response .status ==200 :
-                data =await response .json ()
-                return data ["url"]
-            else :
-                pass
+    status ,data =await self .fetch_json (f"https://nekos.life/api/v2/img/{endpoint}")
+    return data .get ("url")if status ==200 and data else None
 
   async def fetch_action_image (self ,action ):
-        url =f"https://api.waifu.pics/sfw/{action}"
-        try :
-            response =requests .get (url )
-            response .raise_for_status ()
-            return response .json ().get ('url')
-        except requests .exceptions .RequestException :
-            return None
+        # api.waifu.pics no longer exists; nekos.best has no "kill", "shoot" is its closest action.
+        status ,data =await self .fetch_json (f"https://nekos.best/api/v2/{'shoot' if action == 'kill' else action}")
+        results =(data or {}).get ("results")if status ==200 else None
+        return results [0 ].get ("url")if results else None
 
   @commands .command ()
   @blacklist_check ()
@@ -165,7 +176,7 @@ class Fun (commands .Cog ):
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   async def image (self ,ctx ,*,search_query :str ):
-        if not ctx .channel .is_nsfw ():
+        if not is_nsfw_channel (ctx .channel ):
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
             container.add_item(ui.TextDisplay(f"{E.ERROR} This command can only be used in NSFW (age-restricted) channels."))
@@ -173,24 +184,26 @@ class Fun (commands .Cog ):
             await ctx.reply(view=view, ephemeral=True)
             return
 
-        async with aiohttp .ClientSession ()as session :
-            async with session .get (f"https://www.googleapis.com/customsearch/v1?key={self.google_api_key}&cx={self.search_engine_id}&q={search_query}&searchType=image")as response :
-                data =await response .json ()
-                if "items"in data :
-                    view = ui.LayoutView()
-                    container = ui.Container(accent_color=None)
-                    container.add_item(ui.TextDisplay(f"🖼️ Random Image for '{search_query}'"))
-                    gallery = ui.MediaGallery()
-                    gallery.add_item(media=random.choice(data["items"])["link"])
-                    container.add_item(gallery)
-                    view.add_item(container)
-                    await ctx.reply(view=view)
-                else :
-                    view = ui.LayoutView()
-                    container = ui.Container(accent_color=None)
-                    container.add_item(ui.TextDisplay(f"{E.ERROR} No images found for that search query."))
-                    view.add_item(container)
-                    await ctx.reply(view=view)
+        if not self .google_api_key or not self .search_engine_id :
+            await ctx.reply(view=V2.simple(f"{E.ERROR} Image search is not configured."))
+            return
+
+        status ,data =await self .fetch_json ("https://www.googleapis.com/customsearch/v1",
+        params ={"key":self .google_api_key ,"cx":self .search_engine_id ,"q":search_query ,"searchType":"image"})
+        if status !=200 or data is None :
+            await ctx.reply(view=V2.simple(f"{E.ERROR} The image search service is not available right now. Please try again later."))
+            return
+        if data .get ("items"):
+            view = ui.LayoutView()
+            container = ui.Container(accent_color=None)
+            container.add_item(ui.TextDisplay(f"🖼️ Random Image for '{search_query}'"))
+            gallery = ui.MediaGallery()
+            gallery.add_item(media=random.choice(data["items"])["link"])
+            container.add_item(gallery)
+            view.add_item(container)
+            await ctx.reply(view=view)
+        else :
+            await ctx.reply(view=V2.simple(f"{E.ERROR} No images found for that search query."))
 
   @commands .command (name ="howgay",
   aliases =['gay'],
@@ -292,24 +305,26 @@ class Fun (commands .Cog ):
   @ignore_check ()
   @commands .cooldown (1 ,5 ,commands .BucketType .user )
   async def gif (self ,ctx ,*,search_query :str ):
-      async with aiohttp .ClientSession ()as session :
-          async with session .get (f"https://api.giphy.com/v1/gifs/search?api_key={self.giphy_token}&q={search_query}&limit=10")as response :
-              data =await response .json ()
-              if "data"in data :
-                  view = ui.LayoutView()
-                  container = ui.Container(accent_color=None)
-                  container.add_item(ui.TextDisplay(f"🎬 Random GIF for '{search_query}'"))
-                  gallery = ui.MediaGallery()
-                  gallery.add_item(media=random.choice(data["data"])["images"]["original"]["url"])
-                  container.add_item(gallery)
-                  view.add_item(container)
-                  await ctx.reply(view=view)
-              else :
-                  view = ui.LayoutView()
-                  container = ui.Container(accent_color=None)
-                  container.add_item(ui.TextDisplay(f"{E.ERROR} No GIFs found for that search query."))
-                  view.add_item(container)
-                  await ctx.reply(view=view)
+      if not self .giphy_token :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} GIF search is not configured."))
+          return
+
+      status ,data =await self .fetch_json ("https://api.giphy.com/v1/gifs/search",
+      params ={"api_key":self .giphy_token ,"q":search_query ,"limit":10 })
+      if status !=200 or data is None :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} The GIF service is not available right now. Please try again later."))
+          return
+      if data .get ("data"):
+          view = ui.LayoutView()
+          container = ui.Container(accent_color=None)
+          container.add_item(ui.TextDisplay(f"🎬 Random GIF for '{search_query}'"))
+          gallery = ui.MediaGallery()
+          gallery.add_item(media=random.choice(data["data"])["images"]["original"]["url"])
+          container.add_item(gallery)
+          view.add_item(container)
+          await ctx.reply(view=view)
+      else :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} No GIFs found for that search query."))
 
   @commands .command (name ="iplookup",
   aliases =['ip'],
@@ -319,127 +334,120 @@ class Fun (commands .Cog ):
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   async def iplookup (self ,ctx ,*,ip ):
-    async with aiohttp .ClientSession ()as session :
-      try :
-        async with session .get (f"http://ip-api.com/json/{ip}")as response :
-          data =await response .json ()
+    # ip-api only sends continent, district, offset, asname, mobile, proxy and hosting when asked.
+    fields ="status,message,continent,continentCode,country,countryCode,region,regionName,city,district,zip,lat,lon,timezone,offset,isp,org,as,asname,mobile,proxy,hosting,query"
+    status ,data =await self .fetch_json (f"http://ip-api.com/json/{quote(ip.strip(), safe='')}",params ={"fields":fields })
+    if status !=200 or data is None :
+        await ctx.reply(view=V2.simple(f"{E.ERROR} The IP lookup service is not available right now. Please try again later."))
+        return
+    if data .get ('status')!='success':
+        await ctx.reply(view=V2.simple(f"{E.ERROR} Failed to retrieve data. Please check the IP address and try again."))
+        return
 
-          if data ['status']=='fail':
-            view = ui.LayoutView()
-            container = ui.Container(accent_color=None)
-            container.add_item(ui.TextDisplay(f"{E.ERROR} Failed to retrieve data. Please check the IP address and try again."))
-            view.add_item(container)
-            await ctx.reply(view=view)
-            return
+    def info (key ):
+        value =data .get (key )
+        return 'N/A'if value is None or value ==''else value
 
-          query =data .get ('query','N/A')
-          continent =data .get ('continent','N/A')
-          continent_code =data .get ('continentCode','N/A')
-          country =data .get ('country','N/A')
-          country_code =data .get ('countryCode','N/A')
-          region_name =data .get ('regionName','N/A')
-          region =data .get ('region','N/A')
-          city =data .get ('city','N/A')
-          district =data .get ('district','N/A')
-          zip_code =data .get ('zip','N/A')
-          latitude =data .get ('lat','N/A')
-          longitude =data .get ('lon','N/A')
-          timezone =data .get ('timezone','N/A')
-          offset =data .get ('offset','N/A')
-          isp =data .get ('isp','N/A')
-          organization =data .get ('org','N/A')
-          asn =data .get ('as','N/A')
-          asname =data .get ('asname','N/A')
-          mobile =data .get ('mobile','N/A')
-          proxy =data .get ('proxy','N/A')
-          hosting =data .get ('hosting','N/A')
+    query =info ('query')
+    continent =info ('continent')
+    continent_code =info ('continentCode')
+    country =info ('country')
+    country_code =info ('countryCode')
+    region_name =info ('regionName')
+    region =info ('region')
+    city =info ('city')
+    district =info ('district')
+    zip_code =info ('zip')
+    latitude =info ('lat')
+    longitude =info ('lon')
+    timezone =info ('timezone')
+    offset =info ('offset')
+    isp =info ('isp')
+    organization =info ('org')
+    asn =info ('as')
+    asname =info ('asname')
+    mobile =info ('mobile')
+    proxy =info ('proxy')
+    hosting =info ('hosting')
 
-          view = ui.LayoutView()
-          container = ui.Container(accent_color=None)
-          container.add_item(ui.TextDisplay(f"# IP: {query}"))
-          container.add_item(ui.Separator())
-          container.add_item(ui.TextDisplay(
-          f"🌏 **Location Info:**\n"
-          f"IP: **{query}**\n"
-          f"Continent: {continent} ({continent_code})\n"
-          f"Country: {country} ({country_code})\n"
-          f"Region: **{region_name}** ({region})\n"
-          f"City: {city}\n"
-          f"District: {district}\n"
-          f"Zip: {zip_code}\n"
-          f"Latitude: {latitude}\n"
-          f"Longitude: {longitude}\n"
-          f"Lat/Long: {latitude}, {longitude}"
-          ))
-          container.add_item(ui.Separator())
-          container.add_item(ui.TextDisplay(
-          f"📡 **Timezone Info:**\n"
-          f"Timezone: {timezone}\n"
-          f"Offset: {offset}"
-          ))
-          container.add_item(ui.Separator())
-          container.add_item(ui.TextDisplay(
-          f"🛜 **Network Info:**\n"
-          f"ISP: **{isp}**\n"
-          f"Organization: {organization}\n"
-          f"AS: **{asn}**\n"
-          f"AS Name: **{asname}**"
-          ))
-          container.add_item(ui.Separator())
-          container.add_item(ui.TextDisplay(
-          f"⚠️ **Miscellaneous Info:**\n"
-          f"Mobile: {mobile}\n"
-          f"Proxy: {proxy}\n"
-          f"Hosting: {hosting}"
-          ))
-          container.add_item(ui.Separator())
-          container.add_item(ui.TextDisplay(f'Requested by [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
-          view.add_item(container)
-          await ctx.reply(view=view)
-
-      except Exception as e :
-        pass
+    view = ui.LayoutView()
+    container = ui.Container(accent_color=None)
+    container.add_item(ui.TextDisplay(f"# IP: {query}"))
+    container.add_item(ui.Separator())
+    container.add_item(ui.TextDisplay(
+    f"🌏 **Location Info:**\n"
+    f"IP: **{query}**\n"
+    f"Continent: {continent} ({continent_code})\n"
+    f"Country: {country} ({country_code})\n"
+    f"Region: **{region_name}** ({region})\n"
+    f"City: {city}\n"
+    f"District: {district}\n"
+    f"Zip: {zip_code}\n"
+    f"Latitude: {latitude}\n"
+    f"Longitude: {longitude}\n"
+    f"Lat/Long: {latitude}, {longitude}"
+    ))
+    container.add_item(ui.Separator())
+    container.add_item(ui.TextDisplay(
+    f"📡 **Timezone Info:**\n"
+    f"Timezone: {timezone}\n"
+    f"Offset: {offset}"
+    ))
+    container.add_item(ui.Separator())
+    container.add_item(ui.TextDisplay(
+    f"🛜 **Network Info:**\n"
+    f"ISP: **{isp}**\n"
+    f"Organization: {organization}\n"
+    f"AS: **{asn}**\n"
+    f"AS Name: **{asname}**"
+    ))
+    container.add_item(ui.Separator())
+    container.add_item(ui.TextDisplay(
+    f"⚠️ **Miscellaneous Info:**\n"
+    f"Mobile: {mobile}\n"
+    f"Proxy: {proxy}\n"
+    f"Hosting: {hosting}"
+    ))
+    container.add_item(ui.Separator())
+    container.add_item(ui.TextDisplay(f'Requested by [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
+    view.add_item(container)
+    await ctx.reply(view=view)
 
   @commands .command ()
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   async def weather (self ,ctx ,*,city :str ):
-      api_key ="b81e2218c328686836ab6d9d31ce97d0"
-      base_url ="http://api.openweathermap.org/data/2.5/weather?"
+      if not self .weather_api_key :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} Weather is not configured: the bot owner needs to set `OPENWEATHER_API_KEY`."))
+          return
+
       city_name =city
-      complete_url =f"{base_url}q={city_name}&APPID={api_key}"
+      status ,data =await self .fetch_json ("https://api.openweathermap.org/data/2.5/weather",
+      params ={"q":city_name ,"appid":self .weather_api_key })
+      if status ==404 :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} City not found. Please enter a valid city name."))
+          return
+      if status !=200 or not data or "main"not in data :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} The weather service is not available right now. Please try again later."))
+          return
 
-      async with aiohttp .ClientSession ()as session :
-          async with session .get (complete_url )as response :
-              data =await response .json ()
-              if data ["cod"]!="404":
-                  main =data ['main']
-                  temperature =main ['temp']
-                  temp_celsius =temperature -273.15
-                  humidity =main ['humidity']
-                  pressure =main ['pressure']
-                  report =data ['weather']
-                  weather_desc =report [0 ]['description']
+      main =data ['main']
+      temp_celsius =main ['temp']-273.15
+      weather_desc =data ['weather'][0 ]['description']
 
-                  view = ui.LayoutView()
-                  container = ui.Container(accent_color=None)
-                  container.add_item(ui.TextDisplay(f"# ☁️ Weather in {city_name}"))
-                  container.add_item(ui.Separator())
-                  container.add_item(ui.TextDisplay(f"**Description:** {weather_desc.capitalize()}"))
-                  container.add_item(ui.TextDisplay(f"**Temperature (Celsius):** {temp_celsius:.2f} °C"))
-                  container.add_item(ui.TextDisplay(f"**Humidity:** {humidity}%"))
-                  container.add_item(ui.TextDisplay(f"**Pressure:** {pressure} hPa"))
-                  container.add_item(ui.Separator())
-                  container.add_item(ui.TextDisplay(f'Requested By [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
-                  view.add_item(container)
-                  await ctx.reply(view=view)
-              else :
-                  view = ui.LayoutView()
-                  container = ui.Container(accent_color=None)
-                  container.add_item(ui.TextDisplay(f"{E.ERROR} City not found. Please enter a valid city name."))
-                  view.add_item(container)
-                  await ctx.reply(view=view)
+      view = ui.LayoutView()
+      container = ui.Container(accent_color=None)
+      container.add_item(ui.TextDisplay(f"# ☁️ Weather in {city_name}"))
+      container.add_item(ui.Separator())
+      container.add_item(ui.TextDisplay(f"**Description:** {weather_desc.capitalize()}"))
+      container.add_item(ui.TextDisplay(f"**Temperature (Celsius):** {temp_celsius:.2f} °C"))
+      container.add_item(ui.TextDisplay(f"**Humidity:** {main['humidity']}%"))
+      container.add_item(ui.TextDisplay(f"**Pressure:** {main['pressure']} hPa"))
+      container.add_item(ui.Separator())
+      container.add_item(ui.TextDisplay(f'Requested By [{ctx.author.display_name}](https://discord.com/users/{ctx.author.id})'))
+      view.add_item(container)
+      await ctx.reply(view=view)
 
   @commands .command (name ="fakeban",aliases =['fban'],usage ="fakeban <member>")
   @blacklist_check ()
@@ -461,7 +469,7 @@ class Fun (commands .Cog ):
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   async def spank (self ,ctx ,user :discord .Member =None ):
-      if not ctx .channel .is_nsfw ():
+      if not is_nsfw_channel (ctx .channel ):
             view = ui.LayoutView()
             container = ui.Container(accent_color=None)
             container.add_item(ui.TextDisplay(f"{E.ERROR} This command can only be used in NSFW (age-restricted) channels."))
@@ -484,6 +492,8 @@ class Fun (commands .Cog ):
           container.add_item(gallery)
           view.add_item(container)
           await ctx.reply(view=view)
+      else :
+          await ctx.reply(view=V2.simple(description,footer="The image service is not responding right now."))
 
   @commands .command (name ="kill")
   @blacklist_check ()
@@ -509,6 +519,8 @@ class Fun (commands .Cog ):
           container.add_item(gallery)
           view.add_item(container)
           await ctx.reply(view=view)
+      else :
+          await ctx.reply(view=V2.simple(description,footer="The image service is not responding right now."))
 
   @commands .command (name ="8ball",aliases =["8b"])
   @blacklist_check ()
@@ -550,27 +562,18 @@ class Fun (commands .Cog ):
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   @commands .max_concurrency (5 ,per =commands .BucketType .default ,wait =False )
   async def truth (self ,ctx ):
-      async with aiohttp .ClientSession ()as session :
-          async with session .get ("https://api.truthordarebot.xyz/api/truth")as response :
-              if response .status ==200 :
-                  data =await response .json ()
-                  question =data .get ("question")
-                  if question :
-                      view = ui.LayoutView()
-                      container = ui.Container(accent_color=None)
-                      container.add_item(ui.TextDisplay("# TRUTH"))
-                      container.add_item(ui.Separator())
-                      container.add_item(ui.TextDisplay(f"{question}"))
-                      view.add_item(container)
-                      await ctx.reply(view=view)
-                  else :
-                      view = ui.LayoutView()
-                      container = ui.Container(accent_color=None)
-                      container.add_item(ui.TextDisplay(f"{E.ERROR} Couldn't retrieve a truth question. Please try again."))
-                      view.add_item(container)
-                      await ctx.reply(view=view)
-              else :
-                  pass
+      status ,data =await self .fetch_json ("https://api.truthordarebot.xyz/api/truth")
+      question =(data or {}).get ("question")if status ==200 else None
+      if question :
+          view = ui.LayoutView()
+          container = ui.Container(accent_color=None)
+          container.add_item(ui.TextDisplay("# TRUTH"))
+          container.add_item(ui.Separator())
+          container.add_item(ui.TextDisplay(f"{question}"))
+          view.add_item(container)
+          await ctx.reply(view=view)
+      else :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} Couldn't retrieve a truth question. Please try again."))
 
   @commands .command (name ="dare",aliases =["d"])
   @blacklist_check ()
@@ -578,27 +581,18 @@ class Fun (commands .Cog ):
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   @commands .max_concurrency (5 ,per =commands .BucketType .default ,wait =False )
   async def dare (self ,ctx ):
-      async with aiohttp .ClientSession ()as session :
-          async with session .get ("https://api.truthordarebot.xyz/api/dare")as response :
-              if response .status ==200 :
-                  data =await response .json ()
-                  question =data .get ("question")
-                  if question :
-                      view = ui.LayoutView()
-                      container = ui.Container(accent_color=None)
-                      container.add_item(ui.TextDisplay("# DARE"))
-                      container.add_item(ui.Separator())
-                      container.add_item(ui.TextDisplay(f"{question}"))
-                      view.add_item(container)
-                      await ctx.reply(view=view)
-                  else :
-                      view = ui.LayoutView()
-                      container = ui.Container(accent_color=None)
-                      container.add_item(ui.TextDisplay(f"{E.ERROR} Couldn't retrieve a dare question. Please try again."))
-                      view.add_item(container)
-                      await ctx.reply(view=view)
-              else :
-                  pass
+      status ,data =await self .fetch_json ("https://api.truthordarebot.xyz/api/dare")
+      question =(data or {}).get ("question")if status ==200 else None
+      if question :
+          view = ui.LayoutView()
+          container = ui.Container(accent_color=None)
+          container.add_item(ui.TextDisplay("# DARE"))
+          container.add_item(ui.Separator())
+          container.add_item(ui.TextDisplay(f"{question}"))
+          view.add_item(container)
+          await ctx.reply(view=view)
+      else :
+          await ctx.reply(view=V2.simple(f"{E.ERROR} Couldn't retrieve a dare question. Please try again."))
 
   @commands .command (name ="translate",aliases =["tl"])
   @blacklist_check ()
@@ -639,9 +633,8 @@ class Fun (commands .Cog ):
         return
     else :
 
-      message_lower =message .lower ()
-
       language_patterns ={
+      'english':['english','en'],
       'hindi':['hindi','hi'],
       'spanish':['spanish','es','español'],
       'french':['french','fr','français'],
@@ -666,10 +659,17 @@ class Fun (commands .Cog ):
       'vietnamese':['vietnamese','vi']
       }
 
+      # "to <language>" counts only as a whole phrase at the start or end of the message;
+      # anywhere else ("went to the store", "learn to destroy") it is part of the text.
       detected_language =None
       for lang ,patterns in language_patterns .items ():
         for pattern in patterns :
-          if f"to {pattern}"in message_lower or f"into {pattern}"in message_lower :
+          directive =rf"(?:in)?to\s+{re.escape(pattern)}"
+          match =re .match (rf"{directive}\b[\s:,]*",message ,re .I )
+          # "I'm used to it" is not a request for Italian.
+          if not match and pattern not in ("it","no","hi","he"):
+            match =re .search (rf"(?:^|\s){directive}[\s.!?]*$",message ,re .I )
+          if match :
             detected_language =lang
             target_language =lang .capitalize ()
 
@@ -694,7 +694,7 @@ class Fun (commands .Cog ):
                 return
             else :
 
-              text_to_translate =message .replace (f"to {pattern}","").replace (f"into {pattern}","").replace (f"to {pattern.capitalize()}","").replace (f"into {pattern.capitalize()}","").strip ()
+              text_to_translate =(message [:match .start ()]+" "+message [match .end ():]).strip ()
             break
         if detected_language :
           break
@@ -720,7 +720,6 @@ class Fun (commands .Cog ):
 
       prompt =f"Translate the following text to {target_language}. Only provide the translation without any explanations or additional text:\n\n{text_to_translate}"
 
-      import aiohttp
       groq_api_key =os .getenv ("GROQ_API_KEY")
 
       if not groq_api_key :
@@ -744,7 +743,7 @@ class Fun (commands .Cog ):
       "temperature":0.3
       }
 
-      async with aiohttp .ClientSession ()as session :
+      async with aiohttp .ClientSession (timeout =aiohttp .ClientTimeout (total =30 ))as session :
         async with session .post (url ,headers =headers ,json =data )as response :
           if response .status ==200 :
             json_response =await response .json ()
@@ -764,10 +763,9 @@ class Fun (commands .Cog ):
             await ctx.reply(view=view)
             await processing_message.delete()
           else :
-            error_message =await response .text ()
-            await processing_message .delete ()
-            pass
+            raise RuntimeError (f"translation service answered HTTP {response.status}")
 
     except Exception as e :
+      print (f"Translate error: {type(e).__name__}: {e}")
+      await ctx.reply(view=V2.simple(f"{E.ERROR} The translation service is not available right now. Please try again later."))
       await processing_message .delete ()
-      pass

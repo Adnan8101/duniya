@@ -50,6 +50,12 @@ class UserinfoLayout(ui.LayoutView):
 
         self.add_item(self.container)
 
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user == self.ctx.author:
+            return True
+        await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
+        return False
+
     async def _setup_general_page(self):
         self.container.clear_items()
 
@@ -59,7 +65,7 @@ class UserinfoLayout(ui.LayoutView):
         banner_user = await self.bot.fetch_user(self.member.id)
 
         nickk = f"{self.member.nick if self.member.nick else 'None'}" if self.member in self.guild.members else "None"
-        joinedat = f"<t:{round(self.member.joined_at.timestamp())}:R>" if self.member in self.guild.members else "None"
+        joinedat = f"<t:{round(self.member.joined_at.timestamp())}:R>" if self.member in self.guild.members and self.member.joined_at else "None"
 
         badges = self._get_badges()
 
@@ -314,7 +320,8 @@ class ServerinfoLayout(ui.LayoutView):
 
         regular_emojis = [emoji for emoji in self.guild.emojis if not emoji.animated]
         animated_emojis = [emoji for emoji in self.guild.emojis if emoji.animated]
-        emoji_info = f"**Regular:** {len(regular_emojis)}/100\n**Animated:** {len(animated_emojis)}/100\n**Total:** {len(self.guild.emojis)}/200"
+        limit = self.guild.emoji_limit
+        emoji_info = f"**Regular:** {len(regular_emojis)}/{limit}\n**Animated:** {len(animated_emojis)}/{limit}\n**Total:** {len(self.guild.emojis)}/{limit * 2}"
         self.container.add_item(ui.TextDisplay(f"**Emojis**\n{emoji_info}"))
 
         if self.guild.features:
@@ -372,7 +379,10 @@ class ServerinfoLayout(ui.LayoutView):
         await interaction.response.edit_message(view=self)
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
-        return interaction.user == self.ctx.author
+        if interaction.user == self.ctx.author:
+            return True
+        await interaction.response.send_message(view=V2.simple("You cannot interact with this menu."), ephemeral=True)
+        return False
 
 class Extra (commands .Cog ):
 
@@ -393,7 +403,8 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .user ,wait =False )
+  @commands .guild_only ()
   async def server (self ,ctx ):
     if not ctx .guild .banner :
         error_view = discord.ui.LayoutView()
@@ -436,7 +447,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .user ,wait =False )
   @commands .guild_only ()
   async def _user (self ,
   ctx ,
@@ -521,6 +532,7 @@ class Extra (commands .Cog ):
   @blacklist_check()
   @ignore_check()
   @commands.cooldown(1, 3, commands.BucketType.user)
+  @commands .guild_only ()
   async def serverinfo(self, ctx):
     view = ServerinfoLayout(ctx)
 
@@ -533,7 +545,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
-  @commands .max_concurrency (1 ,per =commands .BucketType .default ,wait =False )
+  @commands .max_concurrency (1 ,per =commands .BucketType .user ,wait =False )
   @commands .guild_only ()
   async def _userinfo (self ,
   ctx ,
@@ -554,6 +566,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def roleinfo (self ,ctx ,role :discord .Role ):
     members =role .members
     created_at =role .created_at .strftime ("%Y-%m-%d %H:%M:%S")
@@ -615,6 +628,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def boosts (self ,ctx ):
     view = ui.LayoutView()
     container = ui.Container(accent_color=None)
@@ -635,6 +649,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def __list_ (self ,ctx :commands .Context ):
     if ctx .subcommand_passed is None :
       await ctx .send_help (ctx .command )
@@ -648,6 +663,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_boost (self ,ctx ):
     guild =ctx .guild
     boosters = guild.premium_subscribers
@@ -694,9 +710,10 @@ class Extra (commands .Cog ):
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   @commands .has_permissions (view_audit_log =True )
-  @commands .bot_has_permissions (view_audit_log =True )
+  @commands .bot_has_permissions (ban_members =True )
+  @commands .guild_only ()
   async def list_ban (self ,ctx ):
-    bans =[member async for member in ctx .guild .bans ()]
+    bans =[member async for member in ctx .guild .bans (limit =None )]
     guild = ctx.guild
 
     if len(bans) == 0:
@@ -743,6 +760,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_inrole (self ,ctx ,role :discord .Role ):
     guild = ctx.guild
     members = role.members
@@ -791,6 +809,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_emojis (self ,ctx ):
     guild =ctx .guild
     emojis = ctx.guild.emojis
@@ -908,6 +927,7 @@ class Extra (commands .Cog ):
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   @commands .has_permissions (manage_roles =True )
+  @commands .guild_only ()
   async def list_roles (self ,ctx ):
     guild =ctx .guild
     roles = list(reversed(ctx.guild.roles))
@@ -1019,6 +1039,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_bots (self ,ctx ):
     guild =ctx .guild
     people =filter (lambda member :member .bot ,ctx .guild .members )
@@ -1131,6 +1152,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_admin (self ,ctx ):
     mems =([
     mem for mem in ctx .guild .members
@@ -1243,6 +1265,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def listusers (self ,ctx ):
     if not ctx .author .voice :
         error_container = ui.Container(
@@ -1362,6 +1385,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_mod (self ,ctx ):
     guild = ctx.guild
     moderators = [
@@ -1412,6 +1436,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_early (self ,ctx ):
     guild = ctx.guild
     early_supporters = [
@@ -1463,6 +1488,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_activedeveloper (self ,ctx ):
     guild = ctx.guild
     active_developers = [
@@ -1512,6 +1538,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_cpos (self ,ctx ):
     guild = ctx.guild
     members = sorted(guild.members, key=lambda memb: memb.created_at)
@@ -1557,6 +1584,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def list_joinpos (self ,ctx ):
     guild = ctx.guild
     members = sorted(guild.members, key=lambda memb: memb.joined_at or discord.utils.utcnow())
@@ -1605,8 +1633,10 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
-  async def joined_at (self ,ctx ):
-    joined =ctx .author .joined_at .strftime ("%a, %d %b %Y %I:%M %p")
+  @commands .guild_only ()
+  async def joined_at (self ,ctx ,member :discord .Member =None ):
+    member =member or ctx .author
+    joined =member .joined_at .strftime ("%a, %d %b %Y %I:%M %p")if member .joined_at else "Unknown"
 
     view = ui.LayoutView()
     container = ui.Container(accent_color=None)
@@ -1614,15 +1644,15 @@ class Extra (commands .Cog ):
     container.add_item(ui.TextDisplay("# 📅 Join Date"))
     container.add_item(ui.Separator())
 
-    if ctx.author.avatar:
+    if member.avatar:
         container.add_item(
             ui.Section(
-                ui.TextDisplay(f"**{ctx.author.display_name}** joined:\n**`{joined}`**"),
-                accessory=ui.Thumbnail(ctx.author.avatar.url)
+                ui.TextDisplay(f"**{member.display_name}** joined:\n**`{joined}`**"),
+                accessory=ui.Thumbnail(member.avatar.url)
             )
         )
     else:
-        container.add_item(ui.TextDisplay(f"**{ctx.author.display_name}** joined:\n**`{joined}`**"))
+        container.add_item(ui.TextDisplay(f"**{member.display_name}** joined:\n**`{joined}`**"))
 
     view.add_item(container)
     await ctx.reply(view=view)
@@ -1633,8 +1663,8 @@ class Extra (commands .Cog ):
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
   async def github (self ,ctx ,*,search_query ):
     try:
-      async with aiohttp.ClientSession() as _s:
-        async with _s.get(f"https://api.github.com/search/repositories?q={search_query}") as _r:
+      async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as _s:
+        async with _s.get("https://api.github.com/search/repositories", params={"q": search_query}) as _r:
           json = await _r.json()
 
       view = ui.LayoutView()
@@ -1648,7 +1678,8 @@ class Extra (commands .Cog ):
       else :
         repo = json['items'][0]
 
-        repo_info = f"**Repository:** {repo.get('name', 'Unknown')}\n**Owner:** {repo.get('owner', {}).get('login', 'Unknown')}\n**Description:** {repo.get('description', 'No description available')[:150]}{'...' if len(repo.get('description', '')) > 150 else ''}"
+        description = repo.get('description') or 'No description available'
+        repo_info = f"**Repository:** {repo.get('name', 'Unknown')}\n**Owner:** {repo.get('owner', {}).get('login', 'Unknown')}\n**Description:** {description[:150]}{'...' if len(description) > 150 else ''}"
 
         avatar_url = repo.get('owner', {}).get('avatar_url')
         if avatar_url:
@@ -1666,7 +1697,7 @@ class Extra (commands .Cog ):
 
         container.add_item(ui.Separator())
 
-        stats = f"⭐ **Stars:** {repo.get('stargazers_count', 0):,}\n🍴 **Forks:** {repo.get('forks_count', 0):,}\n📝 **Language:** {repo.get('language', 'Not specified')}\n🕒 **Updated:** <t:{int(datetime.datetime.fromisoformat(repo.get('updated_at', '').replace('Z', '+00:00')).timestamp())}:R>" if repo.get('updated_at') else f"⭐ **Stars:** {repo.get('stargazers_count', 0):,}\n🍴 **Forks:** {repo.get('forks_count', 0):,}\n📝 **Language:** {repo.get('language', 'Not specified')}"
+        stats = f"⭐ **Stars:** {repo.get('stargazers_count', 0):,}\n🍴 **Forks:** {repo.get('forks_count', 0):,}\n📝 **Language:** {repo.get('language') or 'Not specified'}\n🕒 **Updated:** <t:{int(datetime.datetime.fromisoformat(repo.get('updated_at', '').replace('Z', '+00:00')).timestamp())}:R>" if repo.get('updated_at') else f"⭐ **Stars:** {repo.get('stargazers_count', 0):,}\n🍴 **Forks:** {repo.get('forks_count', 0):,}\n📝 **Language:** {repo.get('language') or 'Not specified'}"
         container.add_item(ui.TextDisplay(stats))
 
         if repo.get("html_url"):
@@ -1702,6 +1733,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def vcinfo (self ,ctx ,channel :discord .VoiceChannel =None ):
     if channel is None :
       error_view = ui.LayoutView()
@@ -1731,7 +1763,19 @@ class Extra (commands .Cog ):
 
     action_row = ui.ActionRow()
     action_row.add_item(ui.Button(label="Join Channel", style=discord.ButtonStyle.green, url=f"https://discord.com/channels/{ctx.guild.id}/{channel.id}"))
-    action_row.add_item(ui.Button(label="Create Invite", style=discord.ButtonStyle.link, url=f"https://discord.com/channels/{ctx.guild.id}/{channel.id}/invite"))
+    invite_btn = ui.Button(label="Create Invite", style=discord.ButtonStyle.secondary)
+
+    async def invite_callback(interaction):
+        if not channel.permissions_for(interaction.user).create_instant_invite:
+            return await interaction.response.send_message(view=V2.simple("You don't have permission to create invites for that channel."), ephemeral=True)
+        try:
+            invite = await channel.create_invite(max_age=86400, reason=f"Requested by {interaction.user}")
+        except discord.HTTPException:
+            return await interaction.response.send_message(view=V2.simple("I couldn't create an invite. I need the **Create Invite** permission in that channel."), ephemeral=True)
+        await interaction.response.send_message(view=V2.simple(f"Invite to {channel.mention} (valid for 24 hours): {invite.url}"), ephemeral=True)
+
+    invite_btn.callback = invite_callback
+    action_row.add_item(invite_btn)
     container.add_item(action_row)
 
     view.add_item(container)
@@ -1746,6 +1790,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def channelinfo (self ,ctx ,channel :discord .TextChannel =None ):
     if channel is None :
       channel =ctx .channel
@@ -1794,21 +1839,34 @@ class Extra (commands .Cog ):
                 "Mention Everyone": perms.mention_everyone
             }
 
-            overwrites.append(f"**For {target.name}**\n" +
+            overwrites.append(f"**For {getattr(target, 'name', target.id)}**\n" +
                 "\n".join(f"  * **{perm}:** {E.ENABLED if value else E.DISABLED if value is False else E.BULLET}"
                          for perm, value in permissions.items()))
 
-        overwrites_view = ui.LayoutView()
-        overwrites_container = ui.Container(
-            ui.TextDisplay(f"# Overwrites for {channel.name}"),
-            ui.Separator(),
-            ui.TextDisplay("\n".join(overwrites) if overwrites else "No overwrites for this channel."),
-            ui.Separator(),
-            ui.TextDisplay(f"{E.VERIFIED}= Allowed, {E.ERROR} = Denied, ⛔ = None"),
-            accent_color=None
-        )
-        overwrites_view.add_item(overwrites_container)
-        await interaction.response.send_message(view=overwrites_view, ephemeral=True)
+        # One message holds 4000 characters, so long lists continue in further messages.
+        legend = f"{E.ENABLED} = Allowed, {E.DISABLED} = Denied, {E.BULLET} = None"
+        pages = [""]
+        for block in overwrites or ["No overwrites for this channel."]:
+            if pages[-1] and len(pages[-1]) + len(block) > 3500:
+                pages.append("")
+            pages[-1] += block + "\n"
+        if len(pages) > 5:
+            shown = sum(page.count("**For ") for page in pages[:5])
+            pages = pages[:5]
+            pages[-1] += f"...and {len(overwrites) - shown} more"
+        for number, page in enumerate(pages, start=1):
+            suffix = f" ({number}/{len(pages)})" if len(pages) > 1 else ""
+            overwrites_view = ui.LayoutView()
+            overwrites_view.add_item(ui.Container(
+                ui.TextDisplay(f"# Overwrites for {channel.name}{suffix}"),
+                ui.Separator(),
+                ui.TextDisplay(page),
+                ui.Separator(),
+                ui.TextDisplay(legend),
+                accent_color=None
+            ))
+            send = interaction.response.send_message if number == 1 else interaction.followup.send
+            await send(view=overwrites_view, ephemeral=True)
 
     overwrites_btn.callback = overwrites_callback
     action_row.add_item(overwrites_btn)
@@ -1853,7 +1911,7 @@ class Extra (commands .Cog ):
 
     view.add_item(ping_container)
 
-    await ctx.send(view=view)
+    sent = await ctx.send(view=view)
     end_time = time.perf_counter()
     message_latency = round((end_time - start_time) * 1000, 2)
     total_response = round(websocket_ping + message_latency, 2)
@@ -1879,10 +1937,8 @@ class Extra (commands .Cog ):
 
     updated_view.add_item(updated_ping_container)
 
-    async for message in ctx.history(limit=1):
-        if message.author == ctx.bot.user:
-            await message.edit(view=updated_view)
-            break
+    if sent:
+        await sent.edit(view=updated_view)
 
   @commands .command (name ="permissions",aliases =["perms"],
   help ="Check and list the key permissions of a specific user",
@@ -1891,6 +1947,7 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,3 ,commands .BucketType .user )
+  @commands .guild_only ()
   async def keyperms (self ,ctx ,member :discord .Member ):
     key_permissions =[]
 
@@ -1965,8 +2022,10 @@ class Extra (commands .Cog ):
   @blacklist_check ()
   @ignore_check ()
   @commands .cooldown (1 ,30 ,commands .BucketType .channel )
+  @commands .guild_only ()
   async def report (self ,ctx ,*,bug ):
     channel =get_log_channel (self .bot )
+    delivered =False
     if channel :
         report_view = ui.LayoutView()
         report_container = ui.Container(
@@ -1979,7 +2038,15 @@ class Extra (commands .Cog ):
             accent_color=None
         )
         report_view.add_item(report_container)
-        await channel .send (view=report_view)
+        try :
+            await channel .send (view=report_view)
+            delivered =True
+        except discord .HTTPException :
+            pass
+
+    if not delivered :
+        await ctx .reply (view=V2.simple(f"{E.ERROR} Your report could not be delivered: this bot has no working bug report channel. Please contact the bot owner directly."))
+        return
 
     confirm_view = ui.LayoutView()
     confirm_container = ui.Container(
