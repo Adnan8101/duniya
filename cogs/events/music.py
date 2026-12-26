@@ -32,7 +32,10 @@ class MusicEvents(commands.Cog):
 
     @commands.Cog.listener()
     async def on_wavelink_node_ready(self, payload: wavelink.NodeReadyEventPayload) -> None:
-        logger.success("MUSIC", f'Lavalink "{payload.node.identifier}" connected (resumed: {payload.resumed})')
+        logger.success(
+            "MUSIC",
+            f'{self.manager.backend_label()} "{payload.node.identifier}" connected (resumed: {payload.resumed})',
+        )
         if payload.resumed:
             for player in list(self.manager.players.values()):
                 if player.current is None:
@@ -42,11 +45,17 @@ class MusicEvents(commands.Cog):
 
     @commands.Cog.listener()
     async def on_wavelink_node_disconnected(self, payload: wavelink.NodeDisconnectedEventPayload) -> None:
-        logger.warn("MUSIC", f'Lavalink "{payload.node.identifier}" disconnected; reconnecting automatically')
+        logger.warn(
+            "MUSIC",
+            f'{self.manager.backend_label()} "{payload.node.identifier}" disconnected; reconnecting automatically',
+        )
 
     @commands.Cog.listener()
     async def on_wavelink_node_closed(self, node: wavelink.Node, disconnected: list) -> None:
-        logger.warn("MUSIC", f'Lavalink "{node.identifier}" closed, {len(disconnected)} player(s) disconnected')
+        logger.warn(
+            "MUSIC",
+            f'{self.manager.backend_label()} "{node.identifier}" closed, {len(disconnected)} player(s) disconnected',
+        )
 
     @commands.Cog.listener()
     async def on_wavelink_websocket_closed(self, payload: wavelink.WebsocketClosedEventPayload) -> None:

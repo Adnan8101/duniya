@@ -17,6 +17,7 @@ from utils.config import OWNER_IDS, TOKEN, PREFIX
 from utils.logger import logger
 from db.adminlock_db import adminlock_db
 from core.v2 import V2
+from utils import emojis as _emojis
 
 warnings.filterwarnings("ignore", category=ResourceWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -81,6 +82,12 @@ async def on_ready():
     except Exception as e:
         logger.error("SYNC", f"Failed to sync commands: {e}")
 
+    # Custom emojis only render when the bot can actually see them. Resolve
+    # both registries (utils/emojis.py + music/emojis.py) against the emojis the
+    # bot has access to (guild emojis + application emojis) now that the guild
+    # caches are populated.
+    await _resolve_emoji_registries()
+
     music_cog = client.get_cog("Music")
     if music_cog and hasattr(music_cog, "manager"):
         try:
@@ -97,6 +104,51 @@ async def on_ready():
 
     logger.phase_end("BOT CONNECTION & SYNC")
     logger.final_ready(str(client.user))
+
+async def _resolve_emoji_registries() -> None:
+    """Resolve every emoji registry against the emojis the bot can see.
+
+    Two registries exist: ``utils/emojis.py`` for non-music icons and
+    ``music/emojis.py`` for the music UI. Both are re-resolved here so a stale
+    id (or a newly joined emoji server) fixes itself without a restart.
+    """
+    try:
+        report = await _emojis.resolve(client)
+        if report["resolved"] == 0:
+            logger.warning(
+                "EMOJIS",
+                "No custom emojis could be resolved. Make sure the bot is a member "
+                "of the emoji server (or that the emojis are uploaded as application emojis).",
+            )
+        else:
+            logger.success(
+                "EMOJIS",
+                f"Resolved {report['resolved']}/{report['total']} emojis from "
+                f"{', '.join(report['sources']) or 'no guild'}"
+                + (f" ({len(report['missing'])} missing)" if report["missing"] else ""),
+            )
+    except Exception as e:
+        logger.error("EMOJIS", f"Emoji resolution failed: {e}")
+
+    music = getattr(client, "music", None)
+    if music is not None and hasattr(music, "resolve_emojis"):
+        try:
+            await music.resolve_emojis()
+        except Exception as e:
+            logger.error("EMOJIS", f"Music emoji resolution failed: {e}")
+
+
+@client.event
+async def on_guild_join(guild: discord.Guild) -> None:
+    # Joining the emoji server makes its emojis usable - re-resolve so they
+    # start rendering immediately instead of waiting for a restart.
+    await _resolve_emoji_registries()
+
+
+@client.event
+async def on_guild_remove(guild: discord.Guild) -> None:
+    await _resolve_emoji_registries()
+
 
 @client.event
 async def on_command_completion(context: commands.Context) -> None:

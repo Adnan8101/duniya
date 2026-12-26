@@ -110,4 +110,4 @@ class NotifCommands (commands .Cog ):
                                 )
                                 embed .add_field (name ="Stream Title",value =streaming .name ,inline =False )
                                 embed .add_field (name ="Watch here",value =streaming .url ,inline =False )
-                                await channel.send(view=V2.with_content(V2.embed_to_v2(embed), role.mention))
+                                await channel.send(view=V2.with_content(V2.embed_to_v2(embed), role.mention), allowed_mentions=discord.AllowedMentions(everyone=False, users=True, roles=True, replied_user=False))

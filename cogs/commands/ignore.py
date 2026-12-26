@@ -35,7 +35,7 @@ class Ignore(commands.Cog):
       container.add_item(ui.TextDisplay(description))
 
     view.add_item(container)
-    await ctx.reply(view=view, mention_author=False)
+    await ctx.reply(view=view, mention_author=False, allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, replied_user=False))
 
   @commands.group(name="ignore", help="Manage ignored commands, channels, users, and bypassed users.", invoke_without_command=True)
   @blacklist_check()

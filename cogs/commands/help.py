@@ -16,13 +16,14 @@ from utils .Tools import *
 from discord import ui
 from utils.logger import logger
 from utils.emojis import E
+from music import emojis as music_emojis
 from core.v2 import V2
 
 color =0x000000
 
 # One icon per help category, used for both the picker and the section heading.
 CATEGORY_EMOJI = {
-    "home": E.HOME, "music": E.GHOST_MUSIC, "welcomer": E.GREET, "security": E.ANTINUKE,
+    "home": E.HOME, "music": music_emojis.music, "welcomer": E.GREET, "security": E.ANTINUKE,
     "automod": E.AUTOMOD, "counting": E.INPUT, "utility": E.SETTINGS, "fun": E.STAR,
     "giveaway": E.WINNER, "tickets": E.TICKET, "leveling": E.BOOST, "guildprofile": E.BOT,
     "voice": E.MEET, "ignore": E.IGNORE, "stickynotes": E.TEXT, "general": E.BOOK,

@@ -45,7 +45,7 @@ class AutoReaction (commands .Cog ):
             container.add_item(ui.TextDisplay(description))
 
         view.add_item(container)
-        await ctx.reply(view=view)
+        await ctx.reply(view=view, allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, replied_user=False))
 
     @commands .group (name ="react",aliases =["autoreact"],help ="Lists all subcommands of autoreact group.",invoke_without_command =True )
     @blacklist_check ()

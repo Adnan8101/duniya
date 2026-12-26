@@ -826,6 +826,7 @@ class Music(commands.Cog, name="Music"):
         except Exception as error:
             logger.error("MUSIC", f"Move error: {error}")
             return await self.reply(ctx, f"**{E.warn} An error occurred while moving.**")
+        self.manager.spawn(self.manager.refresh_status(player))
         if updated:
             return await self.reply(ctx, f"**{E.check} Moved to <#{channel.id}>**\n**{E.info} Updated 247 mode to this channel**")
         await self.reply(ctx, f"**{E.check} Moved to <#{channel.id}>**")
@@ -1209,9 +1210,14 @@ class Music(commands.Cog, name="Music"):
                 await self.manager.db.set_247(ctx.guild.id, ctx.channel.id, voice.id)
                 if player is None:
                     await self.manager.connect(voice, ctx.channel)
+                else:
+                    # 24/7 changes what the idle voice status should say.
+                    self.manager.spawn(self.manager.refresh_status(player))
                 return await self.reply(ctx, "247 Current Status: `Enabled`", SEP, f"-# Action Performed by {ctx.author.display_name}")
             if action == "disable":
                 await self.manager.db.delete_247(ctx.guild.id)
+                if player is not None:
+                    self.manager.spawn(self.manager.refresh_status(player))
                 return await self.reply(ctx, "247 Current Status: `Disabled`", SEP, f"-# Action Performed by {ctx.author.display_name}")
             enabled = bool(await self.manager.db.get_247(ctx.guild.id))
             view = TwentyFourSevenView(self.manager, ctx.author, ctx.channel, enabled)

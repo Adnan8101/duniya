@@ -39,7 +39,7 @@ class AutoResponder (commands .Cog ):
             container.add_item(ui.TextDisplay(description))
 
         view.add_item(container)
-        await ctx.reply(view=view)
+        await ctx.reply(view=view, allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, replied_user=False))
 
     @commands .group (name ="autoresponder",invoke_without_command =True ,aliases =['ar'],help ="Manage autoresponders in the server.")
     @blacklist_check ()

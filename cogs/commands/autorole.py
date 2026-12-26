@@ -46,7 +46,7 @@ class AutoRole (commands .Cog ):
             container.add_item(ui.TextDisplay(description))
 
         view.add_item(container)
-        await ctx.reply(view=view)
+        await ctx.reply(view=view, allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, replied_user=False))
 
     async def create_table (self ):
         async with aiosqlite .connect (DATABASE_PATH )as db :

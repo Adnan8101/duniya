@@ -18,6 +18,7 @@ from .lyrics import LyricsClient
 from .player import MusicPlayer
 from .search import SearchResult, requester_id, resolve
 from .settings import (
+    BACKEND_LABELS,
     ALONE_DISCONNECT_SECONDS,
     AUTOPLAY_ENGINES,
     DEFAULT_VOLUME,
@@ -25,8 +26,10 @@ from .settings import (
     EMPTY_DISCONNECT_SECONDS,
     EXCEPTION_FALLBACK_ENGINES,
     HEALTH_INTERVAL_SECONDS,
+    IDLE_247_STATUS,
     IDLE_REFRESH_SECONDS,
     MusicSettings,
+    translate_engine,
 )
 from .ui import SEP, card
 from core.v2 import V2
@@ -51,6 +54,7 @@ class MusicManager:
         self.lastfm = LastFM(self.settings.lastfm_key, self.session)
         self.lyrics = LyricsClient(self.session)
         self.players: dict = {}
+        self.node_kinds: dict = {}
         self._session: Optional[aiohttp.ClientSession] = None
         self._tasks: set = set()
         self._started = False
@@ -79,7 +83,10 @@ class MusicManager:
             return
         self._started = True
         await self.db.setup()
-        self.spawn(self._resolve_emojis())
+        if self.settings.nodes:
+            summary = ", ".join(f"{node.label} @ {node.uri}" for node in self.settings.nodes)
+            logger.info("MUSIC", f"Audio backends configured: {summary}")
+        self.spawn(self.resolve_emojis())
         self.spawn(self._connect_nodes())
 
     async def close(self) -> None:
@@ -96,7 +103,8 @@ class MusicManager:
             pass
         self._started = False
 
-    async def _resolve_emojis(self) -> None:
+    async def resolve_emojis(self) -> dict:
+        """Resolve music/emojis.py against the emojis the bot can see."""
         await self.bot.wait_until_ready()
         available = list(self.bot.emojis)
         try:
@@ -104,20 +112,26 @@ class MusicManager:
         except Exception:
             pass
         resolved = E.resolve(available)
-        kept = sum(1 for name, value in resolved.items() if value != E.FALLBACK[name])
-        logger.info("MUSIC", f"Music emojis resolved: {kept}/{len(resolved)} Groove emojis available")
+        kept = sum(1 for name, value in resolved.items() if value != E.DEFAULT[name])
+        logger.info("MUSIC", f"Music emojis resolved: {kept}/{len(resolved)} music emojis available")
+        return resolved
 
     async def _connect_nodes(self) -> None:
         """
-        Keep every configured Lavalink node connected for the bot's lifetime.
+        Keep every configured node (Lavalink and/or NodeLink) connected for the bot's lifetime.
 
-        wavelink's own retry loop covers drops of an established connection, but it gives up
-        for good on a wrong password (401) or wrong port/version (404), and a node that never
-        connected is not retried at all. This supervisor probes each node over HTTP first so
-        the log says exactly what is wrong, then (re)connects with backoff once it is reachable.
+        Both speak the same v4 protocol, so wavelink drives either one. wavelink's own retry
+        loop covers drops of an established connection, but it gives up for good on a wrong
+        password (401) or wrong port (404), and a node that never connected is not retried at
+        all. This supervisor probes each node over HTTP first so the log says exactly what is
+        wrong (and which engine answered), then (re)connects with backoff once it is reachable.
         """
         if not self.settings.nodes:
-            logger.info("MUSIC", "No Lavalink node configured (set LAVALINK_NODES), music playback is disabled")
+            logger.info(
+                "MUSIC",
+                "No Lavalink or NodeLink node configured (set LAVALINK_NODES or NODELINK_URI), "
+                "music playback is disabled",
+            )
             return
         await self.bot.wait_until_ready()
         delays = {n.identifier: 5.0 for n in self.settings.nodes}
@@ -143,15 +157,19 @@ class MusicManager:
                         await node.close(eject=True)
                     except Exception:
                         pass
-                ok, detail = await self._probe_node(cfg)
+                ok, detail, kind = await self._probe_node(cfg)
                 if not ok:
                     if last_problem.get(ident) != detail:
-                        logger.error("MUSIC", f'Lavalink "{ident}" ({cfg.uri}) {detail}. Retrying automatically.')
+                        logger.error("MUSIC", f'{cfg.label} "{ident}" ({cfg.uri}) {detail}. Retrying automatically.')
                         last_problem[ident] = detail
                     next_try[ident] = now + delays[ident]
                     delays[ident] = min(delays[ident] * 2, 120.0)
                     continue
-                logger.info("MUSIC", f'Lavalink "{ident}" ({cfg.uri}) is reachable: {detail}. Connecting...')
+                self.node_kinds[ident] = kind
+                logger.info(
+                    "MUSIC",
+                    f'{cfg.label} "{ident}" ({cfg.uri}) is reachable: {detail}. Connecting...',
+                )
                 fresh = wavelink.Node(
                     identifier=ident, uri=cfg.uri, password=cfg.password,
                     resume_timeout=60, inactive_player_timeout=None,
@@ -164,35 +182,98 @@ class MusicManager:
             await asyncio.sleep(5)
 
     async def _probe_node(self, cfg) -> tuple:
-        """HTTP check of a Lavalink node. Returns (reachable_and_authorised, human-readable detail)."""
-        url = f"{cfg.uri.rstrip('/')}/version"
-        try:
-            async with self.session().get(
-                url, headers={"Authorization": cfg.password}, timeout=aiohttp.ClientTimeout(total=8)
-            ) as response:
-                body = (await response.text()).strip()
-                if response.status == 200:
-                    major = body.split(".", 1)[0]
-                    if major != "4":
-                        return False, f"is running Lavalink {body}, but this bot needs Lavalink v4"
-                    return True, f"Lavalink {body}"
-                if response.status == 401:
-                    return False, "rejected the password (401). LAVALINK_PASSWORD in .env must match the server's password"
-                return False, f"answered HTTP {response.status} on /version. Check the host and port point at Lavalink"
-        except asyncio.TimeoutError:
-            return False, ("did not respond within 8s. Lavalink is down, or a firewall / AWS security group "
-                           "is blocking this server's IP on that port")
-        except aiohttp.ClientError as error:
-            return False, f"is unreachable ({type(error).__name__}: {error}). Check Lavalink is running and the address/port are correct"
+        """HTTP check of a node. Returns (ok, human-readable detail, detected kind).
 
-    @staticmethod
-    def nodes_available() -> bool:
+        ``/v4/info`` is the one endpoint that identifies the engine: NodeLink reports
+        ``isNodelink: true`` and its own semver (e.g. 3.10.0), while Lavalink reports a
+        ``version.major`` of 4. NodeLink's ``/version`` returns its own version number,
+        so probing that endpoint alone would wrongly reject a perfectly good NodeLink.
+        """
+        base = cfg.uri.rstrip("/")
+        headers = {"Authorization": cfg.password}
+        timeout = aiohttp.ClientTimeout(total=8)
+        try:
+            async with self.session().get(f"{base}/v4/info", headers=headers, timeout=timeout) as response:
+                if response.status == 200:
+                    try:
+                        info = await response.json(content_type=None)
+                    except Exception:
+                        info = None
+                    if isinstance(info, dict):
+                        version = info.get("version") or {}
+                        semver = version.get("semver") or info.get("version") or "unknown"
+                        if info.get("isNodelink"):
+                            return True, f"NodeLink {semver}", "nodelink"
+                        major = version.get("major") if isinstance(version, dict) else None
+                        if major is None:
+                            major = str(semver).split(".", 1)[0]
+                        if str(major) != "4":
+                            return (
+                                False,
+                                f"is running Lavalink {semver}, but this bot needs Lavalink v4 "
+                                f"(or NodeLink)",
+                                cfg.kind,
+                            )
+                        return True, f"Lavalink {semver}", "lavalink"
+                    return False, "answered /v4/info with something that is not a v4 info payload", cfg.kind
+                if response.status == 401:
+                    return (
+                        False,
+                        "rejected the password (401). The password in .env must match the server's password",
+                        cfg.kind,
+                    )
+                if response.status == 404:
+                    return (
+                        False,
+                        "answered HTTP 404 on /v4/info - this is not a v4 Lavalink/NodeLink server "
+                        "(v3 servers are not supported)",
+                        cfg.kind,
+                    )
+                return (
+                    False,
+                    f"answered HTTP {response.status} on /v4/info. Check the host and port point at "
+                    f"Lavalink or NodeLink",
+                    cfg.kind,
+                )
+        except asyncio.TimeoutError:
+            return (
+                False,
+                "did not respond within 8s. The audio server is down, or a firewall / AWS security "
+                "group is blocking this server's IP on that port",
+                cfg.kind,
+            )
+        except aiohttp.ClientError as error:
+            return (
+                False,
+                f"is unreachable ({type(error).__name__}: {error}). Check the server is running and "
+                f"the address/port are correct",
+                cfg.kind,
+            )
+
+    def backend(self) -> str:
+        """The engine kind of the node currently serving requests ("lavalink"/"nodelink")."""
+        for ident, node in wavelink.Pool.nodes.items():
+            if node.status is wavelink.NodeStatus.CONNECTED:
+                return self.node_kinds.get(ident, "lavalink")
+        return "lavalink"
+
+    def backend_label(self) -> str:
+        return BACKEND_LABELS.get(self.backend(), self.backend().title())
+
+    def connected_nodes(self) -> list:
+        return [
+            (ident, node, self.node_kinds.get(ident, "lavalink"))
+            for ident, node in wavelink.Pool.nodes.items()
+            if node.status is wavelink.NodeStatus.CONNECTED
+        ]
+
+    def nodes_available(self) -> bool:
         nodes = wavelink.Pool.nodes
         if any(node.status is wavelink.NodeStatus.CONNECTED for node in nodes.values()):
             return True
         # Explain the refusal in the logs (play/search callers then show "music server unavailable").
         states = ", ".join(f"{ident}={node.status.name}" for ident, node in nodes.items()) or "no node registered yet"
-        logger.warn("MUSIC", f"Music request refused: no connected Lavalink node ({states})")
+        logger.warn("MUSIC", f"Music request refused: no connected Lavalink/NodeLink node ({states})")
         return False
 
     @staticmethod
@@ -214,7 +295,13 @@ class MusicManager:
         return await self.db.get_source(user_id) or self.settings.default_source
 
     async def search(self, query: str, requester: discord.abc.User, engine: Optional[str] = None) -> SearchResult:
-        return await resolve(query, requester=requester, engine=engine, default_engine=self.settings.node_source)
+        backend = self.backend()
+        return await resolve(
+            query,
+            requester=requester,
+            engine=translate_engine(engine, backend) if engine else None,
+            default_engine=translate_engine(self.settings.node_source, backend),
+        )
 
     async def set_status(self, channel_id: Optional[int], status: str) -> None:
         if not channel_id:
@@ -226,12 +313,43 @@ class MusicManager:
             pass
 
     async def idle_status(self, player: MusicPlayer) -> None:
-        if player.channel and player.guild:
-            await self.set_status(player.channel.id, f"use **{await self.prefix(player.guild.id)}play** to add songs")
+        """Voice channel status while the bot sits in a channel with nothing playing.
+
+        24/7 mode keeps the bot in the channel forever, so the status tells
+        people the player is silent and waiting for a track. Without 24/7 the
+        bot is only there temporarily, so the status keeps the "how to play"
+        hint instead.
+        """
+        if not player.channel or not player.guild:
+            return
+        if await self.db.get_247(player.guild.id):
+            await self.set_status(player.channel.id, IDLE_247_STATUS)
+        else:
+            await self.set_status(
+                player.channel.id,
+                f"use **{await self.prefix(player.guild.id)}play** to add songs",
+            )
 
     async def playing_status(self, player: MusicPlayer, track: wavelink.Playable) -> None:
-        if player.channel:
-            await self.set_status(player.channel.id, f"{E.dance} Playing **{track.title}**")
+        """Voice channel status while a track is playing: ``**Song -** By Author``."""
+        if not player.channel:
+            return
+        title = (track.title or "Unknown").strip() or "Unknown"
+        if len(title) > 300:
+            title = title[:299] + "\u2026"
+        author = clean_author(track.author, default="Unknown")
+        await self.set_status(player.channel.id, f"**{title} -** By {author}")
+
+    async def refresh_status(self, player: MusicPlayer) -> None:
+        """Re-apply the voice channel status for the player's current state.
+
+        Used when something that affects the status changes without a track
+        starting or ending - e.g. toggling 24/7 mode while the bot is idle.
+        """
+        if player.current is not None:
+            await self.playing_status(player, player.current)
+        else:
+            await self.idle_status(player)
 
     async def send(self, player: MusicPlayer, view: discord.ui.LayoutView, delete_after: Optional[float] = None):
         channel = self.text_channel(player)
@@ -572,6 +690,8 @@ class MusicManager:
     async def on_bot_moved(self, guild: discord.Guild) -> None:
         player = self.player(guild)
         if player is not None:
+            # Voice channel status is per channel, so the new channel needs it too.
+            await self.refresh_status(player)
             await self.send(player, card(f"**{self.bot.user.name} !**\n{E.blank}{E.wickarrow} **M__oved__** to another channel"), delete_after=5)
 
     async def on_listener_change(self, guild: discord.Guild, before, after) -> None:

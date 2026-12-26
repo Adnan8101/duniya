@@ -1009,12 +1009,17 @@ class TwentyFourSevenView(MusicView):
             member = await interaction.guild.fetch_member(interaction.user.id)
             if member.voice is None or member.voice.channel is None:
                 return await ephemeral(interaction, f"### {E.warn} **Not in Voice Channel**", SEP, "You need to be in a voice channel to use this.")
+            player = self.manager.player(interaction.guild)
             if enable:
                 await self.manager.db.set_247(interaction.guild.id, self.text_channel.id, member.voice.channel.id)
-                if self.manager.player(interaction.guild) is None:
+                if player is None:
                     await self.manager.connect(member.voice.channel, self.text_channel)
+                else:
+                    self.manager.spawn(self.manager.refresh_status(player))
             else:
                 await self.manager.db.delete_247(interaction.guild.id)
+                if player is not None:
+                    self.manager.spawn(self.manager.refresh_status(player))
             await interaction.response.edit_message(view=card(*status_247(enable, f"-# Action Performed by {interaction.user.display_name}")))
         except Exception:
             try:

@@ -1489,7 +1489,7 @@ class AdvancedTicketSystem (commands .Cog ):
 
             if ping_messages :
                 ping_message =" ".join (ping_messages )
-                await ticket_channel .send (ping_message )
+                await ticket_channel .send (ping_message , allowed_mentions =discord .AllowedMentions (everyone =False ,users =True ,roles =True ,replied_user =False ))
 
             created_time =datetime .datetime .utcnow ()
             ticket_info ={

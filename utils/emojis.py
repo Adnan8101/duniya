@@ -18,8 +18,30 @@ unicode constant instead — it will always render.
 """
 
 import re
+import logging
+from typing import Dict, Iterable, List, Optional, Tuple
 
-__all__ = ("E", "emoji_url", "is_custom")
+__all__ = (
+    "E",
+    "emoji_url",
+    "is_custom",
+    "resolve",
+    "resolve_when_ready",
+    "status",
+    "raw",
+    "MISSING",
+)
+
+_log = logging.getLogger("emojis")
+
+# Filled in at the bottom of this module: constant name -> the literal
+# ``<:name:id>`` string written in the source.
+_RAW: Dict[str, str] = {}
+# Constant names that could not be found in any guild/app the bot can see.
+MISSING: List[str] = []
+# Where the resolved emojis came from (guild names / "application").
+SOURCES: List[str] = []
+_RESOLVED = False
 
 
 class E:
@@ -82,16 +104,9 @@ class E:
     STAR = "<:ghost_star:1416388589075300422>"
     LIKES = "<:ghost_likes:1403327809908375674>"
 
-    # ---- music -----------------------------------------------------------
-    GHOST_MUSIC = "<:ghost_music:1396840701915824273>"      # music category / help icon
-    PLAY = "<:icons_play:1455841785615093833>"
-    RESUME = "<:icons_resume:1471046391139668202>"
-    STOP = "<:icon_stop:1470720141775077492>"
-    STOPPED = "<:icon_Stopped:1471029007419183229>"
-    AUTOPLAY = "<:ghost_autoplay:1471040428118900890>"
-    LYRICS = "<:lyrics22:1471049619839516755>"
-    YOUTUBE = "<:icons_youtube:1482252375052910702>"
-    FORWARD = "<:forward_play:1455839022848151813>"
+    # Music emojis (play / pause / skip / sources / volume ...) are NOT defined
+    # here - they live in ``music/emojis.py``. Look there for anything audio
+    # related; everything in this file is non-music UI.
 
     # ---- available, not used anywhere yet -----------------------------------
     ANTI = "<:ghost_anti:1396840680705364119>"
@@ -106,8 +121,6 @@ class E:
     QUESTION = "<:ghost_info:1396840648727855177>"       # unknown / help / prompt
     BANG = "<:ghost_info:1403365997431361540>"           # important / attention
     HOURGLASS = "<:ghost_clock:1403328697485885552>"      # pending / in progress
-    PAUSE = "<:icons_play:1455841785615093833>"          # paused
-    STOP_SQUARE = "<:icon_stop:1470720141775077492>"    # stopped / halted
     LOCK = "<:icons_locked:1577630665782857819>"           # locked / closed
     UNLOCKED = "<:ghost_unlock:1403328738338537472>"       # unlocked / open
     SHIELD = "<:ghost_antinuke:1396840583225540658>"         # protection / security
@@ -165,7 +178,6 @@ class E:
     TIMER = "<:ghost_clock:1403328697485885552>"          # reminder / timeout
     CLOCK_FACE = "<:ghost_clock:1403328697485885552>"     # time / duration
     CALENDAR = "<:icons_event:1473915352554672302>"       # date / schedule
-    SQUARE = "<:lyrics22:1471049619839516755>"          # empty progress block
     DOT = "<:ghost_dot:1409758751774216273>"             # list bullet
     BLANK = "\u200b"      # zero-width space (never send an empty container)
 
@@ -189,14 +201,6 @@ class E:
     ABACUS = "<:abacus:1577652106079502507>"         # counting / maths
     DICE = "<:30_Icon_TreasureIslandDice:1577651917973098517>"           # random / chance
 
-    # ---- audio ------------------------------------------------------------
-    MUSIC = "<:ghost_music:1396840701915824273>"          # song / track
-    MIC = "<:ghost_mic:1396840555278897293>"            # karaoke / lyrics
-    SPEAKER = "<:ghost_voice:1396840766327750707>"        # volume
-    VOLUME_DOWN = "<:ghost_voice:1396840766327750707>"
-    VOLUME_UP = "<:ghost_voice:1396840766327750707>"
-    MUTE = "<:ghost_mute:1396840610887106610>"           # muted
-
     # ---- misc / economy ---------------------------------------------------
     TICKET_UNICODE = "<:ghost_bilet:1403328692972683336>"  # plain ticket glyph (panels, categories)
     FLAG = "<:icon_flag:1577656988362608680>"            # report / flag
@@ -212,7 +216,7 @@ class E:
     PREV = "<:ghost_backward:1396840594550161549>"
     NEXT = "<:forward_play:1455839022848151813>"
     LAST = "<:ghost_forward:1396840676158603415>"
-    BULLET = "<:ghost_dot:1409758751774216273>"
+    BULLET = "➺"
 
     # ---- full coverage set ------------------------------------------------
     # Every glyph that appears hardcoded anywhere in the repo now has a name,
@@ -349,3 +353,150 @@ def emoji_url(emoji: str) -> str:
     if not match:
         raise ValueError(f"Not a custom emoji: {emoji!r}")
     return f"https://cdn.discordapp.com/emojis/{match.group(2)}.{'gif' if match.group(1) else 'png'}"
+
+
+# ---------------------------------------------------------------------------
+# Runtime resolution
+# ---------------------------------------------------------------------------
+# Discord only renders a custom emoji when the bot can actually see it: either
+# it is a guild emoji of a server the bot is a member of, or it is one of the
+# app's own "application emojis". A hardcoded ``<:name:id>`` string that points
+# at an emoji the bot cannot see renders as literal ``:name:`` text.
+#
+# The ids above are only a starting point. ``resolve(bot)`` looks every constant
+# up against the emojis the bot can really see (by id first, then by name) and
+# rewrites the class attribute to the live ``<a?:name:id>`` string. That means:
+#
+#   * a stale / wrong id is fixed automatically as long as the emoji *name*
+#     still exists somewhere the bot is in,
+#   * a renamed emoji keeps working because the id match wins,
+#   * animated flags are corrected,
+#   * anything the bot genuinely cannot see is reported in ``MISSING``.
+#
+# Call it once the client is ready (guild caches are only populated after
+# READY) and again whenever the bot joins or leaves a guild.
+
+_CUSTOM_RE = re.compile(r"<(a?):(\w+):(\d+)>")
+
+
+def raw(name: str) -> str:
+    """The ``<:name:id>`` literal exactly as written in this file."""
+    return _RAW.get(name, getattr(E, name, ""))
+
+
+def _collect(bot) -> Tuple[Dict[int, object], Dict[str, object], List[str]]:
+    """Every emoji the bot can use, indexed by id and by name."""
+    by_id: Dict[int, object] = {}
+    by_name: Dict[str, object] = {}
+    sources: List[str] = []
+
+    for emoji in list(getattr(bot, "emojis", []) or []):
+        by_id.setdefault(emoji.id, emoji)
+        by_name.setdefault(emoji.name, emoji)
+        guild = getattr(emoji, "guild", None)
+        guild_name = getattr(guild, "name", None)
+        if guild_name and guild_name not in sources:
+            sources.append(guild_name)
+
+    app_emojis = getattr(bot, "_application_emojis", None)
+    if app_emojis:
+        for emoji in app_emojis:
+            by_id.setdefault(emoji.id, emoji)
+            by_name.setdefault(emoji.name, emoji)
+        if "application" not in sources:
+            sources.append("application")
+
+    return by_id, by_name, sources
+
+
+async def resolve(bot, *, fetch_application: bool = True) -> Dict[str, object]:
+    """Point every ``E.*`` constant at an emoji the bot can actually use.
+
+    Returns a small report dict: ``{"total", "resolved", "missing", "sources"}``.
+    """
+    global _RESOLVED
+
+    # Application emojis live outside any guild, so they are not in bot.emojis.
+    if fetch_application and hasattr(bot, "fetch_application_emojis"):
+        try:
+            # discord.py does not cache these, so keep them on the bot for
+            # _collect() (and for anything else that wants them).
+            bot._application_emojis = await bot.fetch_application_emojis()
+        except Exception as exc:  # pragma: no cover - network/permission dependent
+            _log.debug("application emoji fetch failed: %s", exc)
+
+    by_id, by_name, sources = _collect(bot)
+
+    resolved = 0
+    missing: List[str] = []
+    for name, literal in _RAW.items():
+        match = _CUSTOM_RE.fullmatch(literal)
+        if not match:
+            continue
+        emoji_name, emoji_id = match.group(2), int(match.group(3))
+        found = (
+            by_id.get(emoji_id)
+            or by_name.get(emoji_name)
+            # last resort: the constant's own name, in case the emoji was
+            # renamed on the server (E.VERIFIED -> emoji named "verified")
+            or by_name.get(name)
+            or by_name.get(name.lower())
+        )
+        if found is None:
+            missing.append(name)
+            continue
+        setattr(
+            E,
+            name,
+            f"<{'a' if getattr(found, 'animated', False) else ''}:{found.name}:{found.id}>",
+        )
+        resolved += 1
+
+    MISSING[:] = missing
+    SOURCES[:] = sources
+    _RESOLVED = True
+
+    total = len(_RAW)
+    if resolved == 0:
+        _log.warning(
+            "emojis: 0/%s resolved - the bot cannot see any of the emoji server's "
+            "emojis. Invite the bot to the emoji server (or upload them as "
+            "application emojis) and restart.",
+            total,
+        )
+    elif missing:
+        _log.warning(
+            "emojis: %s/%s resolved from %s; missing: %s",
+            resolved,
+            total,
+            ", ".join(sources) or "no guild",
+            ", ".join(missing),
+        )
+    else:
+        _log.info(
+            "emojis: %s/%s resolved from %s", resolved, total, ", ".join(sources) or "no guild"
+        )
+
+    return {"total": total, "resolved": resolved, "missing": list(missing), "sources": list(sources)}
+
+
+async def resolve_when_ready(bot) -> Dict[str, object]:
+    """Wait for READY (guild + emoji caches filled) and then resolve."""
+    await bot.wait_until_ready()
+    return await resolve(bot)
+
+
+def status() -> Dict[str, object]:
+    """Current resolution state, for diagnostics."""
+    return {
+        "resolved": _RESOLVED,
+        "total": len(_RAW),
+        "missing": list(MISSING),
+        "sources": list(SOURCES),
+    }
+
+
+# Snapshot the literals declared above, before anything rewrites them.
+for _name, _value in list(vars(E).items()):
+    if isinstance(_value, str) and is_custom(_value):
+        _RAW[_name] = _value

@@ -30,7 +30,11 @@ class Bot(commands.AutoShardedBot):
             status=discord.Status.online,
             strip_after_prefix=True,
             owner_ids=set(OWNER_IDS),
-            allowed_mentions=discord.AllowedMentions(everyone=False, replied_user=False, roles=True),
+            # Never ping roles/everyone by default. Role mentions in Components V2
+            # containers still render as @Role, they just no longer notify members.
+            # Commands that intentionally need a ping must pass
+            # allowed_mentions=discord.AllowedMentions(roles=True, ...) explicitly.
+            allowed_mentions=discord.AllowedMentions(everyone=False, replied_user=False, roles=False),
             sync_commands_debug=True,
             sync_commands=True,
             shard_count=2,
